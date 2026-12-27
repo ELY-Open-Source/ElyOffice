@@ -200,6 +200,8 @@ pub struct LokView {
     name: gpui::SharedString,
     /// The paragraph's tab stops and the revision that read them.
     tabs: (Vec<crate::TabStop>, u64),
+    /// Something read-only covers it: no edit is sent.
+    covered: bool,
 }
 
 /// A document's size and page frames, in twips.
@@ -347,6 +349,7 @@ impl LokView {
             reading: reading::Reading::default(),
             name: gpui::SharedString::default(),
             tabs: (Vec::new(), 0),
+            covered: false,
             watching: None,
         };
         view.watching = Some(view.watch(feed, cx));

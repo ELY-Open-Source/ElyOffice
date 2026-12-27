@@ -237,6 +237,10 @@ impl Review {
     }
 
     fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) {
+        // Beside the original only changes are decided.
+        if self.original.is_some() && !id.starts_with("track.") {
+            return log::warn!("doc: {id} waits for the original to close");
+        }
         let Some(shown) = &self.shown else {
             return;
         };
@@ -435,21 +439,26 @@ impl Render for Review {
                 let sidebar = CommentSidebar::new("doc-review-comments", self.threads.clone())
                     .active(self.active.clone(), move |key, _, cx| {
                         pick.update(cx, |review, cx| review.select(key, cx))
-                    })
-                    .reply(&field.clone(), move |_, cx| {
-                        let text = field.read(cx).text().trim().to_string();
-                        send.update(cx, |review, cx| review.reply(&text, cx));
-                        field.update(cx, |field, cx| field.set_text("", cx));
-                    })
-                    .on_edit(move |key, ix, text, _, cx| {
-                        edit.update(cx, |review, cx| review.edit(key, ix, text, cx))
-                    })
-                    .on_delete(move |key, ix, _, cx| {
-                        delete.update(cx, |review, cx| review.delete(key, ix, cx))
-                    })
-                    .on_resolve(move |key, on, _, cx| {
-                        resolve.update(cx, |review, cx| review.resolve(key, on, cx))
                     });
+                // Beside the original, comments are only read.
+                let sidebar = match self.original {
+                    Some(_) => sidebar,
+                    None => sidebar
+                        .reply(&field.clone(), move |_, cx| {
+                            let text = field.read(cx).text().trim().to_string();
+                            send.update(cx, |review, cx| review.reply(&text, cx));
+                            field.update(cx, |field, cx| field.set_text("", cx));
+                        })
+                        .on_edit(move |key, ix, text, _, cx| {
+                            edit.update(cx, |review, cx| review.edit(key, ix, text, cx))
+                        })
+                        .on_delete(move |key, ix, _, cx| {
+                            delete.update(cx, |review, cx| review.delete(key, ix, cx))
+                        })
+                        .on_resolve(move |key, on, _, cx| {
+                            resolve.update(cx, |review, cx| review.resolve(key, on, cx))
+                        }),
+                };
                 let rest = div().flex_1().min_h_0().child(sidebar);
                 div()
                     .size_full()
@@ -572,7 +581,7 @@ mod nav;
 mod only;
 mod original;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod threads;
 mod times;
 pub(crate) use threads::delete_comments_dialog;

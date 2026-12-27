@@ -26,7 +26,6 @@ actions!(doc, [MailMerge]);
 pub fn menu(back: bool, cx: &gpui::App) -> gpui::Menu {
     let label = |key: &str| Docs::text(cx, key, &[]);
     gpui::Menu::new(label("menu.tools")).items([
-        gpui::MenuItem::action(label("office.find.open"), ely_office::FindReplace),
         gpui::MenuItem::action(label("doc.merge.open"), MailMerge),
         gpui::MenuItem::action(label("office.links.update"), ely_office::UpdateLinks),
         gpui::MenuItem::action(label("office.risk.show"), ely_office::ShowRisk),
@@ -246,7 +245,13 @@ impl Docs {
 
     /// Types a field's marker at the template's cursor.
     pub(crate) fn insert_field(&mut self, header: &str, cx: &mut Context<Self>) {
-        let Some(tab) = self.source(cx).and_then(|source| self.tab(source)) else {
+        let Some(source) = self.source(cx) else {
+            return;
+        };
+        if self.core.active() == Some(source) && self.refuses(cx) {
+            return;
+        }
+        let Some(tab) = self.tab(source) else {
             return;
         };
         tab.view.update(cx, |view, _| view.insert(&marker(header)));

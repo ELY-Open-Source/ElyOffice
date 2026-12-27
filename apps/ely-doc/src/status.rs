@@ -381,17 +381,36 @@ mod tests {
 
     #[test]
     fn words_added_past_a_selection_are_counted() {
+        added_past(&["ctrl-a"], (3, 13));
+    }
+
+    /// A lone space is a selection without words.
+    #[test]
+    fn words_added_past_a_selected_space_are_counted() {
+        added_past(&["home", "right", "right", "right", "shift-right"], (0, 1));
+    }
+
+    #[track_caller]
+    fn added_past(keys: &[&str], selected: (u64, u64)) {
         let dir = tempfile::tempdir().expect("a temp dir");
         let mut cx = TestAppContext::single();
-        let Some((docs, _shown)) = typed(&mut cx, dir.path(), "One two three") else {
+        let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "One two three") else {
             eprintln!("SKIP: no LOK build");
             return;
         };
         let counts = |app: &gpui::App| docs.read(app).active_tab()?.extra.counts;
-        cx.update(|app| docs.update(app, |docs, cx| docs.run_active("edit.select_all", &[], cx)));
-        settle(&cx, |app| {
-            counts(app).is_some_and(|counts| counts.selected_words == 3)
-        });
+        let holds = |counts: ely_lok::review::Counts| {
+            (counts.selected_words, counts.selected_characters) == selected
+        };
+        for keys in keys {
+            match *keys {
+                "ctrl-a" => cx.update(|app| {
+                    docs.update(app, |docs, cx| docs.run_active("edit.select_all", &[], cx))
+                }),
+                keys => shown.simulate_keystrokes(keys),
+            }
+        }
+        settle(&cx, |app| counts(app).is_some_and(holds));
         crate::tests::settled(&cx, &docs);
         // As `ely-doc text append` writes: the selection stays.
         cx.update(|app| {
@@ -407,7 +426,7 @@ mod tests {
             })
         });
         settle(&cx, |app| {
-            counts(app).is_some_and(|counts| counts.words == 5 && counts.selected_words == 3)
+            counts(app).is_some_and(|counts| counts.words == 5 && holds(counts))
         });
     }
 

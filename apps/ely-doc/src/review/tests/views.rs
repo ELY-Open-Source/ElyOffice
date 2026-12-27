@@ -364,6 +364,21 @@ fn nothing_edits_the_document_under_its_original() {
     };
     cx.update(format::bind_keys);
     let review = panel(&mut cx, &docs);
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.run_active("comment.insert", &["Noted"], cx);
+            let source = docs.core.active();
+            docs.merge.update(cx, |merge, _| {
+                merge.source = source;
+                merge.table = Some(crate::merge::Table {
+                    name: "people.csv".into(),
+                    headers: vec!["Name".into()],
+                    rows: vec![vec!["Ada".into()]],
+                });
+            });
+        })
+    });
+    settle(&cx, |app| review.read(app).threads.len() == 1);
     cx.update(|app| review.update(app, |review, cx| review.show_as("original", cx)));
     settle(&cx, |app| review.read(app).original.is_some());
     frames(&mut shown);
@@ -396,7 +411,8 @@ fn nothing_edits_the_document_under_its_original() {
     ] {
         shown.simulate_keystrokes(keys);
     }
-    let actions: [Box<dyn Action>; 16] = [
+    let actions: [Box<dyn Action>; 17] = [
+        Box::new(crate::review::DeleteComments),
         Box::new(format::FormatBold),
         Box::new(format::CaseUpper),
         Box::new(insert::StyleHeading1),
@@ -426,6 +442,31 @@ fn nothing_edits_the_document_under_its_original() {
             ely_office::panel::Panel::run(props, "format.grow", &[], cx)
         })
     });
+    cx.update(|app| {
+        docs.update(app, |docs, cx| docs.insert_field("Name", cx));
+        review.update(app, |review, cx| {
+            let key = review.threads[0].key.clone();
+            review.select(&key, cx);
+            review.reply("Answered", cx);
+            review.edit(&key, 0, "Rewritten", cx);
+            review.resolve(&key, true, cx);
+            review.delete(&key, 0, cx);
+        })
+    });
+    // Past every entry that asks first, the view drops them.
+    let sent = cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            let tab = docs.core.active();
+            docs.run_in(tab, "format.bold", &[], cx);
+            view.update(cx, |view, _| {
+                let sent = view.sent();
+                view.insert("typed");
+                view.run("comment.insert", &["Late"]).expect("a command");
+                view.sent() - sent
+            })
+        })
+    });
+    assert_eq!(sent, 0, "the covered view queues no edit");
     // Its find box types and copies, yet replaces nothing.
     shown.dispatch_action(ely_office::FindReplace);
     frames(&mut shown);
@@ -441,4 +482,9 @@ fn nothing_edits_the_document_under_its_original() {
     settled(&cx, &docs);
     assert_eq!(cx.update(|app| view.read(app).edited()), before);
     assert_eq!(body(&mut cx, &docs, &doc), ["Plain words"]);
+
+    cx.update(|app| review.update(app, |review, cx| review.show_as("markup", cx)));
+    frames(&mut shown);
+    cx.update(|app| docs.update(app, |docs, cx| docs.insert_field("Name", cx)));
+    settle(&cx, |app| view.read(app).edited() > before);
 }

@@ -148,6 +148,17 @@ impl Input {
         }
     }
 
+    /// Changes are decided, and named files written, under a cover.
+    pub(super) fn reaches_covered(&self) -> bool {
+        match self {
+            Input::Write(_) => true,
+            Input::Run { commands, .. } => {
+                !self.edits() || commands.iter().all(|(id, _)| id.starts_with("track."))
+            }
+            _ => !self.edits(),
+        }
+    }
+
     /// Whether it is a Replace All, which changes any part.
     pub(super) fn replaces_all(&self) -> bool {
         let Input::Run { commands, .. } = self else {

@@ -119,7 +119,7 @@ impl Review {
     }
 
     /// Switches the display; the document keeps every change.
-    pub(super) fn show_as(&mut self, how: &str, cx: &mut Context<Self>) {
+    pub(crate) fn show_as(&mut self, how: &str, cx: &mut Context<Self>) {
         if how == self.showing(cx) {
             return;
         }

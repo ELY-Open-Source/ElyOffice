@@ -76,6 +76,17 @@ fn a_linked_section_updates_when_asked_and_says_when_its_file_changes() {
         shown(&mut cx, &docs, dir.path()).contains(">Cached<"),
         "opening shows the saved text"
     );
+    // Its read-only original in front, nothing is rewritten.
+    let review = crate::review::tests::panel(&mut cx, &docs);
+    cx.update(|app| review.update(app, |review, cx| review.show_as("original", cx)));
+    settle(&cx, |app| review.read(app).original_view().is_some());
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_update_links(&ely_office::UpdateLinks, window, cx)
+    });
+    settled(&cx, &docs);
+    linked(&cx, &docs, Linked::Saved(Vec::new()));
+    cx.update(|app| review.update(app, |review, cx| review.show_as("markup", cx)));
+    settle(&cx, |app| review.read(app).original_view().is_none());
     // The menu updates the active tab.
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_update_links(&ely_office::UpdateLinks, window, cx)

@@ -9,6 +9,7 @@ use ely_gpui_component::{
     theme::ControlSize,
 };
 use ely_lok::{LokError, review::Note};
+use ely_office::Commands as _;
 use gpui::{App, Context, Entity, IntoElement, SharedString, Window};
 
 use super::{DeleteComments, Review, Unread};
@@ -153,7 +154,7 @@ impl Review {
         )
         .size(ControlSize::Sm)
         .variant(ButtonVariant::Ghost)
-        .disabled(self.notes.is_empty())
+        .disabled(self.notes.is_empty() || self.original.is_some())
         .on_click(|_, window, cx| window.dispatch_action(Box::new(DeleteComments), cx))
     }
 }
@@ -166,6 +167,9 @@ impl Docs {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.refuses(cx) {
+            return;
+        }
         let count = self.review.read(cx).notes.len();
         if count == 0 {
             log::info!("doc: no comments to delete");

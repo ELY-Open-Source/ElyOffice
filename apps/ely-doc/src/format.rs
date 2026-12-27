@@ -174,12 +174,13 @@ mod tests {
     }
 
     /// Every chord that acts on the page alone.
-    const OFF_PAGE: [&str; 14] = [
+    const OFF_PAGE: &[&str] = &[
         secondary!("b"),
         secondary!("i"),
         secondary!("u"),
         secondary!(">"),
         secondary!("<"),
+        #[cfg(not(target_os = "macos"))]
         "ctrl-space",
         secondary!("l"),
         secondary!("r"),
@@ -249,7 +250,8 @@ mod tests {
                     .iter()
                     .any(|binding| binding.action().name().starts_with("doc::"))
             };
-            OFF_PAGE.map(|keys| (keys, taken(keys)))
+            let pressed = OFF_PAGE.iter().map(|&keys| (keys, taken(keys)));
+            pressed.collect::<Vec<_>>()
         });
         for (keys, taken) in bound {
             assert!(!taken, "{keys} would change the page behind the box");
@@ -260,7 +262,7 @@ mod tests {
         };
         crate::tests::settled(&cx, &docs);
         let before = cx.update(|app| edits(app));
-        for keys in OFF_PAGE {
+        for &keys in OFF_PAGE {
             shown.simulate_keystrokes(keys);
             // macOS runs a menu's chord nobody took.
             let left = shown.update(|window, app| {

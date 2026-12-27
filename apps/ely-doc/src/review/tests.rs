@@ -13,7 +13,7 @@ mod resolve;
 mod views;
 
 /// The review panel on the active tab.
-fn panel(cx: &mut TestAppContext, docs: &Entity<Docs>) -> Entity<Review> {
+pub(crate) fn panel(cx: &mut TestAppContext, docs: &Entity<Docs>) -> Entity<Review> {
     cx.update(|app| {
         let tab = docs.read(app).active_tab().expect("a tab");
         let (view, doc, work) = (tab.view.clone(), tab.doc.clone(), tab.work.clone());

@@ -140,8 +140,18 @@ impl Docs {
             .as_ref()
             .map(|(view, doc, work)| (view, doc, work.as_path()));
         self.review.update(cx, |review, cx| review.show(tab, cx));
+        self.cover_views(cx);
         shown.as_ref()?;
         Some(self.column.clone().into())
+    }
+
+    /// The document under its original takes no edits.
+    fn cover_views(&self, cx: &mut Context<Self>) {
+        let covered = self.core.active().filter(|_| self.behind_original(cx));
+        for tab in &self.core.tabs {
+            tab.view
+                .update(cx, |view, _| view.cover(covered == Some(tab.id)));
+        }
     }
 
     /// Reads the counts, again when the kernel's count moves.
@@ -157,7 +167,7 @@ impl Docs {
         let selected = tab
             .extra
             .counts
-            .is_some_and(|counts| counts.selected_words > 0);
+            .is_some_and(|counts| counts.selected_characters > 0);
         let edits = selected.then(|| view.read(cx).changes());
         let state = (state, edits);
         // The kernel reports its count only once the status moves.

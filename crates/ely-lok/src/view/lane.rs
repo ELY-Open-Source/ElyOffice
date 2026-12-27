@@ -445,8 +445,17 @@ impl LokView {
 }
 
 impl LokView {
+    /// Whether something read-only covers the document.
+    pub fn cover(&mut self, covered: bool) {
+        self.covered = covered;
+    }
+
     /// Queues `input` in order; edits mark the view pending.
     pub(super) fn send(&mut self, input: Input) {
+        if self.covered && !input.reaches_covered() {
+            // Whoever sent it should have refused, saying so.
+            return log::error!("lok: {} dropped, its document is covered", input.kind());
+        }
         self.see_ants(&input);
         // An edit, key or click lets go of Back's hold.
         let active = input.edits()

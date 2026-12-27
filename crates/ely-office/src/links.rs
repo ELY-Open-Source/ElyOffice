@@ -125,6 +125,9 @@ pub trait Linking: Host<Engine = crate::Lok> {
 
     /// Reads every link of tab `id` again; the user asked.
     fn update_links(&mut self, id: u64, cx: &mut Context<Self>) {
+        if self.core().active() == Some(id) && self.refuses(cx) {
+            return;
+        }
         let slug = Self::KIND.app.slug();
         let Some(tab) = self.tab_mut(id) else {
             return;
