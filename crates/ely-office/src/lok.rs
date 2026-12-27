@@ -298,6 +298,9 @@ impl Engine for Lok {
             cx.subscribe(view, |host, view, _: &ely_lok::FormulaOpened, cx| {
                 host.formula_opened(&view, cx)
             }),
+            cx.subscribe(view, |host, view, _: &ely_lok::ChartOpened, cx| {
+                host.chart_opened(&view, cx)
+            }),
             // The next start finds an engine waiting.
             cx.subscribe(view, |_, _, _: &ely_lok::Drawn, _| {
                 crate::resident::successor(H::KIND.app)

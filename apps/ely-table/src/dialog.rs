@@ -186,6 +186,15 @@ pub enum Dialog {
         chart: Option<Box<ely_lok::sheet::Chart>>,
         look: Box<ely_lok::sheet::Look>,
         fields: Box<crate::analysis::ChartFields>,
+        /// The range is a pivot table name.
+        pivot: bool,
+    },
+    Spark {
+        tab: u64,
+        read: crate::cells::Seen,
+        kind: String,
+        editing: bool,
+        fields: Box<crate::analysis::SparkFields>,
     },
     /// A text file before it opens.
     Import(Box<crate::text::Pending>),
@@ -243,6 +252,7 @@ impl Dialog {
             | Dialog::TableStyle { tab, .. }
             | Dialog::Tables { tab, .. }
             | Dialog::Chart { tab, .. }
+            | Dialog::Spark { tab, .. }
             | Dialog::Export { tab, .. }
             | Dialog::Page { tab, .. }
             | Dialog::Protect { tab, .. }
@@ -431,8 +441,18 @@ impl Book {
                 chart,
                 look,
                 fields,
+                pivot,
                 ..
-            } => analysis::chart_dialog(this, (chart.as_deref(), look, fields), dismiss, cx)
+            } => {
+                let shown = (chart.as_deref(), &**look, &**fields, *pivot);
+                analysis::chart_dialog(this, shown, dismiss, cx).into_any_element()
+            }
+            Dialog::Spark {
+                kind,
+                editing,
+                fields,
+                ..
+            } => analysis::spark_dialog(this, (kind, *editing, fields), dismiss, cx)
                 .into_any_element(),
             Dialog::Import(pending) => {
                 crate::text::import_dialog(this, pending, dismiss, cx).into_any_element()

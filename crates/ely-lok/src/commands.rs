@@ -207,6 +207,7 @@ pub const VALUES: &[&str] = &[
     crate::sheet::PIVOT,
     crate::sheet::TABLES,
     crate::sheet::FUNCTIONS,
+    crate::sheet::SPARKLINE,
     crate::sheet::LAYOUT,
     crate::sheet::PROTECTION,
     crate::links::LIST,

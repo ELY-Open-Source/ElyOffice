@@ -1,6 +1,10 @@
 use ely_lok::sheet::{self, Layout};
+use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent};
 
 use super::data::{cells, open, quiet, run};
+use super::edges::shown;
+use super::menu::frames;
+use super::tables::{rooted, warned};
 use super::*;
 use crate::analysis::Asked;
 
@@ -150,6 +154,195 @@ fn a_chart_is_inserted_then_edited() {
         ("pie", false)
     );
     assert_eq!(edited.look.title, "Qty by name", "the title stays");
+}
+
+#[test]
+fn a_double_click_opens_the_selected_chart() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = shown(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    run(&mut cx, &book, "cell.goto", &["A1:B5"]);
+    ask(&mut cx, &book, Asked::Chart, |dialog| {
+        matches!(dialog, Dialog::Chart { chart: None, .. })
+    });
+    update(&mut cx, &book, |book, cx| book.chart_asked(cx));
+    settle(&cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.view.read(app).graphic().is_some())
+    });
+    update(&mut cx, &book, |book, _| book.dialog = None);
+    frames(&mut shown);
+    let at = shown.update(|_, app| {
+        let view = view_of(app, &book);
+        let (x, y, w, h) = view.graphic().expect("the chart is selected");
+        view.origin() + view.place((x + w / 2, y + h / 2))
+    });
+    let press = |count| MouseDownEvent {
+        button: MouseButton::Left,
+        position: at,
+        modifiers: Modifiers::none(),
+        click_count: count,
+        first_mouse: false,
+    };
+    let release = |count| MouseUpEvent {
+        button: MouseButton::Left,
+        position: at,
+        modifiers: Modifiers::none(),
+        click_count: count,
+    };
+    shown.simulate_mouse_move(at, None, Modifiers::none());
+    for count in [1, 2] {
+        shown.simulate_event(press(count));
+        shown.simulate_event(release(count));
+    }
+    settle(&cx, |app| {
+        matches!(
+            book.read(app).dialog,
+            Some(Dialog::Chart { chart: Some(_), .. })
+        )
+    });
+    // With the chart gone it is the cell's own.
+    update(&mut cx, &book, |book, _| book.dialog = None);
+    run(&mut cx, &book, "edit.undo", &[]);
+    settle(&cx, |app| view_of(app, &book).graphic().is_none());
+    let opened = std::rc::Rc::new(std::cell::Cell::new(false));
+    let saw = opened.clone();
+    let view = cx.update(|app| book.read(app).active_tab().expect("a tab").view.clone());
+    cx.update(|app| app.subscribe(&view, move |_, _: &ely_lok::ChartOpened, _| saw.set(true)))
+        .detach();
+    for count in [1, 2] {
+        shown.simulate_event(press(count));
+        shown.simulate_event(release(count));
+    }
+    assert!(!opened.get(), "nothing selected opens nothing");
+}
+
+/// The active tab's view.
+fn view_of<'a>(app: &'a gpui::App, book: &Entity<Book>) -> &'a ely_lok::LokView {
+    book.read(app).active_tab().expect("a tab").view.read(app)
+}
+
+#[test]
+fn a_sparkline_is_inserted_then_deleted() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, window, &book);
+    open(&mut cx, &book);
+    let mut shown = drawn(&mut cx, &book);
+    frames(&mut shown);
+    run(&mut cx, &book, "cell.goto", &["C2:C5"]);
+    ask(&mut cx, &book, Asked::Spark, |dialog| {
+        matches!(dialog, Dialog::Spark { editing: false, .. })
+    });
+    frames(&mut shown);
+    update(&mut cx, &book, |book, cx| {
+        let Some(Dialog::Spark { fields, kind, .. }) = &mut book.dialog else {
+            unreachable!("a sparkline dialog")
+        };
+        fields
+            .data
+            .update(cx, |input, cx| input.set_text("C2:C5", cx));
+        fields
+            .place
+            .update(cx, |input, cx| input.set_text("E2", cx));
+        *kind = "line".into();
+        book.spark_asked(cx)
+    });
+    run(&mut cx, &book, "cell.goto", &["E2"]);
+    ask(&mut cx, &book, Asked::Spark, |dialog| {
+        matches!(dialog, Dialog::Spark { editing: true, .. })
+    });
+    frames(&mut shown);
+    update(&mut cx, &book, |book, cx| {
+        let Some(Dialog::Spark { fields, .. }) = &mut book.dialog else {
+            unreachable!("a sparkline dialog")
+        };
+        fields
+            .data
+            .update(cx, |input, cx| input.set_text("B2:C5", cx));
+        book.spark_asked(cx)
+    });
+    settle(&cx, |app| warned(app, &root, "table.spark.refused") == 1);
+    let spark = read(&mut cx, &book, sheet::SPARKLINE, |json| {
+        sheet::sparkline(json).expect("parses")
+    })
+    .expect("the sparkline is there");
+    assert_eq!(spark.kind, "line");
+    update(&mut cx, &book, |book, cx| book.ask(Asked::DeleteSpark, cx));
+    settle(&cx, |app| {
+        let book = book.read(app);
+        let tab = book.active_tab().expect("a tab");
+        let mut worker = book.core.worker.lock().expect("the worker lock");
+        let json = worker.values(&tab.doc, sheet::SPARKLINE).expect("the read");
+        sheet::sparkline(&json).expect("parses").is_none()
+    });
+}
+
+#[test]
+fn a_pivot_chart_opens_from_the_insert_menu() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    open(&mut cx, &book);
+    let mut shown = drawn(&mut cx, &book);
+    frames(&mut shown);
+    run(&mut cx, &book, "cell.goto", &["B3"]);
+    ask(&mut cx, &book, Asked::Pivot, |dialog| {
+        matches!(dialog, Dialog::Pivot { editing: false, .. })
+    });
+    update(&mut cx, &book, |book, cx| {
+        let Some(Dialog::Pivot { layout, .. }) = &mut book.dialog else {
+            unreachable!("a pivot dialog")
+        };
+        layout.rows.push("City".into());
+        layout.data.push(("Qty".into(), "sum".into()));
+        book.pivot_asked(cx)
+    });
+    settle(&cx, |app| sheet_names(app, &book).len() == 2);
+    run(&mut cx, &book, "cell.goto", &["A2"]);
+    let pivot = read(&mut cx, &book, sheet::PIVOT, |json| {
+        sheet::pivot(json).expect("parses")
+    })
+    .expect("the cursor is on the table");
+    ask(&mut cx, &book, Asked::PivotChart, |dialog| {
+        matches!(
+            dialog,
+            Dialog::Chart {
+                chart: None,
+                pivot: true,
+                ..
+            }
+        )
+    });
+    frames(&mut shown);
+    update(&mut cx, &book, |book, cx| book.chart_asked(cx));
+    let chart = read(&mut cx, &book, sheet::CHART, |json| {
+        sheet::chart(json).expect("parses")
+    })
+    .expect("the pivot chart is selected");
+    assert_eq!((chart.pivot, chart.range), (true, pivot.name));
+    ask(&mut cx, &book, Asked::OpenChart, |dialog| {
+        matches!(
+            dialog,
+            Dialog::Chart {
+                chart: Some(_),
+                pivot: true,
+                ..
+            }
+        )
+    });
+    frames(&mut shown);
 }
 
 #[test]

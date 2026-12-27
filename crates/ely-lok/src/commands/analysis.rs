@@ -44,4 +44,15 @@ pub(super) const ROWS: &[Command] = &[
         ],
         Check::Undoable,
     ),
+    command(
+        "sparkline",
+        ".uno:ElySparkline",
+        &[
+            Arg::Text("Verb"),
+            Arg::Text("Place"),
+            Arg::Loose("Data"),
+            Arg::Loose("Kind"),
+        ],
+        Check::Undoable,
+    ),
 ];

@@ -8,7 +8,12 @@ use super::input::Input;
 /// The user opened the selected formula.
 pub struct FormulaOpened;
 
+/// A sheet's selected object was double-clicked.
+pub struct ChartOpened;
+
 impl EventEmitter<FormulaOpened> for LokView {}
+
+impl EventEmitter<ChartOpened> for LokView {}
 
 const ESCAPE: i32 = 1281;
 
@@ -19,6 +24,8 @@ pub(super) struct Math {
     in_place: bool,
     opened: u64,
     held: bool,
+    /// The left press opened a chart; its release goes nowhere.
+    opening: bool,
 }
 
 impl LokView {
@@ -29,7 +36,23 @@ impl LokView {
 
     /// Whether a double click passes the handles by.
     pub(super) fn on_formula(&self, event: &MouseDownEvent) -> bool {
-        let Some((x, y, w, h)) = self.graphic.filter(|_| self.shows_formula()) else {
+        self.shows_formula() && self.twice_on_object(event)
+    }
+
+    /// Whether a left press opens a sheet's selected object.
+    pub(super) fn opens_chart(&mut self, event: &MouseDownEvent) -> bool {
+        self.math.opening = self.doc.is_sheet() && self.twice_on_object(event);
+        self.math.opening
+    }
+
+    /// Whether the press that opened a chart ends here.
+    pub(super) fn ends_opening(&mut self) -> bool {
+        std::mem::take(&mut self.math.opening)
+    }
+
+    /// A plain left double click on the selected object.
+    fn twice_on_object(&self, event: &MouseDownEvent) -> bool {
+        let Some((x, y, w, h)) = self.graphic else {
             return false;
         };
         let (left, top) = self.tile_point(event.position);
@@ -50,6 +73,7 @@ impl LokView {
             in_place,
             opened,
             held: batch.held,
+            opening: self.math.opening,
         };
         // The kernel's own in-place edit shows nothing: it ends.
         if began && self.shows_formula() {

@@ -1,8 +1,8 @@
 use ely_gpui_component::primitives::Severity;
 use ely_office::prelude::*;
-use gpui::{Entity, TestAppContext};
+use gpui::{Entity, TestAppContext, WindowHandle};
 
-use super::{blank, book, fresh, settle, update};
+use super::{Blank, blank, book, fresh, settle, update};
 use crate::book::Book;
 use crate::dialog::Dialog;
 
@@ -37,18 +37,15 @@ fn listed(cx: &mut TestAppContext, book: &Entity<Book>) -> Vec<String> {
     })
 }
 
-#[test]
-fn a_taken_table_name_is_refused_with_a_toast() {
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let Some((window, book)) = book(&mut cx, dir.path()) else {
-        eprintln!("SKIP: no LOK build");
-        return;
-    };
+/// The root `book`'s toasts go to.
+pub(super) fn rooted(
+    cx: &mut TestAppContext,
+    window: WindowHandle<Blank>,
+    book: &Entity<Book>,
+) -> Entity<ely_ui::Root> {
     cx.update(ely_gpui_component::init_for_tests);
-    // The window's toasts live on its root.
-    let root = window
-        .update(&mut cx, |_, window, cx| {
+    window
+        .update(cx, |_, window, cx| {
             let root = ely_ui::document_root(
                 ely_platform::AppId::Table,
                 book.clone().into(),
@@ -60,15 +57,29 @@ fn a_taken_table_name_is_refused_with_a_toast() {
             book.update(cx, |book, _| book.core.root = root.downgrade());
             root
         })
-        .expect("the window");
-    let refusals = |app: &gpui::App| {
-        let said = ely_office::text(app, "table.tables.refused", &[]);
-        root.read(app)
-            .toasts(app)
-            .iter()
-            .filter(|(text, severity)| *severity == Some(Severity::Warning) && *text == said)
-            .count()
+        .expect("the window")
+}
+
+/// How many warnings on `root` say `key`.
+pub(super) fn warned(app: &gpui::App, root: &Entity<ely_ui::Root>, key: &str) -> usize {
+    let said = ely_office::text(app, key, &[]);
+    root.read(app)
+        .toasts(app)
+        .iter()
+        .filter(|(text, severity)| *severity == Some(Severity::Warning) && *text == said)
+        .count()
+}
+
+#[test]
+fn a_taken_table_name_is_refused_with_a_toast() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
     };
+    let root = rooted(&mut cx, window, &book);
+    let refusals = |app: &gpui::App| warned(app, &root, "table.tables.refused");
     blank(&mut cx, &book);
     update(&mut cx, &book, |book, cx| {
         for (cell, text) in [

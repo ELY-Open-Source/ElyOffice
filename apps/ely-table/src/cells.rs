@@ -173,6 +173,18 @@ impl Book {
         commands: Vec<(&'static str, Vec<String>)>,
         cx: &mut Context<Self>,
     ) {
+        self.run_read_or(tab, read, commands, None, cx);
+    }
+
+    /// As `run_read`; a refusal says `refused`.
+    pub(crate) fn run_read_or(
+        &mut self,
+        tab: u64,
+        read: Seen,
+        commands: Vec<(&'static str, Vec<String>)>,
+        refused: Option<&'static str>,
+        cx: &mut Context<Self>,
+    ) {
         let id = commands.last().map_or("nothing", |(id, _)| *id);
         log::info!("table: runs {id} at a read selection");
         self.write_in(
@@ -203,7 +215,10 @@ impl Book {
                     let text = Book::text(cx, "office.error.changed", &[]);
                     book.toast(text, Severity::Warning, cx);
                 }
-                Err(error) => book.engine_failed(&error.to_string(), cx),
+                Err(error) => match refused.filter(|_| ely_lok::is_refused(&error)) {
+                    Some(key) => book.warn_key(key, cx),
+                    None => book.engine_failed(&error.to_string(), cx),
+                },
             },
             cx,
         );

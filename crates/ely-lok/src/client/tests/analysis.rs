@@ -511,3 +511,281 @@ fn a_new_chart_lands_beside_its_data() {
         &[("T!A1", "T!P20")],
     );
 }
+
+#[test]
+fn new_chart_kinds_read_back_and_undo() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&data());
+    let all = written(&mut worker, &doc, "A1:C5");
+    let look = Look {
+        kind: "stackedcolumn".into(),
+        legend: true,
+        ..Look::default()
+    };
+    worker
+        .run(&doc, "chart.insert", &[&all, "false", &look.to_json()])
+        .expect("inserts");
+    let chart = chart_here(&mut worker, &doc).expect("selected");
+    assert_eq!(chart.look.kind, "stackedcolumn");
+    for kind in sheet::CHART_KINDS {
+        let next = Look {
+            kind: kind.into(),
+            ..chart.look.clone()
+        };
+        let change = [
+            chart.name.as_str(),
+            all.as_str(),
+            "true",
+            "true",
+            &next.to_json(),
+        ];
+        worker.run(&doc, "chart.change", &change).expect("changes");
+        let read = chart_here(&mut worker, &doc).expect("still selected");
+        assert_eq!(read.look.kind, kind, "{kind}");
+    }
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    let back = chart_here(&mut worker, &doc).expect("still selected");
+    assert_eq!(back.look.kind, "bubble", "the kind before stock");
+}
+
+/// The sparkline in `cell`.
+fn spark_in(worker: &mut Worker, doc: &Doc, cell: &str) -> Option<(String, String)> {
+    worker.run(doc, "cell.goto", &[cell]).expect("the cell");
+    let read = worker.values(doc, sheet::SPARKLINE).expect("reads");
+    let spark = sheet::sparkline(&read).expect("parses")?;
+    Some((spark.kind, spark.data))
+}
+
+#[test]
+fn sparklines_insert_change_and_delete() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&data());
+    let data = written(&mut worker, &doc, "C2:C5");
+    let less = written(&mut worker, &doc, "C2:C4");
+    // One column is one sparkline in one cell.
+    let place = written(&mut worker, &doc, "E2");
+    let mut run = |command: &str, values: &[&str]| {
+        worker.run(&doc, command, values).expect(command);
+        spark_in(&mut worker, &doc, "E2")
+    };
+    let line = Some(("line".to_string(), data.clone()));
+    let column = Some(("column".to_string(), less.clone()));
+    assert_eq!(run("sparkline", &["insert", &place, &data, "line"]), line);
+    assert_eq!(
+        run("sparkline", &["change", &place, &less, "column"]),
+        column
+    );
+    assert_eq!(run("edit.undo", &[]), line, "kind and data are one step");
+    assert_eq!(run("edit.redo", &[]), column);
+    assert_eq!(run("sparkline", &["delete", &place, "", ""]), None);
+    assert_eq!(run("edit.undo", &[]), column, "the deleted one is back");
+    // The change now reaches a sparkline made anew.
+    assert_eq!(run("edit.undo", &[]), line);
+    assert_eq!(run("edit.undo", &[]), None);
+    assert_eq!(run("edit.redo", &[]), line);
+    assert_eq!(run("edit.redo", &[]), column);
+}
+
+#[test]
+fn a_sparkline_that_cannot_be_drawn_changes_nothing() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&data());
+    let data = written(&mut worker, &doc, "C2:C5");
+    let block = written(&mut worker, &doc, "B2:C5");
+    let place = written(&mut worker, &doc, "E2");
+    worker
+        .run(&doc, "sparkline", &["insert", &place, &data, "line"])
+        .expect("inserts");
+    let before = steps(&mut worker, &doc);
+    let mut refused = |values: [&str; 4]| {
+        let error = worker
+            .run(&doc, "sparkline", &values)
+            .expect_err("no such sparkline");
+        assert!(crate::is_refused(&error), "{values:?}: {error}");
+        assert_eq!(steps(&mut worker, &doc), before, "{values:?}");
+        let kept = Some(("line".to_string(), data.clone()));
+        assert_eq!(spark_in(&mut worker, &doc, "E2"), kept, "{values:?}");
+    };
+    refused(["change", &place, &block, "column"]);
+    refused(["change", &place, "Nowhere!A1:A4", "column"]);
+    refused(["change", &place, &data, "pie"]);
+    refused(["insert", &place, &block, "line"]);
+    let protect = sheet::protect_json("pw", &[]);
+    worker
+        .run(&doc, "sheet.protect", &[&protect])
+        .expect("protects");
+    let mut held = |values: [&str; 4]| {
+        let error = worker
+            .run(&doc, "sparkline", &values)
+            .expect_err("the cells are locked");
+        assert!(crate::is_refused(&error), "{values:?}: {error}");
+        let kept = Some(("line".to_string(), data.clone()));
+        assert_eq!(spark_in(&mut worker, &doc, "E2"), kept, "{values:?}");
+    };
+    held(["change", &place, &data, "column"]);
+    held(["delete", &place, "", ""]);
+}
+
+#[test]
+fn a_new_title_keeps_percent_columns() {
+    if skip() {
+        return;
+    }
+    let (dir, mut worker, doc) = open_book(&data());
+    let all = written(&mut worker, &doc, "A1:C5");
+    let look = Look {
+        kind: "column".into(),
+        legend: true,
+        ..Look::default()
+    };
+    worker
+        .run(&doc, "chart.insert", &[&all, "false", &look.to_json()])
+        .expect("inserts");
+    let chart = chart_here(&mut worker, &doc).expect("selected");
+    let flat = dir.path().join("percent.fods");
+    let text = saved(&mut worker, &doc, &flat);
+    let plot = r#"chart:include-hidden-cells="false""#;
+    let percent = r#"chart:percentage="true""#;
+    assert!(text.contains(plot), "the plot area style");
+    let text = text.replace(plot, &format!("{percent} {plot}"));
+    std::fs::write(&flat, text).expect("writes");
+    worker.close_doc(doc).expect("closes");
+    let doc = worker.load(&crate::file_url(&flat)).expect("reloads");
+    let mut change = |kind: &str, title: &str, file: &str| {
+        let next = Look {
+            kind: kind.into(),
+            title: title.into(),
+            ..chart.look.clone()
+        };
+        let values = [
+            chart.name.as_str(),
+            &chart.range,
+            "true",
+            "true",
+            &next.to_json(),
+        ];
+        worker.run(&doc, "chart.change", &values).expect("changes");
+        saved(&mut worker, &doc, &dir.path().join(file))
+    };
+    // Percent columns read as the nearest kind.
+    let titled = change("stackedcolumn", "Shares", "titled.fods");
+    assert!(titled.contains("Shares") && titled.contains(percent));
+    let plain = change("column", "Shares", "plain.fods");
+    assert!(!plain.contains(percent), "another kind drops it");
+}
+
+#[test]
+fn a_pivot_chart_follows_its_table() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&data());
+    let (source, dest) = (
+        written(&mut worker, &doc, "A1:C5"),
+        written(&mut worker, &doc, "E1"),
+    );
+    let layout = Layout {
+        rows: vec!["Region".into()],
+        data: vec![("Sales".into(), "sum".into())],
+        ..Layout::default()
+    };
+    worker
+        .run(&doc, "pivot.make", &[&layout.to_json(&source, &dest)])
+        .expect("makes");
+    worker.run(&doc, "cell.goto", &["E2"]).expect("on it");
+    let pivot = pivot_here(&mut worker, &doc).expect("a pivot");
+    let look = Look {
+        kind: "column".into(),
+        legend: true,
+        ..Look::default()
+    };
+    worker
+        .run(
+            &doc,
+            "chart.insert",
+            &[&pivot.name, "false", &look.to_json()],
+        )
+        .expect("charts the table");
+    let chart = chart_here(&mut worker, &doc).expect("the pivot chart");
+    assert!(chart.pivot, "it draws a pivot table");
+    assert_eq!(chart.look.kind, "column");
+    assert_eq!(chart.range, pivot.name, "the range names the pivot table");
+    let line = Look {
+        kind: "line".into(),
+        ..chart.look.clone()
+    };
+    worker
+        .run(
+            &doc,
+            "chart.change",
+            &[
+                chart.name.as_str(),
+                pivot.name.as_str(),
+                "true",
+                "true",
+                &line.to_json(),
+            ],
+        )
+        .expect("look changes");
+    let changed = chart_here(&mut worker, &doc).expect("still selected");
+    assert_eq!(changed.look.kind, "line");
+    assert_eq!(changed.range, pivot.name);
+    worker.run(&doc, "edit.undo", &[]).expect("undo look");
+    let back = chart_here(&mut worker, &doc).expect("still selected");
+    assert_eq!(back.look.kind, "column");
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    worker.run(&doc, "cell.goto", &["A1"]).expect("A1");
+    assert_eq!(chart_here(&mut worker, &doc), None, "the chart is gone");
+}
+
+#[test]
+fn a_chart_of_cells_takes_no_pivot_name() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&data());
+    let (source, dest) = (
+        written(&mut worker, &doc, "A1:C5"),
+        written(&mut worker, &doc, "E1"),
+    );
+    let layout = Layout {
+        rows: vec!["Region".into()],
+        data: vec![("Sales".into(), "sum".into())],
+        ..Layout::default()
+    };
+    worker
+        .run(&doc, "pivot.make", &[&layout.to_json(&source, &dest)])
+        .expect("makes");
+    worker.run(&doc, "cell.goto", &["E2"]).expect("on it");
+    let pivot = pivot_here(&mut worker, &doc).expect("a pivot").name;
+    let look = Look {
+        kind: "column".into(),
+        ..Look::default()
+    };
+    // Each chart, and a range that is not its kind.
+    for (range, other) in [(&source, &pivot), (&pivot, &source)] {
+        worker
+            .run(&doc, "chart.insert", &[range, "false", &look.to_json()])
+            .expect("inserts");
+        let chart = chart_here(&mut worker, &doc).expect("selected");
+        assert_eq!(chart.pivot, *range == pivot);
+        let line = Look {
+            kind: "line".into(),
+            ..look.clone()
+        };
+        let change = [&chart.name, other, "true", "true", &line.to_json()];
+        let before = steps(&mut worker, &doc);
+        let error = worker
+            .run(&doc, "chart.change", &change)
+            .expect_err("another kind of range");
+        assert!(crate::is_refused(&error), "{other}: {error}");
+        assert_eq!(steps(&mut worker, &doc), before, "{other}");
+        assert_eq!(chart_here(&mut worker, &doc), Some(chart), "{other}");
+    }
+}
