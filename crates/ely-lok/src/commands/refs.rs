@@ -6,6 +6,38 @@ use super::{Arg, Check, Command, command};
 pub(super) const ROWS: &[Command] = &[
     command("note.footnote", ".uno:InsertFootnote", &[], Check::Undoable),
     command("note.endnote", ".uno:InsertEndnote", &[], Check::Undoable),
+    command("note.next", ".uno:JumpToNextFootnote", &[], Check::Finished),
+    command(
+        "note.previous",
+        ".uno:JumpToPrevFootnote",
+        &[],
+        Check::Finished,
+    ),
+    command(
+        "note.anchor",
+        ".uno:JumpToFootnoteOrAnchor",
+        &[],
+        Check::Finished,
+    ),
+    command("table.next", ".uno:JumpToNextTable", &[], Check::Finished),
+    command(
+        "table.previous",
+        ".uno:JumpToPrevTable",
+        &[],
+        Check::Finished,
+    ),
+    command(
+        "bookmark.next",
+        ".uno:JumpToNextBookmark",
+        &[],
+        Check::Finished,
+    ),
+    command(
+        "bookmark.previous",
+        ".uno:JumpToPrevBookmark",
+        &[],
+        Check::Finished,
+    ),
     command(
         "bookmark.insert",
         ".uno:InsertBookmark",

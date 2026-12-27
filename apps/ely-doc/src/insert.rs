@@ -86,7 +86,6 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
         .on_action(cx.listener(Docs::on_merge))
         .on_action(cx.listener(Docs::on_export))
         .on_action(cx.listener(Docs::on_export_markdown))
-        .on_action(cx.listener(Docs::on_back))
         .on_action(cx.listener(Docs::on_go_to_page))
         .on_action(cx.listener(Docs::on_fit_width))
         .on_action(cx.listener(Docs::on_fit_page))

@@ -136,6 +136,8 @@ pub(super) const ROWS: &[Command] = &[
         &[],
         Check::Result,
     ),
+    command("paragraph.move_up", ".uno:MoveUp", &[], Check::Finished),
+    command("paragraph.move_down", ".uno:MoveDown", &[], Check::Finished),
     command(
         "paragraph.first_line",
         ".uno:ElyFirstLineChars",

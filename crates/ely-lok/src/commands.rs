@@ -74,6 +74,13 @@ pub fn edits(id: &str) -> bool {
         "track.hide",
         "track.shown",
         "track.colours",
+        "note.next",
+        "note.previous",
+        "note.anchor",
+        "table.next",
+        "table.previous",
+        "bookmark.next",
+        "bookmark.previous",
     ]
     .contains(&id)
 }

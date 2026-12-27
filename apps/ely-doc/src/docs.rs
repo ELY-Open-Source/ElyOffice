@@ -207,6 +207,16 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
             crate::status::GoToPage,
             Some(commands::CONTEXT),
         ),
+        gpui::KeyBinding::new(
+            "alt-shift-up",
+            crate::navigate::MoveParagraphUp,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new(
+            "alt-shift-down",
+            crate::navigate::MoveParagraphDown,
+            Some(commands::CONTEXT),
+        ),
     ]);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
@@ -387,7 +397,10 @@ impl Render for Docs {
             .children(self.dialog_element(window, cx))
             .children(self.tab_menu(cx));
         Self::bind_undo(
-            Self::bind_zoom(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+            Self::bind_zoom(
+                crate::navigate::bind(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+                cx,
+            ),
             cx,
         )
     }

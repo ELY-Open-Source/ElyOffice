@@ -431,4 +431,23 @@ fn a_font_found_by_its_search_name_is_not_missing() {
     assert_eq!(missing, ["Nowhere Sans"], "the lookup found DejaVu Sans");
 }
 
+#[test]
+fn jump_submenu_lists_table_footnote_and_bookmark_jumps() {
+    let cx = TestAppContext::single();
+    cx.update(ely_gpui_component::init_for_tests);
+    cx.update(|cx| {
+        ely_ui::settings::install_defaults(cx);
+        ely_ui::i18n::install_as("en-US", cx);
+        let count = match super::jump_menu(cx) {
+            gpui::MenuItem::Submenu(menu) => menu
+                .items
+                .iter()
+                .filter(|item| matches!(item, gpui::MenuItem::Action { .. }))
+                .count(),
+            _ => 0,
+        };
+        assert_eq!(count, 7, "tables, footnotes, anchor, bookmarks");
+    });
+}
+
 mod pages;

@@ -14,14 +14,77 @@ use ely_lok::{
     review::{Bookmark, Heading},
 };
 use gpui::{
-    App, Context, Entity, EventEmitter, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, Subscription, WeakEntity, Window, actions, div,
+    App, Context, Div, Entity, EventEmitter, InteractiveElement as _, IntoElement, Menu, MenuItem,
+    ParentElement as _, Render, SharedString, Styled as _, Subscription, WeakEntity, Window,
+    actions, div,
 };
 
 use crate::docs::Docs;
 use ely_office::prelude::*;
 
-actions!(doc, [GoBack]);
+actions!(
+    doc,
+    [
+        GoBack,
+        MoveParagraphUp,
+        MoveParagraphDown,
+        JumpNextTable,
+        JumpPrevTable,
+        JumpNextFootnote,
+        JumpPrevFootnote,
+        JumpFootnoteAnchor,
+        JumpNextBookmark,
+        JumpPrevBookmark
+    ]
+);
+
+/// Submenu of structural jumps: tables, footnotes, and bookmarks.
+pub(crate) fn jump_menu(cx: &App) -> MenuItem {
+    let label = |key: &str| Docs::text(cx, key, &[]);
+    MenuItem::submenu(Menu::new(label("doc.nav.jump")).items([
+        MenuItem::action(label("doc.nav.next_table"), JumpNextTable),
+        MenuItem::action(label("doc.nav.prev_table"), JumpPrevTable),
+        MenuItem::separator(),
+        MenuItem::action(label("doc.nav.next_footnote"), JumpNextFootnote),
+        MenuItem::action(label("doc.nav.prev_footnote"), JumpPrevFootnote),
+        MenuItem::action(label("doc.nav.footnote_anchor"), JumpFootnoteAnchor),
+        MenuItem::separator(),
+        MenuItem::action(label("doc.nav.next_bookmark"), JumpNextBookmark),
+        MenuItem::action(label("doc.nav.prev_bookmark"), JumpPrevBookmark),
+    ]))
+}
+
+/// Binds Back, paragraph reorder, and jump actions on root.
+pub(crate) fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
+    root.on_action(cx.listener(Docs::on_back))
+        .on_action(cx.listener(|docs, _: &MoveParagraphUp, _, cx| {
+            docs.run_active("paragraph.move_up", &[], cx)
+        }))
+        .on_action(cx.listener(|docs, _: &MoveParagraphDown, _, cx| {
+            docs.run_active("paragraph.move_down", &[], cx)
+        }))
+        .on_action(
+            cx.listener(|docs, _: &JumpNextTable, _, cx| docs.jump_command("table.next", cx)),
+        )
+        .on_action(
+            cx.listener(|docs, _: &JumpPrevTable, _, cx| docs.jump_command("table.previous", cx)),
+        )
+        .on_action(
+            cx.listener(|docs, _: &JumpNextFootnote, _, cx| docs.jump_command("note.next", cx)),
+        )
+        .on_action(
+            cx.listener(|docs, _: &JumpPrevFootnote, _, cx| docs.jump_command("note.previous", cx)),
+        )
+        .on_action(
+            cx.listener(|docs, _: &JumpFootnoteAnchor, _, cx| docs.jump_command("note.anchor", cx)),
+        )
+        .on_action(
+            cx.listener(|docs, _: &JumpNextBookmark, _, cx| docs.jump_command("bookmark.next", cx)),
+        )
+        .on_action(cx.listener(|docs, _: &JumpPrevBookmark, _, cx| {
+            docs.jump_command("bookmark.previous", cx)
+        }))
+}
 
 /// Where Back returns: a cursor spot, or a view.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -247,6 +310,12 @@ impl Docs {
     /// History left, and no original over the tab.
     pub(crate) fn can_back(&self, cx: &App) -> bool {
         !self.back.is_empty() && self.review.read(cx).original_view().is_none()
+    }
+
+    /// Marks the current place, then runs a jump command.
+    pub(crate) fn jump_command(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.mark_place(cx);
+        self.run_active(id, &[], cx);
     }
 
     pub fn on_back(&mut self, _: &GoBack, _: &mut Window, cx: &mut Context<Self>) {
