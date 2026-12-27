@@ -100,9 +100,12 @@ impl Docs {
         cx: &mut Context<Self>,
     ) {
         let text = field.read(cx).text().to_string();
-        let front = (self.front(cx))
-            .filter(|now| self.dialog.is_none() && now.tab == was.tab && now.view == was.view);
-        if front.is_none() {
+        let free = self.dialog.is_none() && self.core.dialog.is_none();
+        // As `asked_in_front`: a tab left and returned to counts.
+        let stayed = (self.front(cx)).is_some_and(|now| {
+            now.turns == was.turns && now.tab == was.tab && now.view == was.view
+        });
+        if !(free && stayed) {
             let text = Docs::text(cx, "doc.formula.refused", &[]);
             return self.toast(text, Severity::Warning, cx);
         }

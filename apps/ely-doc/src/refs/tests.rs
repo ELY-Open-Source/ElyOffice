@@ -411,6 +411,51 @@ fn a_formula_too_deep_to_lay_out_comes_back_in_its_box() {
 }
 
 #[test]
+fn a_refused_formula_opens_no_box_once_the_user_moved_on() {
+    for leaves in [false, true] {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = TestAppContext::single();
+        let Some(docs) = docs(&mut cx, dir.path()) else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        let root = crate::tests::words::rooted(&mut cx, &docs);
+        let other = blank(&mut cx, &docs);
+        let id = blank(&mut cx, &docs);
+        type_into(&mut cx, &docs, "Deep");
+        with_window(&mut cx, &docs, |docs, window, cx| {
+            docs.on_formula(&InsertFormula, window, cx)
+        });
+        let (_, field) = boxed(&cx, &docs);
+        // All before the kernel's answer can land.
+        with_window(&mut cx, &docs, |docs, window, cx| {
+            let deep = format!("{}a{}", "{".repeat(800), "}".repeat(800));
+            field.update(cx, |field, cx| field.set_text(deep, cx));
+            let opened = (docs.dialog.as_ref())
+                .and_then(Dialog::opened)
+                .expect("it is asked");
+            docs.send_formula(opened, cx);
+            if leaves {
+                docs.core.set_active(Some(other));
+                docs.core.set_active(Some(id));
+            } else {
+                docs.on_close_tab(&ely_ui::commands::CloseTab, window, cx);
+                assert!(docs.core.dialog.is_some(), "the save prompt is up");
+            }
+        });
+        let said = cx.update(|app| ely_ui::i18n::text(app, "doc.formula.refused", &[]).to_string());
+        settle(&cx, |app| {
+            (root.read(app).toasts(app).iter()).any(|(text, _)| *text == said)
+        });
+        cx.update(|app| {
+            let docs = docs.read(app);
+            assert!(docs.dialog.is_none(), "leaves {leaves}: no box");
+            assert_eq!(docs.core.dialog.is_some(), !leaves, "the prompt stays");
+        });
+    }
+}
+
+#[test]
 fn a_formula_box_says_what_it_cannot_take() {
     let key = |latex, text| formula_of(latex, text).map_err(|(key, _)| key);
     assert_eq!(key(false, " a over b "), Ok("a over b".into()));

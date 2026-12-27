@@ -9,7 +9,7 @@ use crate::files::Template;
 use crate::merge::{Table, read_csv};
 
 /// A window root that keeps Docs' toasts.
-pub(super) fn rooted(cx: &mut TestAppContext, docs: &Entity<Docs>) -> Entity<ely_ui::Root> {
+pub(crate) fn rooted(cx: &mut TestAppContext, docs: &Entity<Docs>) -> Entity<ely_ui::Root> {
     // Toasts read the theme when they time out.
     cx.update(ely_gpui_component::init_for_tests);
     let window = cx.add_window(|_, _| Blank);

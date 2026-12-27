@@ -497,7 +497,7 @@ mod sources;
 mod start;
 mod typing;
 mod waiting;
-mod words;
+pub(crate) mod words;
 
 impl Docs {
     /// Chooses the active tab as template, then types a field.
