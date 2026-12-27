@@ -4957,13 +4957,19 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 搬自 R30，要做的（自上而下）：
 - [ ] R31.7 组件库 pin 换到 main 7c9193aa（2026-12-27T07:15Z 扫到；0201e1c8 之后 57 个提交）；同时收尾 R30.3（#218，组件库 #38 已关）与 R30.6（日志记用户内容，组件库 #44 已关）
   - 完成标准：换 pin 后工作区 clippy 无告警，`tests/scripts/agents_md.py` 过，#218 余下两种情形各有测试；有内核的机器上整份 `scripts/verify.py` 退出码 0；#218 已回复并关闭
-  - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`scripts/fetch-references.sh`、`apps/ely-mark`
+  - 改（2026-12-27）：`Cargo.toml` 的 rev、`Cargo.lock`、`AGENTS.md` 的 pin；公开接口没有删改，本项目代码不用动。整个工作区的 clippy（全部目标，告警即败）在本机退出码 0
+  - #218 余下两种情形的测试在组件库的 ely-documents 里（`a_press_that_writes_a_block_back_stays_held`、`a_press_that_waits_for_a_long_read_stays_held`），ElyMark 直接用该文档组件，这边不另写
+  - 待办：有内核的机器上跑整份 `scripts/verify.py`；送审；过后留言 #218、关闭 #218
+  - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
 - [ ] R31.8 新议题 #285（tanlei888，2026-12-26T19:29Z）：读文档包的部件时只核长度，不核已读到的 CRC，损坏的部件会当成好的交出去
   - 查（2026-12-27）：属实，`crates/ely-office/src/files/zip.rs` 的读取不比 CRC。报告者的分支上有修复，作材料看，不直接并
-  - 完成标准：存储与压缩的部件各翻一个字节、改一次所写的 CRC，都报损坏，先写会败的测试；#285 已回复并关闭
+  - 改（2026-12-27）：解出后比 CRC，不符即报 `office.error.damaged`。内核正常打开时同样核 CRC（`XUnbufferedStream.cxx`，修复模式除外），故不会让原来能开的文件打不开。新测试 `a_part_of_the_right_length_with_other_bytes_is_damage` 在旧代码上败、改后过；`files::` 30 条过。`files/tests.rs` 手造的包原来 CRC 写 0，改为写真的（报告者的分支没有改到它，直接并会败）
+  - 待办：送审；过后留言 #285（谢报告者的分支）、关闭 #285
+  - 完成标准：存储与压缩的部件，字节不同而长度相同、所写的 CRC 不对，都报损坏，先写会败的测试；#285 已回复并关闭
   - 依赖：无。文件：`crates/ely-office/src/files/zip.rs`
 - [ ] R31.9 新议题 #277（siluoke，2026-12-26T04:51Z，填的版本 0.1.8，附表格与截图）：ElyTable 打开表格出现竖线。先在 0.1.23 上用所附文件复现，再定
   - 留言 8085061129（k1yr5，不是报告者也不是维护者）请报告者换新版再试；只作材料
+  - 查（2026-12-27）：截图里的灰条横竖都每隔 512 像素重复，即每个图块都在同一处画了一遍，不是表格内容；条宽 8、高 31 像素，灰 192，底部有一小撇。所附表格没有边框、填充与条件格式，字体“等线”，行首冻结
   - 依赖：无。文件：`crates/ely-lok`、`apps/ely-table`
 - [ ] R31.10 接 R30.51：#236 之二，打开内核判为损坏、实际完好的包；判据与做法照 R30.51，R31.8 之后做
 - [ ] R31.11 在 ElyDoc 里键入嵌套太深的公式（`formula.insert`），引擎以 SIGABRT 退出（R30.47 查出，800 层花括号，Mac arm64 实测）；另 `table insert --after` 出任何错都说成没有匹配，worker 断开也是
