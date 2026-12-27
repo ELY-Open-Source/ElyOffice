@@ -8,10 +8,12 @@ mod data;
 mod page;
 pub mod range;
 pub mod structure;
+mod tables;
 mod text;
 pub use analysis::*;
 pub use data::*;
 pub use page::*;
+pub use tables::*;
 
 /// The query for sizes and hidden flags of both axes.
 pub const GEOMETRY: &str = ".uno:SheetGeometryData?columns=true&rows=true&sizes=true&hidden=true&filtered=false&groups=false";

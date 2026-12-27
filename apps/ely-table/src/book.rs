@@ -518,11 +518,14 @@ impl Render for Book {
             crate::protect::bind(crate::annotate::bind(crate::view::bind(root, cx), cx), cx),
             cx,
         );
-        crate::table_style::bind(crate::analysis::bind(crate::rules::bind(root, cx), cx), cx)
-            .on_action(cx.listener(Self::on_print_selection))
-            .on_action(cx.listener(Self::on_find))
-            .on_action(cx.listener(Self::on_update_links))
-            .on_action(cx.listener(Self::on_show_risk))
+        crate::tables::bind(
+            crate::table_style::bind(crate::analysis::bind(crate::rules::bind(root, cx), cx), cx),
+            cx,
+        )
+        .on_action(cx.listener(Self::on_print_selection))
+        .on_action(cx.listener(Self::on_find))
+        .on_action(cx.listener(Self::on_update_links))
+        .on_action(cx.listener(Self::on_show_risk))
     }
 }
 

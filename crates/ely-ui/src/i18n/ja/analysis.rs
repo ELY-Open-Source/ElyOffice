@@ -53,4 +53,22 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.style_preset.green", "緑"),
     ("table.style_preset.slate", "スレート"),
     ("table.style_preset.amber", "アンバー"),
+    ("table.style_preset.name", "名前"),
+    ("table.tables.menu", "テーブル…"),
+    ("table.tables.title", "テーブル"),
+    ("table.tables.none", "このブックにテーブルはありません。"),
+    ("table.tables.name", "テーブル"),
+    ("table.tables.column", "列"),
+    ("table.tables.goto", "テーブルへ移動"),
+    ("table.tables.insert", "参照を挿入"),
+    ("table.tables.rename", "名前の変更"),
+    ("table.tables.bad_name", "その名前はテーブルに使えません。"),
+    (
+        "table.tables.need_header",
+        "テーブル名には見出し行が必要です。",
+    ),
+    (
+        "table.tables.refused",
+        "テーブルに名前を付けられませんでした。ブックは変更されていません。名前が無効か他のテーブルまたは定義済みの名前と重複しているか、選択セルが別のテーブルに属している可能性があります。",
+    ),
 ];

@@ -24,6 +24,7 @@ mod rules;
 mod score;
 mod sheets;
 mod table_style;
+mod tables;
 mod template;
 mod text;
 mod view;

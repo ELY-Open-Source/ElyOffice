@@ -53,4 +53,25 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.style_preset.green", "Vert"),
     ("table.style_preset.slate", "Ardoise"),
     ("table.style_preset.amber", "Ambre"),
+    ("table.style_preset.name", "Nom"),
+    ("table.tables.menu", "Tableaux…"),
+    ("table.tables.title", "Tableaux"),
+    ("table.tables.none", "Ce classeur n’a aucun tableau."),
+    ("table.tables.name", "Tableau"),
+    ("table.tables.column", "Colonne"),
+    ("table.tables.goto", "Atteindre le tableau"),
+    ("table.tables.insert", "Insérer la référence"),
+    ("table.tables.rename", "Renommer"),
+    (
+        "table.tables.bad_name",
+        "Ce nom ne peut pas désigner un tableau.",
+    ),
+    (
+        "table.tables.need_header",
+        "Le nom d’un tableau exige une ligne d’en-tête.",
+    ),
+    (
+        "table.tables.refused",
+        "Impossible de nommer ce tableau ; le classeur n’a pas changé. Le nom est peut-être invalide ou déjà pris par un autre tableau ou un nom défini, ou les cellules appartiennent peut-être à un autre tableau.",
+    ),
 ];

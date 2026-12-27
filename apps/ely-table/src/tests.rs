@@ -474,4 +474,5 @@ mod score;
 mod sources;
 mod stale;
 mod structure;
+mod tables;
 mod undo;

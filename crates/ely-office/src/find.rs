@@ -330,13 +330,14 @@ pub trait Finding: Host<Engine = crate::Lok> {
         let replaced = view.read(cx).replaced();
         let finder = self.core_mut().finder.as_mut().expect("the finder is open");
         let report = replace_report(finder, replaced);
-        let counting = counting(finder);
+        let queued = if counting(finder) {
+            Default::default()
+        } else {
+            std::mem::take(&mut finder.queued)
+        };
         self.place_match(id, view, cx);
-        if !counting {
-            let finder = self.core_mut().finder.as_mut().expect("the finder is open");
-            for forward in std::mem::take(&mut finder.queued) {
-                self.step(forward, cx);
-            }
+        for forward in queued {
+            self.step(forward, cx);
         }
         if let Some(count) = report {
             self.report_replaced(count, cx);
