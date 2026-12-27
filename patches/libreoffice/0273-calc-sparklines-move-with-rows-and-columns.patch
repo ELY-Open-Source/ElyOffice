@@ -4,7 +4,8 @@ Subject: Calc: sparklines move with their rows and columns
 A sparkline kept the row and column it was made at, and exports, undo and
 its group's checks read those. Deleted rows left it where it was, as did
 cells shifted sideways. The cells it reads now follow too, and undo
-brings back those a deletion took.
+brings back those a deletion took. They follow their sheet when sheets
+are added, deleted or moved, and a copied sheet reads its own.
 
 diff --git a/sc/inc/Sparkline.hxx b/sc/inc/Sparkline.hxx
 index 236c4dc..0770fbb 100644
@@ -38,6 +39,27 @@ index 5179f95..e1b62c6 100644
      bool IsSparklinesEmptyBlock(SCROW nStartRow, SCROW nEndRow) const;
      void CopyCellSparklinesToDocument(SCROW nRow1, SCROW nRow2, ScColumn& rDestCol, SCROW nRowOffsetDest = 0) const;
      void DuplicateSparklines(SCROW nStartRow, size_t nDataSize, ScColumn& rDestCol,
+diff --git a/sc/inc/table.hxx b/sc/inc/table.hxx
+index 0d0bc2b..cdfd2d1 100644
+--- a/sc/inc/table.hxx
++++ b/sc/inc/table.hxx
+@@ -38,6 +38,7 @@
+ #include "FilterData.hxx"
+ #include <algorithm>
+ #include <atomic>
++#include <functional>
+ #include <memory>
+ #include <optional>
+ #include <set>
+@@ -1329,6 +1330,8 @@ private:
+     void FillFormula(
+         const ScFormulaCell* pSrcCell, SCCOL nDestCol, SCROW nDestRow, bool bLast );
+     void        UpdateInsertTabAbs(SCTAB nNewPos);
++    /// Sparklines read sheet fNewTab(n) for n; below zero, none.
++    void        RenumberSparklineSheets(const std::function<SCTAB(SCTAB)>& fNewTab);
+     bool        GetNextSpellingCell(SCCOL& rCol, SCROW& rRow, bool bInSel,
+                                     const ScMarkData& rMark) const;
+     bool        GetNextMarkedCell( SCCOL& rCol, SCROW& rRow, const ScMarkData& rMark ) const;
 diff --git a/sc/source/core/data/column.cxx b/sc/source/core/data/column.cxx
 index 687694c..99c59d3 100644
 --- a/sc/source/core/data/column.cxx
@@ -109,8 +131,23 @@ index 60f025c..138c9dc 100644
      // See if we have any cells that would get deleted or shifted by deletion.
      sc::CellStoreType::position_type aPos = maCells.position(nStartRow);
      sc::CellStoreType::iterator itCell = aPos.first;
+diff --git a/sc/source/core/data/documen2.cxx b/sc/source/core/data/documen2.cxx
+index c7ee3ae..e23188f 100644
+--- a/sc/source/core/data/documen2.cxx
++++ b/sc/source/core/data/documen2.cxx
+@@ -945,6 +945,10 @@ bool ScDocument::CopyTab( SCTAB nOldPos, SCTAB nNewPos, const ScMarkData* pOnlyM
+ 
+         maTabs[nNewPos]->UpdateInsertTabAbs(nNewPos); // move all paragraphs up by one!!
+         maTabs[nOldPos]->UpdateInsertTab(aCxt);
++        // As its formulas do, the copy reads its own cells.
++        maTabs[nNewPos]->RenumberSparklineSheets([=](SCTAB n) {
++            return n == nRealOldPos ? nNewPos : n < nNewPos ? n : SCTAB(n + 1);
++        });
+ 
+         maTabs[nOldPos]->UpdateCompile();
+         maTabs[nNewPos]->UpdateCompile( true ); //  maybe already compiled in Clone, but used names need recompilation
 diff --git a/sc/source/core/data/table1.cxx b/sc/source/core/data/table1.cxx
-index e453bc4..28ebef1 100644
+index e453bc4..f82130f 100644
 --- a/sc/source/core/data/table1.cxx
 +++ b/sc/source/core/data/table1.cxx
 @@ -1904,6 +1904,17 @@ void ScTable::UpdateReference(
@@ -131,6 +168,77 @@ index e453bc4..28ebef1 100644
      }
  
      if ( bIncludeDraw )
+@@ -2035,6 +2046,9 @@ void ScTable::UpdateInsertTab( sc::RefUpdateInsertTabContext& rCxt )
+     for (SCCOL i=0; i < aCol.size(); i++)
+         aCol[i].UpdateInsertTab(rCxt);
+ 
++    RenumberSparklineSheets([&rCxt](SCTAB n)
++                            { return n < rCxt.mnInsertPos ? n : SCTAB(n + rCxt.mnSheets); });
++
+     SetStreamValid(false);
+ }
+ 
+@@ -2064,6 +2078,12 @@ void ScTable::UpdateDeleteTab( sc::RefUpdateDeleteTabContext& rCxt )
+     for (SCCOL i = 0; i < aCol.size(); ++i)
+         aCol[i].UpdateDeleteTab(rCxt);
+ 
++    RenumberSparklineSheets([&rCxt](SCTAB n) {
++        if (n < rCxt.mnDeletePos)
++            return n;
++        return n < rCxt.mnDeletePos + rCxt.mnSheets ? SCTAB(-1) : SCTAB(n - rCxt.mnSheets);
++    });
++
+     SetStreamValid(false);
+ }
+ 
+@@ -2092,9 +2112,34 @@ void ScTable::UpdateMoveTab(
+             pProgress->SetState(pProgress->GetState() + aCol[i].GetCodeCount());
+     }
+ 
++    RenumberSparklineSheets([&rCxt](SCTAB n) { return rCxt.getNewTab(n); });
++
+     SetStreamValid(false);
+ }
+ 
++void ScTable::RenumberSparklineSheets(const std::function<SCTAB(SCTAB)>& fNewTab)
++{
++    for (auto const& pGroup : maSparklineList.getSparklineGroups())
++    {
++        for (auto const& pSparkline : maSparklineList.getSparklinesFor(pGroup))
++        {
++            const ScRangeList& rOld = pSparkline->getInputRange();
++            ScRangeList aRanges;
++            for (size_t i = 0; i < rOld.size(); ++i)
++            {
++                ScRange aRange(rOld[i]);
++                const SCTAB nNew = fNewTab(aRange.aStart.Tab());
++                if (nNew < 0)
++                    continue;
++                aRange.aStart.SetTab(nNew);
++                aRange.aEnd.SetTab(nNew);
++                aRanges.push_back(aRange);
++            }
++            pSparkline->setInputRange(aRanges);
++        }
++    }
++}
++
+ void ScTable::UpdateCompile( bool bForceIfNameInUse )
+ {
+     for (SCCOL i=0; i < aCol.size(); i++)
+diff --git a/sc/source/filter/excel/export/SparklineExt.cxx b/sc/source/filter/excel/export/SparklineExt.cxx
+index 96bfc80..146848b 100644
+--- a/sc/source/filter/excel/export/SparklineExt.cxx
++++ b/sc/source/filter/excel/export/SparklineExt.cxx
+@@ -170,6 +170,8 @@ void SparklineExt::addSparklineGroup(XclExpXmlStream& rStream, sc::SparklineGrou
+     {
+         rWorksheet->startElementNS(XML_x14, XML_sparkline);
+ 
++        // Its sheet is gone: no formula, not an empty one.
++        if (!rSparkline->getInputRange().empty())
+         {
+             rWorksheet->startElementNS(XML_xm, XML_f);
+ 
 diff --git a/sc/source/ui/inc/refundo.hxx b/sc/source/ui/inc/refundo.hxx
 index 9b67872..36249c0 100644
 --- a/sc/source/ui/inc/refundo.hxx

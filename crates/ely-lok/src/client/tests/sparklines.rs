@@ -215,3 +215,70 @@ fn sparklines_move_with_their_rows_and_columns() {
         assert_eq!(spark_in(&mut worker, &again, "S!E2"), None, "{kind}");
     }
 }
+
+#[test]
+fn sparklines_read_their_sheet_wherever_it_goes() {
+    if skip() {
+        return;
+    }
+    let (dir, mut worker, doc) = open_book(&book());
+    for (at, data) in [("E2", "S!A2:B2"), ("F2", "T!A2:B2")] {
+        worker
+            .run(&doc, "sparkline", &["insert", at, data, "line"])
+            .expect("inserts");
+    }
+    let read = |worker: &mut crate::Worker, doc: &crate::Doc, sheet: &str| {
+        ["E2", "F2"].map(|cell| {
+            let seen = spark_in(worker, doc, &format!("{sheet}!{cell}"));
+            seen.unwrap_or_else(|| panic!("none in {sheet}!{cell}")).1
+        })
+    };
+    let start = read(&mut worker, &doc, "S");
+    assert!(
+        start[0].contains('S') && start[1].contains('T'),
+        "{start:?}"
+    );
+    let run = |worker: &mut crate::Worker, on: &str, id: &str, values: &[&str]| {
+        worker.run(&doc, "cell.goto", &[on]).expect("the sheet");
+        let at = worker.now(&doc).expect("the revision");
+        worker.run(&at, id, values).expect(id);
+    };
+    for (id, values) in [
+        ("sheet.insert", &["New", "1"][..]),
+        ("sheet.move", &["3", "false", "true"]),
+    ] {
+        run(&mut worker, "S!A1", id, values);
+        assert_eq!(read(&mut worker, &doc, "S"), start, "{id}");
+        worker.run(&doc, "edit.undo", &[]).expect("undoes");
+        assert_eq!(read(&mut worker, &doc, "S"), start, "{id} undone");
+    }
+    // The copy stands first and reads itself, or T.
+    run(&mut worker, "S!A1", "sheet.move", &["1", "true", "true"]);
+    let copy = read(&mut worker, &doc, "S_2");
+    assert!(copy[0].contains("S_2"), "{copy:?}");
+    assert_eq!(copy[1], start[1]);
+    assert_eq!(read(&mut worker, &doc, "S"), start, "copied");
+    // S_2, S, T: the sheet before S goes, then T.
+    run(&mut worker, "S!A1", "sheet.delete", &["1"]);
+    assert_eq!(read(&mut worker, &doc, "S"), start, "one before it gone");
+    run(&mut worker, "S!A1", "sheet.delete", &["2"]);
+    let left = read(&mut worker, &doc, "S");
+    assert_eq!(left, [start[0].clone(), String::new()], "T is gone");
+    for kind in ["xlsx", "ods"] {
+        let path = crate::file_url(&dir.path().join(format!("left.{kind}")));
+        doc.save_as(&mut worker, &path, kind).expect("saves");
+        let again = worker.load(&path).expect("loads");
+        let seen = spark_in(&mut worker, &again, "S!E2").expect(kind);
+        assert_eq!(seen.1, start[0], "{kind}");
+    }
+    let saved = std::fs::read(dir.path().join("left.xlsx")).expect("reads");
+    let parts = super::zip::entries(&saved);
+    let (_, sheet) = parts
+        .iter()
+        .find(|(name, _)| name == "xl/worksheets/sheet1.xml")
+        .expect("S");
+    let sheet = String::from_utf8_lossy(sheet);
+    assert_eq!(sheet.matches("<xm:f>").count(), 1, "no empty formula");
+    worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    assert_eq!(read(&mut worker, &doc, "S"), start, "T is back");
+}
