@@ -4875,7 +4875,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办（2026-12-26T23:05Z，用户在新主会话里批准）：#271 留言（https://github.com/ELY-Open-Source/ElyOffice/issues/271#issuecomment-8105791016）并关闭；#273 留言（https://github.com/ELY-Open-Source/ElyOffice/issues/273#issuecomment-8105791542），未重开
   - Windows 内核已迁到 `ely-windows`（2026-12-26T23:20Z）：引擎包整包散列 f06f83cf 在该机核过，`lo-src` 341030 个文件连 `fonts`、97 个链接与源机相符，内核 b149cf81，251 个补丁皆在，`scripts/share-check.sh` 过；原来没建成的树改名 `engines/lo-src.failed`，未删
   - Windows 的门过（`ely-windows`，已登录的桌面会话，d7c0e3d3，2026-12-26T23:23:12Z 至 2026-12-27T00:19:14Z，`scripts/release-tests.sh` 退出码 0，`CARGO_BUILD_JOBS=3`）：5008 过、0 败、10 忽略，内核 b149cf81。两处 SKIP：ElyShow 的像素核对只在 macOS 跑；该机没有声音输出，一条声音解码没验
-  - 待办：推标签 v0.1.23，指向 d7c0e3d386acd5d6e67de276f945e932625544c5（四端的门、`pr.yml` 运行 52005174329 与 CodeQL 皆过；其后 main 上只有记录与文档）
+  - 已办（2026-12-27T00:21Z）：推标签 v0.1.23（签名的附注标签 142de65c），指向 d7c0e3d386acd5d6e67de276f945e932625544c5（四端的门、`pr.yml` 运行 52005174329 与 CodeQL 皆过；其后 main 上只有记录与文档）
   - 用户 2026-12-26 更正：“我们不用ExoRig了啊，我们全部都用我买的那台远端服务器了啊。”Windows 的内核、全量测试与发布构建都改到 `ely-windows`，取代上文与 `docs/decisions.md` 里“Windows 端本版仍在 ExoRig”；20:38Z 误派到 ExoRig 的那轮不作发布证据
   - 四端全量第 1 次（d7c0e3d3）：Mac 两端各败一条，都不是产品的改动（与 b9c070ee 只差一条测试）。arm64：`tiled_image_page_matches_whole_render_and_reuses_decoded_image` 的计时断言（尾块 65 毫秒，限 50），当时本机负载约 17，有别的程序在跑（推断）。Intel：引擎起时读到激活策略 -1 而退出；系统日志写明 launchservicesd 里该进程号 18987 已有一条旧的 `Cindy` 记录，“leaving existing entry”，故设不了策略，等也没用。两端 20:58Z 起整轮重跑
   - Linux 的门与发布演练过（`ely-linux`，d7c0e3d3，2026-12-26T20:37:12Z 至 21:29:28Z，`scripts/ci.sh linux v0.1.23` 退出码 0）：5091 过、0 败、16 忽略；四种包与八份清单齐，338 个 ELF 至多要 GLIBC_2.28；`SHA256SUMS` 的散列 b58a515c。没有上传；这份包是打标签前建的，不发布，标签后以新克隆重建。包取回 Mac 一段还没演练
@@ -4884,7 +4884,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 误派到 ExoRig 的 Windows 那轮也过（d7c0e3d3，20:38Z 至 21:01Z，5008 过、0 败、10 忽略，内核 b149cf81），只作参考；发布的 Windows 门在 `ely-windows` 上另跑
   - Windows 内核改为迁移（lead 定）：给 Defender 加排除被自动检查拦下（它只认用户在本会话里的话），故不在 `ely-windows` 上重编，把 ExoRig 上编好的 b149cf81 整树搬过去，Defender 照常开着；以后在该机重编内核仍要那条排除
   - Defender 排除 `C:\ely\ElyOffice\engines\lo-src` 已加（2026-12-26，用户在新主会话里批准），实时保护照常开着；0.1.23 仍用搬来的内核，不重编
-  - 待办：ExoRig 的两台 Windows 机器，等引擎包在 `ely-windows` 上解开、核过并跑通，只存在那里的日志等也取回并核过散列后，停机并删除（用户 2026-12-26 批准，只限这两台）
+  - 已办（2026-12-27T00:24Z，用户批准）：ExoRig 的两台 Windows 机器（wrk-8985c8ac 与打包引擎的那台）停机并删除。删前：引擎包已在 `ely-windows` 解开、核过并跑通门；日志、试验记录、构建产物、未签名的 0.1.22 安装包取回 `.work/handoff/`（本机，未入库）的 keep-main 与 keep-trial，散列核过；ELY-NSH-Components 与组件库两份检出的 HEAD 都在远端，无 stash。没取回可重下的工具与缓存
+  - 待办：发布 v0.1.23。Mac 两端为 `release.yml` 运行 52030781896；Linux 在 `ely-linux` 的 `~/ely/release/v0.1.23`、Windows 在 `ely-windows` 的 `C:\ely\release\v0.1.23`，都是标签的新克隆，2026-12-27T00:22Z 起跑，日志 `ci.log`、退出码 `ci.exit`；建成后把日志末行记在此，包取到 Mac 的 `~/ely-ci/incoming/v0.1.23/<端>/`，先触发 Linux 的 `publish.yml`，看过日志再发 Windows；四端核对后设为最新
   - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
