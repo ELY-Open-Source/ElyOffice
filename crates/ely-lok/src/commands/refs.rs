@@ -13,6 +13,12 @@ pub(super) const ROWS: &[Command] = &[
         Check::Undoable,
     ),
     command(
+        "bookmark.delete",
+        ".uno:DeleteBookmark",
+        &[Arg::Text("Bookmark")],
+        Check::Undoable,
+    ),
+    command(
         "link.jump",
         ".uno:JumpToMark",
         &[Arg::Text("Bookmark")],

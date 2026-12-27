@@ -411,12 +411,23 @@ fn nothing_edits_the_document_under_its_original() {
         secondary!("shift-enter"),
         "f9",
         secondary!("k"),
+        secondary!("alt-m"),
+        #[cfg(target_os = "macos")]
+        "cmd-alt-e",
+        #[cfg(not(target_os = "macos"))]
+        "ctrl-alt-d",
+        #[cfg(not(target_os = "macos"))]
+        "ctrl-alt-f",
         secondary!("z"),
     ] {
         shown.simulate_keystrokes(keys);
     }
-    let actions: [Box<dyn Action>; 19] = [
+    let actions: [Box<dyn Action>; 23] = [
         Box::new(crate::review::DeleteComments),
+        Box::new(crate::review::NextChange),
+        Box::new(crate::review::PrevChange),
+        Box::new(crate::review::NextComment),
+        Box::new(crate::review::PrevComment),
         Box::new(format::FormatBold),
         Box::new(format::CaseUpper),
         Box::new(insert::StyleHeading1),

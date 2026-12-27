@@ -597,4 +597,40 @@ fn a_list_not_read_yet_is_not_called_empty() {
     });
 }
 
+#[test]
+fn deleting_a_bookmark_refreshes_the_navigator_list() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    crate::tests::blank(&mut cx, &docs);
+    let navigator = cx.update(|app| docs.read(app).navigator.clone());
+    cx.update(|app| {
+        let (view, doc) = {
+            let tab = docs.read(app).active_tab().expect("a tab");
+            (tab.view.clone(), tab.doc.clone())
+        };
+        navigator.update(app, |navigator, cx| navigator.show(Some((&view, &doc)), cx));
+        docs.update(app, |docs, cx| {
+            docs.run_active("bookmark.insert", &["Alpha"], cx);
+            docs.run_active("bookmark.insert", &["Beta"], cx);
+        });
+    });
+    settle(&cx, |app| navigator.read(app).marks.len() == 2);
+    cx.update(|app| navigator.update(app, |navigator, _| navigator.pane = Pane::Marks));
+    let window = cx.add_window(|_, _| Host(navigator.clone()));
+    let mut shown = gpui::VisualTestContext::from_window(window.into(), &cx);
+    crate::props::bar_tests::frames(&mut shown);
+    let button = shown.debug_bounds("delete Alpha").expect("its button");
+    shown.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.update(|app| assert!(docs.read(app).going.is_none(), "the row does not jump"));
+    settle(&cx, |app| {
+        let marks = &navigator.read(app).marks;
+        marks.len() == 1 && marks[0].name == "Beta"
+    });
+}
+
 mod pages;

@@ -59,6 +59,12 @@ pub(super) fn tip(change: &Change, cx: &App) -> SharedString {
 }
 
 impl Review {
+    /// The list is read and holds no change.
+    pub(super) fn has_no_changes(&self) -> bool {
+        let read = |shown: &super::Shown| shown.read.is_some() && !shown.reading;
+        self.changes.is_empty() && self.shown.as_ref().is_some_and(read)
+    }
+
     /// Selects the next or previous change in the text.
     pub(super) fn step_change(&mut self, forward: bool, cx: &mut Context<Self>) {
         let Some(shown) = &self.shown else {

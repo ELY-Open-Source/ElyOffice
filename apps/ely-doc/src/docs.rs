@@ -225,6 +225,15 @@ pub(crate) fn bind_keys(cx: &mut App) {
         gpui::KeyBinding::new(secondary!("shift-enter"), InsertColumnBreak, page),
         gpui::KeyBinding::new("f9", UpdateFields, page),
         gpui::KeyBinding::new(secondary!("k"), crate::refs::InsertLink, page),
+        gpui::KeyBinding::new(secondary!("shift-e"), crate::review::TrackChanges, page),
+        gpui::KeyBinding::new(secondary!("alt-m"), crate::refs::InsertComment, page),
+        // The Dock takes Cmd+Option+D.
+        #[cfg(target_os = "macos")]
+        gpui::KeyBinding::new("cmd-alt-e", crate::refs::InsertEndnote, page),
+        #[cfg(not(target_os = "macos"))]
+        gpui::KeyBinding::new("ctrl-alt-d", crate::refs::InsertEndnote, page),
+        #[cfg(not(target_os = "macos"))]
+        gpui::KeyBinding::new("ctrl-alt-f", crate::refs::InsertFootnote, page),
     ];
     ely_office::bind_page_keys(chords, cx);
 }

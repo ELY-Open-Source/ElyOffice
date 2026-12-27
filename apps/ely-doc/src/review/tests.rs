@@ -726,3 +726,148 @@ fn the_change_card_opens_on_a_move_not_on_typing_and_decides_one_change() {
     );
     assert!(!text.contains("Alpha"), "the rejected words go");
 }
+
+#[test]
+fn review_menu_actions_step_through_changes_and_comments() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    let items = cx.update(|app| {
+        menu(true, false, app)
+            .items
+            .into_iter()
+            .filter_map(|item| match item {
+                gpui::MenuItem::Action { name, .. } => Some(name.to_string()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    });
+    for label in [
+        "Next Change",
+        "Previous Change",
+        "Next Comment",
+        "Previous Comment",
+    ] {
+        assert!(items.iter().any(|name| name == label), "missing {label}");
+    }
+    blank(&mut cx, &docs);
+    let review = panel(&mut cx, &docs);
+    let comment = |cx: &mut TestAppContext, words: &str| {
+        with_window(cx, &docs, |docs, window, cx| {
+            docs.on_comment(&InsertComment, window, cx);
+            let Some(Dialog::Ask { ask, .. }) = &docs.dialog else {
+                panic!("the comment prompt is open");
+            };
+            let ask = ask.clone();
+            docs.answer(&ask, words, &crate::status::asked::front_of(docs, cx), cx);
+        });
+    };
+    type_into(&mut cx, &docs, "One");
+    comment(&mut cx, "Note A");
+    settle(&cx, |app| review.read(app).threads.len() == 1);
+    type_into(&mut cx, &docs, " two");
+    comment(&mut cx, "Note B");
+    settle(&cx, |app| review.read(app).threads.len() == 2);
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_track(&TrackChanges, window, cx)
+    });
+    settle(&cx, |app| {
+        let tab = docs.read(app).active_tab().expect("a tab");
+        tab.view.read(app).state(".uno:TrackChanges") == Some("true")
+    });
+    type_into(&mut cx, &docs, " Edit");
+    settle(&cx, |app| review.read(app).changes.len() == 1);
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_next_change(&NextChange, window, cx)
+    });
+    let index = cx.update(|app| review.read(app).changes[0].index);
+    settle(&cx, |app| review.read(app).card.open == Some(index));
+    cx.update(|app| {
+        docs.update(app, |docs, _| docs.side = Side::Props);
+        review.update(app, |review, _| {
+            review.pane = Pane::Changes;
+            review.active = None;
+        });
+    });
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_prev_comment(&PrevComment, window, cx)
+    });
+    settle(&cx, |app| review.read(app).active.is_some());
+    assert_eq!(cx.update(|app| docs.read(app).side), Side::Review);
+    assert!(cx.update(|app| review.read(app).pane == Pane::Comments));
+}
+
+#[test]
+fn review_and_note_chords_act_on_the_page() {
+    use crate::props::bar_tests::{frames, typed};
+    use ely_gpui_component::secondary;
+
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "Words") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = cx.update(|app| docs.read(app).active_tab().expect("open").id);
+    #[cfg(not(target_os = "macos"))]
+    let notes = [("ctrl-alt-f", "footnote"), ("ctrl-alt-d", "endnote")];
+    #[cfg(target_os = "macos")]
+    let notes = [("cmd-alt-e", "endnote")];
+    for (keys, class) in notes {
+        shown.simulate_keystrokes(keys);
+        settled(&cx, &docs);
+        let path = dir.path().join(format!("{class}.odt"));
+        with_window(&mut cx, &docs, |docs, window, cx| {
+            docs.write_as(id, path.clone(), None, window, cx)
+        });
+        written(&cx, &path, None);
+        let flat = text_of(&mut cx, &docs, &path);
+        let mark = format!("text:note-class=\"{class}\"");
+        assert!(flat.contains(&mark), "{keys} makes a {class}");
+        // The caret leaves the note, which takes no other.
+        cx.update(|app| docs.update(app, |docs, cx| docs.run_active("edit.undo", &[], cx)));
+        settled(&cx, &docs);
+    }
+    shown.simulate_keystrokes(secondary!("shift-e"));
+    settle(&cx, |app| {
+        let tab = docs.read(app).active_tab().expect("a tab");
+        tab.view.read(app).state(".uno:TrackChanges") == Some("true")
+    });
+    shown.simulate_keystrokes(secondary!("alt-m"));
+    frames(&mut shown);
+    cx.update(|app| {
+        let asks = matches!(
+            &docs.read(app).dialog,
+            Some(Dialog::Ask {
+                ask: crate::refs::Ask::Comment,
+                ..
+            })
+        );
+        assert!(asks, "the comment prompt opens");
+    });
+}
+
+#[test]
+fn a_step_with_no_change_says_so() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = crate::tests::words::rooted(&mut cx, &docs);
+    blank(&mut cx, &docs);
+    let review = panel(&mut cx, &docs);
+    settle(&cx, |app| review.read(app).has_no_changes());
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_next_change(&NextChange, window, cx)
+    });
+    let none = cx.update(|app| ely_ui::i18n::text(app, "doc.review.none", &[]));
+    settle(&cx, |app| {
+        (root.read(app).toasts(app).iter()).any(|(text, _)| *text == none)
+    });
+}

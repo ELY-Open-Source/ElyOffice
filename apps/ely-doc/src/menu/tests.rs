@@ -358,3 +358,45 @@ fn the_edit_menu_acts_where_the_keyboard_is() {
     settle(&cx, selected);
     assert_eq!(cx.update(|app| asked(app)), "word", "the box is left alone");
 }
+
+#[test]
+fn a_right_click_on_a_hyperlink_offers_and_runs_remove_link() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        Theme::update(cx, |theme| theme.reduced_motion = true);
+    });
+    let id = blank(&mut cx, &docs);
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.run_active("link.insert", &["ElyOffice", "https://example.org/"], cx)
+        })
+    });
+    settled(&cx, &docs);
+    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    let window = cx.add_window(|_, _| Host(docs.clone(), view.clone()));
+    let mut shown = VisualTestContext::from_window(window.into(), &cx);
+    let link = caret(&mut shown, &view) - gpui::point(gpui::px(16.0), gpui::px(0.0));
+    right_click(&mut shown, &docs, link, Target::Text);
+    let offered = shown.update(|_, app| {
+        Pick::RemoveLink.on(&docs.read(app).offer.as_ref().expect("an offer").what)
+    });
+    assert!(offered, "a right click on a link offers Remove Link");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.choose(Pick::RemoveLink, window, cx)
+    });
+    settled(&cx, &docs);
+    let path = dir.path().join("unlinked.odt");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
+    written(&cx, &path, None);
+    let flat = text_of(&mut cx, &docs, &path);
+    assert!(flat.contains("ElyOffice"), "the text stays");
+    assert!(!flat.contains("https://example.org/"), "the link is gone");
+}

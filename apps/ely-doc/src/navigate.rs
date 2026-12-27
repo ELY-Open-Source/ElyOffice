@@ -15,8 +15,9 @@ use ely_lok::{
     review::{Bookmark, Heading},
 };
 use gpui::{
-    App, AppContext as _, Context, Entity, EventEmitter, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Subscription, WeakEntity, Window, actions, div,
+    App, AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, Styled as _, Subscription, WeakEntity, Window,
+    actions, div,
 };
 
 use crate::docs::Docs;
@@ -177,6 +178,24 @@ impl Navigator {
     fn jump(docs: &WeakEntity<Docs>, to: Rect, cx: &mut App) {
         docs.update(cx, |docs, cx| docs.jump(to, cx))
             .expect("the documents live");
+    }
+
+    /// The button that deletes the bookmark `name`.
+    fn delete_button(docs: &WeakEntity<Docs>, at: usize, name: &str, cx: &App) -> IconButton {
+        let (docs, name) = (docs.clone(), name.to_string());
+        IconButton::new(("doc-nav-mark-delete", at), IconName::Trash2)
+            .size(ControlSize::Sm)
+            .variant(ButtonVariant::Ghost)
+            .tooltip(Docs::text(cx, "doc.nav.delete_bookmark", &[]))
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                let sent = docs.update(cx, |docs, cx| {
+                    docs.run_active("bookmark.delete", &[&name], cx)
+                });
+                if let Err(error) = sent {
+                    log::warn!("doc: a bookmark deleted without its window: {error}");
+                }
+            })
     }
 
     /// Shows page `at` from its top; Back returns.
@@ -580,7 +599,11 @@ impl Render for Navigator {
                         let mark = &self.marks[at];
                         let docs = docs.clone();
                         let to = mark.rect.expect("listed marks are placed");
+                        let delete = Navigator::delete_button(&docs, at, &mark.name, cx);
+                        let name = format!("delete {}", mark.name);
+                        let delete = div().debug_selector(move || name).child(delete);
                         ListItem::new(("doc-nav-mark", at), mark.name.clone())
+                            .trailing(delete)
                             .on_click(move |_, _, cx| Navigator::jump(&docs, to, cx))
                     });
                     List::new().children(rows).into_any_element()

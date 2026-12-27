@@ -194,6 +194,14 @@ mod tests {
         secondary!("shift-enter"),
         "f9",
         secondary!("k"),
+        secondary!("shift-e"),
+        secondary!("alt-m"),
+        #[cfg(target_os = "macos")]
+        "cmd-alt-e",
+        #[cfg(not(target_os = "macos"))]
+        "ctrl-alt-d",
+        #[cfg(not(target_os = "macos"))]
+        "ctrl-alt-f",
     ];
 
     #[test]

@@ -5322,6 +5322,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - Ctrl+Shift+E、Ctrl+Alt+M、Ctrl+Alt+D、Ctrl+Alt+F 绑在整个窗口；改绑到文档画布
     - 审阅跳转在“原稿”下：核一遍不会动到后面的可编辑文档
     - 测试直接调处理函数；快捷键改为真按键，菜单项改为派发动作
+  - 合入时改了（2026-12-27，本机）：四个快捷键改绑到文档画布；没有修订时“下一处／上一处修订”弹提示，不再没有反应；macOS 不设脚注的键，尾注用 Cmd+Option+E（Cmd+Option+D 归程序坞）
+  - 核过：“原稿”下跳转只移动光标，不改文档；批注、脚注、尾注的键被只读锁拦下。修订开关（`track.toggle`）照旧放行，与审阅面板一致
+  - 测试：`review_and_note_chords_act_on_the_page`（真按键，脚注、尾注存盘读回）、`a_step_with_no_change_says_so`、`deleting_a_bookmark_refreshes_the_navigator_list`（真点行内的删除钮）；快捷键加进查找框与“原稿”下的两条，四个跳转动作加进“原稿”那条。变异（批注键绑回整个窗口、去掉提示、删除改成插入）各败
+  - 本机实测（内核 b6a9da22）：ElyDoc 整套 337 过、引擎相关 25 过，0 败；clippy 零告警。待办：随第 4 批送审
 - [ ] R31.44 外部 PR #298（OmarGonD，2026-12-27T01:36Z，head 401dc552，+307 −19）：Ctrl+H 替换、以选区预填、F3 逐个查找
   - 读过 diff（401dc552），不带内核补丁。合并时要改：
     - `on_replace` 与 F3、Shift+F3 也要先问 `asking`，有对话框开着时不动（同 R31.31 第 2 条）
