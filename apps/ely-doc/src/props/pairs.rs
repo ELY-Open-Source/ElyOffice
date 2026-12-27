@@ -52,20 +52,35 @@ impl Props {
         if next == (first, other) {
             return;
         }
-        let before = self.state(uno, cx).map(|state| state.to_string());
         let values = [next.0.to_string(), next.1.to_string()];
-        // A refused pair gets no echo to clear it.
-        if !self.sends(command, &[&values[0], &values[1]], cx) {
+        self.set_pairs(&[(uno, next)], command, &[&values[0], &values[1]], cx);
+    }
+
+    /// Sends one command that sets every pair of `wanted`.
+    pub(super) fn set_pairs(
+        &mut self,
+        wanted: &[(&'static str, (i32, i32))],
+        command: &'static str,
+        values: &[&str],
+        cx: &mut Context<Self>,
+    ) {
+        // A pair as it is already gets no echo.
+        let changed: Vec<_> = wanted
+            .iter()
+            .filter(|(uno, next)| self.pair(uno, cx) != Some(*next))
+            .map(|&(uno, next)| (uno, next, self.state(uno, cx).map(|s| s.to_string())))
+            .collect();
+        // A refused one gets none either.
+        if changed.is_empty() || !self.sends(command, values, cx) {
             return;
         }
-        self.pending
-            .entry(uno)
-            .or_insert(Sent {
+        for (uno, next, before) in changed {
+            let sent = self.pending.entry(uno).or_insert(Sent {
                 before,
                 pairs: Vec::new(),
-            })
-            .pairs
-            .push(next);
+            });
+            sent.pairs.push(next);
+        }
     }
 
     /// Drops sent pairs the kernel has answered.

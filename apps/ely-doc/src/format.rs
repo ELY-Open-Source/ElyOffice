@@ -190,6 +190,8 @@ mod tests {
         secondary!("2"),
         secondary!("shift-l"),
         secondary!("shift-space"),
+        secondary!("enter"),
+        secondary!("k"),
     ];
 
     #[test]

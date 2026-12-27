@@ -43,6 +43,18 @@ pub(super) const ROWS: &[Command] = &[
         ],
         Check::Undoable,
     ),
+    // All four at once, one undo step (patch 0277).
+    command(
+        "page.margins",
+        ".uno:PageLRMargin",
+        &[
+            Arg::Int("Page.Left", "long", 0, 99_990),
+            Arg::Int("Page.Right", "long", 0, 99_990),
+            Arg::Int("PageULMargin.Upper", "long", 0, 99_990),
+            Arg::Int("PageULMargin.Lower", "long", 0, 99_990),
+        ],
+        Check::Undoable,
+    ),
     command(
         "page.columns",
         ".uno:PageColumnType",

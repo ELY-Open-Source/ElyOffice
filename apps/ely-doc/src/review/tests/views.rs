@@ -407,6 +407,8 @@ fn nothing_edits_the_document_under_its_original() {
         secondary!("alt-1"),
         secondary!("shift-space"),
         secondary!("shift-v"),
+        secondary!("enter"),
+        secondary!("k"),
         secondary!("z"),
     ] {
         shown.simulate_keystrokes(keys);

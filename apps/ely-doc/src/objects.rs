@@ -219,4 +219,32 @@ mod tests {
         );
         assert!(flat.contains("<draw:line "), "arrow survives");
     }
+
+    #[test]
+    fn chords_break_the_page_and_ask_for_a_link() {
+        use ely_gpui_component::secondary;
+        use ely_office::prelude::*;
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = gpui::TestAppContext::single();
+        let Some((docs, mut shown)) = crate::props::bar_tests::typed(&mut cx, dir.path(), "One")
+        else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        let pages = |app: &gpui::App| {
+            let view = &docs.read(app).active_tab().expect("open").view;
+            view.read(app).pages().len()
+        };
+        assert_eq!(cx.update(|app| pages(app)), 1);
+        shown.simulate_keystrokes(secondary!("enter"));
+        crate::tests::settle(&cx, |app| pages(app) == 2);
+        crate::tests::settled(&cx, &docs);
+        shown.simulate_keystrokes(secondary!("k"));
+        crate::tests::settle(&cx, |app| {
+            matches!(
+                docs.read(app).dialog,
+                Some(crate::actions::Dialog::Link { .. })
+            )
+        });
+    }
 }

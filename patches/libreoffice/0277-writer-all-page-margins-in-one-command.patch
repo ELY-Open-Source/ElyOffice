@@ -1,0 +1,84 @@
+From: Ely Office
+Subject: Writer: all four page margins in one command
+
+.uno:PageLRMargin also takes PageULMargin.Upper and .Lower, so a
+choice of margins is one change of the page style and one undo step.
+
+.uno:SmallCaps and .uno:Spacing report their states under LOK, and a
+selection partly in small caps reports don't-care.
+
+diff --git a/sfx2/source/control/unoctitm.cxx b/sfx2/source/control/unoctitm.cxx
+index a4b1b0b..2ee777c 100644
+--- a/sfx2/source/control/unoctitm.cxx
++++ b/sfx2/source/control/unoctitm.cxx
+@@ -1294,6 +1294,8 @@ const std::map<std::u16string_view, KitUnoCommand>& GetKitUnoCommandList()
+         { u"OutlineFont", { PayloadType::IsActivePayload, true } },
+         { u"RightPara", { PayloadType::IsActivePayload, true } },
+         { u"Shadowed", { PayloadType::IsActivePayload, true } },
++        { u"SmallCaps", { PayloadType::IsActivePayload, true } },
++        { u"Spacing", { PayloadType::Int32Payload, true } },
+         { u"SpellOnline", { PayloadType::IsActivePayload, true } },
+         { u"OnlineAutoFormat", { PayloadType::IsActivePayload, true } },
+         { u"SubScript", { PayloadType::IsActivePayload, true } },
+diff --git a/svx/sdi/svx.sdi b/svx/sdi/svx.sdi
+index fdd5fda..9993eae 100644
+--- a/svx/sdi/svx.sdi
++++ b/svx/sdi/svx.sdi
+@@ -6564,7 +6564,8 @@ SvxLongULSpaceItem PageULMargin SID_ATTR_PAGE_ULSPACE
+ 
+ SvxLongLRSpaceItem PageLRMargin SID_ATTR_PAGE_LRSPACE
+ (
+-    SvxLongLRSpaceItem Page SID_ATTR_PAGE_LRSPACE
++    SvxLongLRSpaceItem Page SID_ATTR_PAGE_LRSPACE,
++    SvxLongULSpaceItem PageULMargin SID_ATTR_PAGE_ULSPACE
+ )
+ [
+     AutoUpdate = FALSE,
+diff --git a/sw/source/uibase/shells/txtattr.cxx b/sw/source/uibase/shells/txtattr.cxx
+index d6b3eb5..7b031ae 100644
+--- a/sw/source/uibase/shells/txtattr.cxx
++++ b/sw/source/uibase/shells/txtattr.cxx
+@@ -787,6 +787,9 @@ void SwTextShell::GetAttrState(SfxItemSet &rSet)
+         pItem = &rPool.GetUserOrPoolDefaultItem(RES_CHRATR_CASEMAP);
+     if (eState >= SfxItemState::DEFAULT)
+         eCaseMap = static_cast<const SvxCaseMapItem*>(pItem)->GetCaseMap();
++    // Ely: under LOK a mixed case is don't-care.
++    const bool bCaseMixed = comphelper::LibreOfficeKit::isActive()
++                            && eState == SfxItemState::INVALID;
+ 
+     while (nSlot)
+     {
+@@ -803,7 +806,13 @@ void SwTextShell::GetAttrState(SfxItemSet &rSet)
+                     bFlag = nSlot == FN_SET_SUPER_SCRIPT ? 0 < nEsc : 0 > nEsc;
+                 break;
+             case FN_SET_SMALL_CAPS:
+-                bFlag = eCaseMap == SvxCaseMap::SmallCaps;
++                if (bCaseMixed)
++                {
++                    rSet.InvalidateItem( nSlot );
++                    nSlot = 0;
++                }
++                else
++                    bFlag = eCaseMap == SvxCaseMap::SmallCaps;
+                 break;
+             case SID_ATTR_PARA_ADJUST_LEFT:
+                 if (!bAdjustGood)
+diff --git a/sw/source/uibase/uiview/viewtab.cxx b/sw/source/uibase/uiview/viewtab.cxx
+index 91ff138..9cc2007 100644
+--- a/sw/source/uibase/uiview/viewtab.cxx
++++ b/sw/source/uibase/uiview/viewtab.cxx
+@@ -414,6 +414,14 @@ void SwView::ExecTabWin( SfxRequest const & rReq )
+                 SwapPageMargin( rDesc, aLR );
+                 aDesc.GetMaster().SetFormatAttr( aLR );
+             }
++            // Top and bottom may come along, for one undo step.
++            if (const SvxLongULSpaceItem* pLongUL = pReqArgs->GetItemIfSet(SID_ATTR_PAGE_ULSPACE))
++            {
++                SvxULSpaceItem aUL(RES_UL_SPACE);
++                aUL.SetUpper(o3tl::narrowing<sal_uInt16>(pLongUL->GetUpper()));
++                aUL.SetLower(o3tl::narrowing<sal_uInt16>(pLongUL->GetLower()));
++                aDesc.GetMaster().SetFormatAttr(aUL);
++            }
+             rSh.ChgPageDesc( nDescId, aDesc );
+         }
+         break;

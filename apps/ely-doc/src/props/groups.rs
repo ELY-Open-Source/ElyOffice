@@ -152,6 +152,13 @@ impl Props {
                         why,
                         cx,
                     ),
+                    toggle(
+                        self,
+                        "format.small_caps",
+                        (None, tip("doc.props.small_caps").as_ref()),
+                        ("doc.props.small_caps", why),
+                        cx,
+                    ),
                 ]),
             )
     }

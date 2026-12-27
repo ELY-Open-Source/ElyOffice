@@ -318,6 +318,40 @@ fn character_styles_mix_their_attributes() {
     }
 }
 
+#[test]
+fn small_caps_and_spacing_report_their_states() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    for key in "Alpha Beta".chars() {
+        worker.post_key(&doc, key as u32, 0).expect("a key");
+    }
+    worker.post_key(&doc, 0, 1028).expect("home");
+    for _ in 0..5 {
+        worker.post_key(&doc, 0, 1027 | 0x1000).expect("select");
+    }
+    let caps = ".uno:SmallCaps";
+    let start = Events::default();
+    let seen = poll_until(&mut worker, &doc, &start, HANG, |seen| {
+        state(seen, caps) == Some("false") && state(seen, ".uno:Spacing") == Some("0")
+    });
+    assert_eq!(state(&seen, caps), Some("false"));
+    assert_eq!(state(&seen, ".uno:Spacing"), Some("0"));
+    for (id, want) in [
+        ("format.small_caps", "true"),
+        ("edit.select_all", crate::MIXED),
+    ] {
+        worker.run(&doc, id, &[]).expect("the command runs");
+        let seen = poll_until(&mut worker, &doc, &start, HANG, |seen| {
+            state(seen, caps) == Some(want)
+        });
+        assert_eq!(state(&seen, caps), Some(want), "{id}");
+    }
+}
+
 /// A paragraph default with Chinese as its Asian language.
 const ZH: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
@@ -742,4 +776,40 @@ fn extra_shapes_lines_and_special_breaks_land_in_writer() {
     assert!(special.contains('\u{00a0}'), "nbsp lands");
     assert!(special.contains('\u{2011}'), "nbhyphen lands");
     assert!(special.contains('\u{00ad}'), "soft hyphen lands");
+}
+
+#[test]
+fn small_caps_page_numbers_and_all_margins_land_in_writer() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    worker
+        .run(&doc, "edit.select_all", &[])
+        .expect("select all");
+    worker
+        .run(&doc, "format.small_caps", &[])
+        .expect("small caps");
+    let roman = ["21000", "29700", "false", "0", "3"];
+    worker
+        .run(&doc, "page.orientation", &roman)
+        .expect("lower roman page numbers");
+    let before = saved(&dir, &mut worker, &doc, "before.fodt");
+    assert!(before.contains("fo:font-variant=\"small-caps\""));
+    assert!(before.contains("style:num-format=\"i\""));
+    let sides = |xml: &str| {
+        ["left=\"2in", "right=\"2in", "top=\"0.5in", "bottom=\"0.5in"]
+            .map(|side| xml.contains(&format!("fo:margin-{side}")))
+    };
+    assert_eq!(sides(&before), [false; 4], "none of them is there yet");
+    worker
+        .run(&doc, "page.margins", &["5080", "5080", "1270", "1270"])
+        .expect("four margins");
+    let set = saved(&dir, &mut worker, &doc, "set.fodt");
+    assert_eq!(sides(&set), [true; 4], "one command sets all four");
+    worker.run(&doc, "edit.undo", &[]).expect("undo");
+    let undone = saved(&dir, &mut worker, &doc, "undone.fodt");
+    assert_eq!(sides(&undone), [false; 4], "one step takes all four back");
 }

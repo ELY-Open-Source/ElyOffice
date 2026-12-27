@@ -394,3 +394,82 @@ fn page_of_count_keeps_the_footer_already_there() {
         "the fields join them: {footer}"
     );
 }
+
+#[test]
+fn page_numbers_margin_presets_and_small_caps_land_in_docx() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Intro");
+    let props = panel(&mut cx, &docs);
+    settle(&cx, |app| props.read(app).sheet(app).is_some());
+    let margins = |app: &gpui::App| {
+        [".uno:PageLRMargin", ".uno:PageULMargin"].map(|uno| {
+            let state = props.read(app).state(uno, app);
+            state.map(|state| state.to_string())
+        })
+    };
+    let run = |cx: &mut TestAppContext, id: &'static str| {
+        cx.update(|app| props.update(app, |props, cx| props.run(id, &[], cx)))
+    };
+    let first = cx.update(|app| margins(app));
+    let narrow = ["1270,1270"; 2].map(|both| Some(both.to_string()));
+    assert_ne!(first, narrow, "a new page is not narrow yet");
+    cx.update(|app| props.update(app, |props, cx| props.set_margin_preset(720, 720, cx)));
+    settle(&cx, |app| margins(app) == narrow);
+    settled(&cx, &docs);
+    run(&mut cx, "edit.undo");
+    settle(&cx, |app| margins(app) != narrow);
+    settled(&cx, &docs);
+    assert_eq!(
+        cx.update(|app| margins(app)),
+        first,
+        "one step takes back all four sides"
+    );
+    run(&mut cx, "edit.redo");
+    settle(&cx, |app| margins(app) == narrow);
+
+    // The preset in use has nothing to send.
+    let sent = |cx: &TestAppContext| {
+        cx.update(|app| {
+            docs.read(app)
+                .active_tab()
+                .expect("open")
+                .view
+                .read(app)
+                .sent()
+        })
+    };
+    settled(&cx, &docs);
+    let before = sent(&cx);
+    cx.update(|app| props.update(app, |props, cx| props.set_margin_preset(720, 720, cx)));
+    assert_eq!(sent(&cx), before, "nothing changes");
+
+    cx.update(|app| props.update(app, |props, cx| props.set_numtype(3, cx)));
+    run(&mut cx, "edit.select_all");
+    run(&mut cx, "format.small_caps");
+    settle(&cx, |app| {
+        let props = props.read(app);
+        props.sheet(app).is_some_and(|sheet| sheet.numtype == 3)
+            && props.state(".uno:SmallCaps", app).as_deref() == Some("true")
+    });
+    settled(&cx, &docs);
+    let path = dir.path().join("page-extras.docx");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
+    written(&cx, &path, None);
+    let text = text_of(&mut cx, &docs, &path);
+    for mark in [
+        "style:num-format=\"i\"",
+        "fo:margin-left=\"0.5in\"",
+        "fo:margin-top=\"0.5in\"",
+        "fo:font-variant=\"small-caps\"",
+    ] {
+        assert!(text.contains(mark), "{mark} lands in DOCX");
+    }
+}
