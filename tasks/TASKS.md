@@ -4899,7 +4899,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Linux x86_64 建成（`ely-linux`，2026-12-27T01:24:31Z，退出码 0，5091 过、0 败、16 忽略）：`ci.sh: linux built from d7c0e3d386acd5d6e67de276f945e932625544c5, SHA256SUMS ac6a51b54b789fcec9d0aa3e07d28c407de4d3ca49a22e6e658e7ca58b54eaec`
   - macos-intel 在 `release.yml` 运行 52030781896 里败（01:10:35Z）：测试、打包、签名、公证皆过，只有 `upload.sh` 新建发布得 403。令牌有 `contents: write`；推断是 GitHub 不许工作流令牌为工作流文件与默认分支不同的提交新建发布，b143daba 在标签之后改了 `publish.yml`（v0.1.22 发布时两边相同）。防再犯：打标签后到第一端建出发布之前，main 上不推 `.github/workflows` 的改动
   - 已办（2026-12-27T01:27Z，人工补齐 macos-intel：发布 499054759，三件皆 uploaded，摘要与原包相同；清单验签在五端齐后与其余各份一起做）：以维护者账号照 `upload.sh` 的参数建 v0.1.23 预发布（其余端随后找得到，不再新建），并补传 macos-intel 的三件原包（该端检出的 `dist`）：`ElyOffice-0.1.23-x86_64.pkg` 900a8ea1ed8c477a61cb0e2515941e946a2afe2d41bc0ab553219f8b90aee5f8、`ely-office-macos-x86_64.json` a5c8f649f6f03e720143e7b3c74a02d1f8672fee4f7c067a344336fcefb3bbdb、`ely-office-macos-x86_64.json.sig` c46fcafdb3788ec686a4af5349842cddbe0d5e42dff1a207197108475b3e3019
-  - 已触发（2026-12-27T01:28Z）：Linux x86_64 的 `publish.yml` 运行 52038065729，包在 Mac 的 `~/ely-ci/incoming/v0.1.23/linux/`，各件散列在 Mac 上核过
+  - 已办（2026-12-27T01:49:56Z）：Linux x86_64 由 `publish.yml` 运行 52038065729 签名上传，success，含三份源码包
+  - macos（arm64）已成（`release.yml` 运行 52030781896 的该任务，2026-12-27T01:44:59Z，success）：4992 过、0 败、10 忽略，末行 `upload.sh: macos uploaded to v0.1.23`
+  - 三端先核（01:52Z，`.work/r3090/release/verify-release.py`（本机，未入库））：已传的清单签名、版本、平台、摘要皆符，缺的只有 Windows 与 Linux arm64 的
   - 待办：发布 v0.1.23。Mac 两端为 `release.yml` 运行 52030781896；Linux 在 `ely-linux` 的 `~/ely/release/v0.1.23`、Windows 在 `ely-windows` 的 `C:\ely\release\v0.1.23`，都是标签的新克隆，2026-12-27T00:22Z 起跑，日志 `ci.log`、退出码 `ci.exit`；建成后把日志末行记在此，每行写明机器（`ely-linux` 与雷电芽衣的末行都写 linux，只差散列），包取到 Mac 的 `~/ely-ci/incoming/v0.1.23/<端>/`，先触发 Linux 的 `publish.yml`，看过日志再发 Windows 与 Linux arm64；五端核对后设为最新
   - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
