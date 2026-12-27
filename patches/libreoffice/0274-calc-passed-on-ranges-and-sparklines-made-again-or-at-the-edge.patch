@@ -1,0 +1,159 @@
+From: Ely Office
+Subject: Calc: passed-on ranges, and sparklines made again or at the edge
+
+IFERROR, IFNA, IFS, SWITCH and XLOOKUP may give an argument on as the
+range it is, so a formula's steps do not take one value for it.
+
+Undo gives the cells a sparkline read back by its place: undoing its own
+deletion makes a new object, which a pointer to the old one misses.
+
+Rows and columns are not inserted when that would push a sparkline off
+the sheet, as with any other cell that is not empty. Refusing one took
+the user's last step out of the undo history; it stays now.
+
+diff --git a/sc/source/core/data/column.cxx b/sc/source/core/data/column.cxx
+index 99c59d3..3a20204 100644
+--- a/sc/source/core/data/column.cxx
++++ b/sc/source/core/data/column.cxx
+@@ -640,6 +640,9 @@ const sc::CellTextAttr* ScColumn::GetCellTextAttr( sc::ColumnBlockConstPosition&
+ 
+ bool ScColumn::TestInsertCol( SCROW nStartRow, SCROW nEndRow) const
+ {
++    if (HasSparklines() && !IsSparklinesEmptyBlock(nStartRow, nEndRow))
++        return false;
++
+     if (IsEmptyData() && IsEmptyAttr())
+         return true;
+ 
+@@ -662,6 +665,14 @@ bool ScColumn::TestInsertCol( SCROW nStartRow, SCROW nEndRow) const
+ 
+ bool ScColumn::TestInsertRow( SCROW nStartRow, SCSIZE nSize ) const
+ {
++    // A sparkline must not get pushed out either.
++    if (HasSparklines())
++    {
++        const SCROW nLast = GetSparklinesMaxRow();
++        if (nLast >= nStartRow && nLast + nSize > o3tl::make_unsigned(GetDoc().MaxRow()))
++            return false;
++    }
++
+     //  AttrArray only looks for merged cells
+     {
+         std::pair<sc::CellStoreType::const_iterator,size_t> aPos = maCells.position(nStartRow);
+diff --git a/sc/source/ui/docshell/docfunc.cxx b/sc/source/ui/docshell/docfunc.cxx
+index 2eb6fc8..4d16691 100644
+--- a/sc/source/ui/docshell/docfunc.cxx
++++ b/sc/source/ui/docshell/docfunc.cxx
+@@ -2315,8 +2315,9 @@ bool ScDocFunc::InsertCells( const ScRange& rRange, const ScMarkData* pTabMark,
+             }
+         }
+ 
+-        rDocShell.GetUndoManager()->LeaveListAction();
+-        rDocShell.GetUndoManager()->RemoveLastUndoAction();
++        // An empty list is gone already; keep the user's step.
++        if (rDocShell.GetUndoManager()->LeaveListAction() > 0)
++            rDocShell.GetUndoManager()->RemoveLastUndoAction();
+ 
+         pRefUndoDoc.reset();
+         if (!bApi)
+diff --git a/sc/source/ui/inc/refundo.hxx b/sc/source/ui/inc/refundo.hxx
+index 36249c0..51be2a5 100644
+--- a/sc/source/ui/inc/refundo.hxx
++++ b/sc/source/ui/inc/refundo.hxx
+@@ -48,8 +48,14 @@ private:
+     std::unique_ptr<ScChartListenerCollection>  pChartListenerCollection;
+     std::unique_ptr<ScAreaLinkSaveCollection>   pAreaLinks;
+     std::unique_ptr<ScUnoRefList> pUnoRefs;
+-    /// The cells each sparkline read.
+-    std::vector<std::pair<std::weak_ptr<sc::Sparkline>, ScRangeList>> maSparklines;
++    /// Where a sparkline was and the cells it read.
++    struct SparklineData
++    {
++        std::weak_ptr<sc::Sparkline> pSparkline;
++        ScAddress aPos;
++        ScRangeList aRanges;
++    };
++    std::vector<SparklineData> maSparklines;
+ 
+ public:
+                 ScRefUndoData(ScDocument& rDoc );
+diff --git a/sc/source/ui/undo/refundo.cxx b/sc/source/ui/undo/refundo.cxx
+index 21679e5..1ddb8f2 100644
+--- a/sc/source/ui/undo/refundo.cxx
++++ b/sc/source/ui/undo/refundo.cxx
+@@ -66,7 +66,9 @@ ScRefUndoData::ScRefUndoData( ScDocument& rDoc ) :
+             continue;
+         for (auto const& pGroup : pList->getSparklineGroups())
+             for (auto const& pSparkline : pList->getSparklinesFor(pGroup))
+-                maSparklines.emplace_back(pSparkline, pSparkline->getInputRange());
++                maSparklines.push_back({ pSparkline,
++                    ScAddress(pSparkline->getColumn(), pSparkline->getRow(), nTab),
++                    pSparkline->getInputRange() });
+     }
+ 
+     rDoc.BeginUnoRefUndo();
+@@ -135,8 +137,8 @@ void ScRefUndoData::DeleteUnchanged( ScDocument& rDoc )
+     }
+ 
+     std::erase_if(maSparklines, [](auto const& rOne) {
+-        const auto pSparkline = rOne.first.lock();
+-        return !pSparkline || pSparkline->getInputRange() == rOne.second;
++        const auto pSparkline = rOne.pSparkline.lock();
++        return pSparkline && pSparkline->getInputRange() == rOne.aRanges;
+     });
+ 
+     if ( rDoc.HasUnoRefUndo() )
+@@ -186,9 +188,10 @@ void ScRefUndoData::DoUndo( ScDocument& rDoc, bool bUndoRefFirst )
+     if (pAreaLinks)
+         pAreaLinks->Restore( rDoc );
+ 
+-    for (auto const& [pWeak, rRanges] : maSparklines)
+-        if (const auto pSparkline = pWeak.lock())
+-            pSparkline->setInputRange(rRanges);
++    // By place: another undo may have made it anew.
++    for (auto const& rOne : maSparklines)
++        if (const auto pSparkline = rDoc.GetSparkline(rOne.aPos))
++            pSparkline->setInputRange(rOne.aRanges);
+ 
+     if ( pUnoRefs )
+         pUnoRefs->Undo( rDoc );
+diff --git a/sc/source/ui/unoobj/elyformula.cxx b/sc/source/ui/unoobj/elyformula.cxx
+index 9445162..8ceb69d 100644
+--- a/sc/source/ui/unoobj/elyformula.cxx
++++ b/sc/source/ui/unoobj/elyformula.cxx
+@@ -155,6 +155,25 @@ bool lcl_GivesReference(OpCode eOp)
+     }
+ }
+ 
++/// Whether a call may pass this argument on whole.
++bool lcl_GivesOn(OpCode eOp, sal_uInt16 nParam)
++{
++    switch (eOp)
++    {
++        case ocIfError:
++        case ocIfNA:
++            return nParam == 0;
++        case ocIfs_MS:
++            return nParam % 2 == 1;
++        case ocSwitch_MS:
++            return nParam > 0;
++        case ocXLookup:
++            return nParam == 3;
++        default:
++            return false;
++    }
++}
++
+ /// Whether a value may stand for the text there.
+ bool lcl_Free(const OUString& rText, const std::vector<Open>& rOpen, sal_Int32 nStart, sal_Int32 nStop,
+               bool bReference)
+@@ -181,7 +200,8 @@ bool lcl_Free(const OUString& rText, const std::vector<Open>& rOpen, sal_Int32 n
+         return true;
+     const Open& rCall = rOpen[rOpen.size() - 1 - nPlain];
+     const formula::ParamClass eClass = lcl_Class(rCall.eOp, rCall.nParam);
+-    if (eClass == formula::Value || eClass == formula::Array)
++    if ((eClass == formula::Value || eClass == formula::Array)
++        && !lcl_GivesOn(rCall.eOp, rCall.nParam))
+         return true;
+     // An operator takes the value: SUM(A1+1), not SUM(A1).
+     constexpr std::u16string_view aOperators = u"+-*/^&=<>";

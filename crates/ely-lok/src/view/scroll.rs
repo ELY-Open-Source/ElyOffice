@@ -297,12 +297,7 @@ impl LokView {
         if self.covered {
             return;
         }
-        // The click below must not paint with an armed brush.
-        if self.state(".uno:FormatPaintbrush") == Some("true")
-            && let Err(error) = self.run("format.paint", &[])
-        {
-            return log::error!("lok: the brush stays armed: {error}");
-        }
+        self.put_brush_down();
         // Clicks land in tile twips.
         let (x, y, _, h) = self.tile_rect(rect);
         log::info!("lok: reveal at {x},{y}");

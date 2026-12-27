@@ -170,17 +170,29 @@ fn a_jump_never_paints_with_the_brush() {
     });
     let third = cx.update(|app| view.read(app).pages()[2]);
     let to = (third.0, third.1, 0, 0);
-    cx.update(|app| docs.update(app, |docs, cx| docs.run_active("format.paint", &[], cx)));
-    settle(&cx, armed);
+    let heading = cx.update(|app| view.read(app).cursor().expect("the caret"));
+    // Two jumps at once must not arm it again.
+    for jumps in [&[to][..], &[heading, to]] {
+        cx.update(|app| docs.update(app, |docs, cx| docs.jump(heading, cx)));
+        settle(&cx, |app| style(app).as_deref() == Some("Heading 1"));
+        cx.update(|app| docs.update(app, |docs, cx| docs.run_active("format.paint", &[], cx)));
+        settle(&cx, armed);
 
-    cx.update(|app| docs.update(app, |docs, cx| docs.jump(to, cx)));
-    settle(&cx, |app| {
-        cursor_y(app, &docs).is_some_and(|y| y >= third.1) && !armed(app)
-    });
-    // Painted, charlie would be a heading for good.
-    settle(&cx, |app| {
-        style(app).is_some_and(|name| name != "Heading 1")
-    });
+        cx.update(|app| {
+            docs.update(app, |docs, cx| {
+                for jump in jumps {
+                    docs.jump(*jump, cx);
+                }
+            })
+        });
+        settle(&cx, |app| {
+            cursor_y(app, &docs).is_some_and(|y| y >= third.1) && !armed(app)
+        });
+        // Painted, charlie would be a heading for good.
+        settle(&cx, |app| {
+            style(app).is_some_and(|name| name != "Heading 1")
+        });
+    }
 }
 
 #[test]

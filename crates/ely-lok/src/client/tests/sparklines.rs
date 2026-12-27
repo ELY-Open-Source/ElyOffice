@@ -270,6 +270,11 @@ fn sparklines_read_their_sheet_wherever_it_goes() {
         let again = worker.load(&path).expect("loads");
         let seen = spark_in(&mut worker, &again, "S!E2").expect(kind);
         assert_eq!(seen.1, start[0], "{kind}");
+        let lost = spark_in(&mut worker, &again, "S!F2");
+        assert!(
+            lost.as_ref().is_none_or(|(_, data)| data.is_empty()),
+            "{kind}: {lost:?}"
+        );
     }
     let saved = std::fs::read(dir.path().join("left.xlsx")).expect("reads");
     let parts = super::zip::entries(&saved);
@@ -281,4 +286,63 @@ fn sparklines_read_their_sheet_wherever_it_goes() {
     assert_eq!(sheet.matches("<xm:f>").count(), 1, "no empty formula");
     worker.run(&doc, "edit.undo", &[]).expect("undoes");
     assert_eq!(read(&mut worker, &doc, "S"), start, "T is back");
+}
+
+#[test]
+fn a_sparkline_undo_made_again_gets_its_data_back() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&book());
+    worker
+        .run(&doc, "sparkline", &["insert", "S!E2", "T!A2:B2", "line"])
+        .expect("inserts");
+    let start = spark_in(&mut worker, &doc, "S!E2").expect("it is there");
+    assert!(start.1.contains('T'), "{start:?}");
+    let at = worker.now(&doc).expect("the revision");
+    worker.run(&at, "sheet.delete", &["2"]).expect("T goes");
+    let empty = spark_in(&mut worker, &doc, "S!E2").expect("it stays");
+    assert_eq!(empty.1, "", "its data went with T");
+    worker
+        .run(&doc, "sparkline", &["delete", "S!E2", "", ""])
+        .expect("deletes it");
+    for round in 0..2 {
+        assert_eq!(spark_in(&mut worker, &doc, "S!E2"), None, "{round}");
+        worker.run(&doc, "edit.undo", &[]).expect("undoes");
+        let again = spark_in(&mut worker, &doc, "S!E2");
+        assert_eq!(again, Some(empty.clone()), "{round}: made again");
+        worker.run(&doc, "edit.undo", &[]).expect("undoes");
+        let back = spark_in(&mut worker, &doc, "S!E2");
+        assert_eq!(back, Some(start.clone()), "{round}: T is back");
+        for _ in 0..2 {
+            worker.run(&doc, "edit.redo", &[]).expect("redoes");
+        }
+    }
+}
+
+#[test]
+fn a_sparkline_at_the_sheet_s_edge_is_not_pushed_out() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&book());
+    for (edge, command, wrong) in [
+        ("E1048576", "rows.insert_above", "E1"),
+        ("XFD2", "columns.insert_before", "A2"),
+    ] {
+        worker
+            .run(&doc, "sparkline", &["insert", edge, "A2:B2", "line"])
+            .expect("inserts");
+        let start = spark_in(&mut worker, &doc, edge).expect(edge);
+        let before = steps(&mut worker, &doc);
+        worker.run(&doc, "cell.goto", &["A1"]).expect("A1");
+        let refused = worker.run(&doc, command, &[]).expect_err(command);
+        assert!(crate::is_refused(&refused), "{command}: {refused}");
+        // The step before it can still be undone.
+        assert_eq!(steps(&mut worker, &doc), before, "{command}");
+        assert_eq!(spark_in(&mut worker, &doc, edge), Some(start), "{command}");
+        assert_eq!(spark_in(&mut worker, &doc, wrong), None, "{command}");
+        worker.run(&doc, "edit.undo", &[]).expect("undoes");
+        assert_eq!(spark_in(&mut worker, &doc, edge), None, "{command}");
+    }
 }

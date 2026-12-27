@@ -554,6 +554,17 @@ fn each_step_of_a_formula_keeps_its_result() {
         ("=LET(x,5,IFERROR(SUM(x,1),6))+1", &["=6+1", "=7"]),
         // The inner IF gives a reference, not its value.
         ("=IF(ISREF(IF(1,A1,0)),7,7)", &["=IF(1,7,7)", "=7"]),
+        // These give their argument on: MAX gets the range.
+        ("=MAX(IFERROR(INDEX(B1:B2,0),0))", &["=3"]),
+        ("=MAX(IFNA(INDEX(B1:B2,0),0))", &["=3"]),
+        ("=MAX(IFS(1,INDEX(B1:B2,0)))", &["=3"]),
+        ("=MAX(SWITCH(1,1,INDEX(B1:B2,0)))", &["=3"]),
+        ("=MAX(XLOOKUP(9,A1:A3,A1:A3,INDEX(B1:B2,0)))", &["=3"]),
+        ("=IFERROR(A1,0)+1", &["=2+1", "=3"]),
+        (
+            "=IFERROR(A1/B1,0)",
+            &["=IFERROR(2/B1,0)", "=IFERROR(2/3,0)", "=0.666666666666667"],
+        ),
         // One length alone, three inside SUMPRODUCT.
         ("=SUMPRODUCT(LEN(B1:B3))", &["=1"]),
         ("=SUMPRODUCT((A1:A3>1)*LEN(B1))", &["=2"]),

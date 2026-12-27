@@ -30,6 +30,17 @@ fn dropped_on(
     at: (i32, i32),
     paths: &[PathBuf],
 ) -> Option<(String, Vec<PathBuf>)> {
+    dropped_with(name, body, at, paths, false)
+}
+
+/// The same, with the format brush armed or not.
+fn dropped_with(
+    name: &str,
+    body: &str,
+    at: (i32, i32),
+    paths: &[PathBuf],
+    brush: bool,
+) -> Option<(String, Vec<PathBuf>)> {
     let install = install()?;
     let mut cx = TestAppContext::single();
     cx.executor().allow_parking();
@@ -43,6 +54,16 @@ fn dropped_on(
         })
         .detach()
     });
+    if brush {
+        cx.update(|app| {
+            view.update(app, |view, _| {
+                view.run("format.paint", &[]).expect("the brush")
+            })
+        });
+        let armed =
+            || cx.update(|app| view.read(app).state(".uno:FormatPaintbrush") == Some("true"));
+        assert!(until(&cx, armed), "the brush never armed");
+    }
     let (_, vcx) = cx.add_window_view(|_, _| Page(view.clone()));
     vcx.run_until_parked();
     let position = vcx.update(|_, app| view.read(app).window_point(at));
@@ -133,4 +154,24 @@ fn a_picture_dropped_on_a_sheet_or_a_slide_goes_in() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn a_dropped_picture_never_paints_with_the_brush() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let picture = [path_of(png(dir.path(), "blue.png", [0, 0, 255, 255]))];
+    // The cursor, and so the brush, starts in the heading.
+    let body = crate::client::tests::reading::THREE.replace(
+        "<text:p>one</text:p>",
+        r#"<text:h text:outline-level="1">one</text:h>"#,
+    );
+    let Some((flat, _)) = dropped_with("brush.fodt", &body, (1500, 6000), &picture, true) else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    assert_eq!(flat.matches("<draw:image").count(), 1);
+    assert_eq!(
+        flat.matches("<text:h ").count(),
+        1,
+        "what it fell by is no heading"
+    );
 }

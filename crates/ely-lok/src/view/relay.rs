@@ -54,6 +54,17 @@ impl LokView {
         }
     }
 
+    /// Before our own click, which an armed brush paints.
+    pub(super) fn put_brush_down(&mut self) {
+        // Escape drops it; its own command would switch it.
+        if self.state(".uno:FormatPaintbrush") == Some("true") {
+            self.send(Input::Key {
+                char_code: 0,
+                key_code: ESCAPE,
+            });
+        }
+    }
+
     /// Pictures go in where they fall; other files go on.
     pub(super) fn on_drop(
         &mut self,
@@ -74,6 +85,7 @@ impl LokView {
         }
         log::info!("lok: {} dropped pictures go in", pictures.len());
         window.focus(&self.focus, cx);
+        self.put_brush_down();
         // A click puts the cursor where they fell.
         let at = window.mouse_position();
         for kind in [0, 1] {
