@@ -6,17 +6,34 @@ use ely_gpui_component::{
     editor::{FindOptions, FindWidget},
     forms::{InputEvent, TextInput},
     primitives::{Severity, raise},
+    secondary,
 };
 use ely_lok::{LokView, Rect};
+use ely_ui::commands;
 use gpui::{
-    AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, Styled as _, Subscription, Window, actions, div,
+    AnyElement, App, AppContext as _, Context, Div, Entity, Focusable as _,
+    InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Styled as _,
+    Subscription, Window, actions, div,
 };
 
 use crate::{Commands as _, Host, Tabs as _, text};
 use ely_ui::i18n::counted;
 
-actions!(office, [FindReplace]);
+actions!(office, [FindReplace, OpenReplace, FindNext, FindPrevious]);
+
+/// Binds Find, Replace, and F3 / Shift+F3 step keys.
+pub fn bind_find_keys(cx: &mut App) {
+    let at = Some(commands::CONTEXT);
+    cx.bind_keys([
+        KeyBinding::new(secondary!("f"), FindReplace, at),
+        KeyBinding::new("f3", FindNext, at),
+        KeyBinding::new("shift-f3", FindPrevious, at),
+    ]);
+    #[cfg(not(target_os = "macos"))]
+    cx.bind_keys([KeyBinding::new("ctrl-h", OpenReplace, at)]);
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([KeyBinding::new("alt-cmd-f", OpenReplace, at)]);
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Asked {
@@ -52,20 +69,101 @@ pub struct Finder {
     /// Replace All's report bump when it was sent.
     replacing: Option<u64>,
     _query: Subscription,
+    _replace: Option<Subscription>,
 }
 
 pub trait Finding: Host<Engine = crate::Lok> {
+    /// Binds Find, Replace, and step actions on the root.
+    fn bind_find(root: Div, cx: &mut Context<Self>) -> Div {
+        root.on_action(cx.listener(Self::on_find))
+            .on_action(cx.listener(Self::on_replace))
+            .on_action(cx.listener(Self::on_find_next))
+            .on_action(cx.listener(Self::on_find_previous))
+    }
+
     fn on_find(&mut self, _: &FindReplace, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_find(false, window, cx);
+    }
+
+    fn on_replace(&mut self, _: &OpenReplace, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_find(true, window, cx);
+    }
+
+    fn on_find_next(&mut self, _: &FindNext, _: &mut Window, cx: &mut Context<Self>) {
+        if self.here().is_some() {
+            self.step(true, cx);
+        }
+    }
+
+    fn on_find_previous(&mut self, _: &FindPrevious, _: &mut Window, cx: &mut Context<Self>) {
+        if self.here().is_some() {
+            self.step(false, cx);
+        }
+    }
+
+    /// Creates a Replace field whose Enter replaces one match.
+    fn make_replace(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<TextInput>, Subscription) {
+        let field = cx.new(|cx| TextInput::new(window, cx));
+        let subscription = cx.subscribe(&field, |host, _, event, cx| {
+            if matches!(event, InputEvent::Submit) {
+                host.replace(false, cx);
+            }
+        });
+        (field, subscription)
+    }
+
+    /// Opens Find, optionally expanding Replace and pre-filling the selection.
+    fn open_find(&mut self, replace: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(tab) = self.active_tab() else {
             let text = text(cx, "command.blocked.no_document", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
-        let open = self.core().finder.as_ref();
-        if let Some(finder) = open.filter(|finder| finder.tab == tab.id) {
-            return window.focus(&finder.query.focus_handle(cx), cx);
+        let id = tab.id;
+        if self
+            .core()
+            .finder
+            .as_ref()
+            .is_some_and(|finder| finder.tab == id)
+        {
+            if replace {
+                let needs = self
+                    .core()
+                    .finder
+                    .as_ref()
+                    .is_some_and(|finder| finder.replace.is_none());
+                if needs {
+                    let (field, sub) = self.make_replace(window, cx);
+                    if let Some(finder) = self.core_mut().finder.as_mut() {
+                        finder.replace = Some(field);
+                        finder._replace = Some(sub);
+                    }
+                }
+                if let Some(finder) = self.core().finder.as_ref() {
+                    let target = if finder.query.read(cx).text().is_empty() {
+                        &finder.query
+                    } else {
+                        finder.replace.as_ref().unwrap_or(&finder.query)
+                    };
+                    window.focus(&target.focus_handle(cx), cx);
+                }
+                cx.notify();
+                return;
+            }
+            if let Some(finder) = self.core().finder.as_ref() {
+                let query = finder.query.clone();
+                let len = query.read(cx).text().len();
+                query.update(cx, |field, cx| field.select(0..len, cx));
+                window.focus(&query.focus_handle(cx), cx);
+            }
+            return;
         }
-        let (id, seen) = (tab.id, tab.view.read(cx).search().0);
+        let seen = tab.view.read(cx).search().0;
         let edited = tab.view.read(cx).edited();
+        let has_selection = !tab.view.read(cx).selection().is_empty();
         self.mark_found(Vec::new(), cx);
         self.set_aside();
         // A closed find's late answers are void.
@@ -83,11 +181,17 @@ pub trait Finding: Host<Engine = crate::Lok> {
             InputEvent::Submit => host.step(true, cx),
             _ => {}
         });
+        let (replace_field, replace_sub) = if replace {
+            let (field, sub) = self.make_replace(window, cx);
+            (Some(field), Some(sub))
+        } else {
+            (None, None)
+        };
         window.focus(&query.focus_handle(cx), cx);
         self.core_mut().finder = Some(Finder {
             tab: id,
             query,
-            replace: None,
+            replace: replace_field,
             options: FindOptions::default(),
             all: Vec::new(),
             current: None,
@@ -101,9 +205,53 @@ pub trait Finding: Host<Engine = crate::Lok> {
             stale: false,
             replacing: None,
             _query: subscription,
+            _replace: replace_sub,
         });
         self.check_history(id, edited, false, cx);
+        if has_selection {
+            self.prefill_selection(id, replace, cx);
+        }
         cx.notify();
+    }
+
+    /// Reads the active selection off-thread to pre-fill an empty query.
+    fn prefill_selection(&mut self, id: u64, replace: bool, cx: &mut Context<Self>) {
+        self.read_in(
+            id,
+            |worker, doc| doc.selection_text(worker),
+            move |host, read, window, cx| {
+                let Ok(selected) = read else {
+                    return;
+                };
+                let Some(words) = single_line_selection(&selected) else {
+                    return;
+                };
+                let Some((query, focus)) = host
+                    .core()
+                    .finder
+                    .as_ref()
+                    .filter(|finder| finder.tab == id)
+                    .map(|finder| {
+                        let next = replace
+                            .then(|| finder.replace.clone())
+                            .flatten()
+                            .unwrap_or_else(|| finder.query.clone());
+                        (finder.query.clone(), next)
+                    })
+                else {
+                    return;
+                };
+                if !query.read(cx).text().is_empty() {
+                    return;
+                }
+                query.update(cx, |field, cx| {
+                    field.set_text(words, cx);
+                    field.select(0..words.len(), cx);
+                });
+                window.focus(&focus.focus_handle(cx), cx);
+            },
+            cx,
+        );
     }
 
     /// Checks the undo history in the background; moves mark stale.
@@ -426,8 +574,18 @@ pub trait Finding: Host<Engine = crate::Lok> {
             let this = this.clone();
             move |show, window, cx| {
                 this.update(cx, |host, cx| {
+                    let built = show.then(|| host.make_replace(window, cx));
                     if let Some(finder) = host.core_mut().finder.as_mut() {
-                        finder.replace = show.then(|| cx.new(|cx| TextInput::new(window, cx)));
+                        match built {
+                            Some((field, sub)) => {
+                                finder.replace = Some(field);
+                                finder._replace = Some(sub);
+                            }
+                            None => {
+                                finder.replace = None;
+                                finder._replace = None;
+                            }
+                        }
                     }
                     cx.notify();
                 })
@@ -468,4 +626,35 @@ fn replace_report(finder: &mut Finder, (bump, count): (u64, u64)) -> Option<u64>
     }
     finder.replacing = None;
     Some(count)
+}
+
+/// Short single-line selection text eligible to pre-fill Find.
+fn single_line_selection(text: &str) -> Option<&str> {
+    if text.trim().is_empty()
+        || text.contains('\n')
+        || text.contains('\r')
+        || text.chars().count() > 200
+    {
+        return None;
+    }
+    Some(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::single_line_selection;
+
+    #[test]
+    fn selection_prefill_accepts_short_single_line_text_only() {
+        assert_eq!(single_line_selection("alpha"), Some("alpha"));
+        assert_eq!(single_line_selection("two words"), Some("two words"));
+        assert_eq!(single_line_selection(""), None);
+        assert_eq!(single_line_selection("   \t "), None);
+        assert_eq!(single_line_selection("line 1\nline 2"), None);
+        assert_eq!(single_line_selection("line 1\rline 2"), None);
+        let long = "a".repeat(201);
+        assert_eq!(single_line_selection(&long), None);
+        let max = "a".repeat(200);
+        assert_eq!(single_line_selection(&max), Some(max.as_str()));
+    }
 }

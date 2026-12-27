@@ -193,11 +193,6 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     let docs = crate::window::docs(|cx| Core::new(worker, stop, work, cx), cx);
     cx.bind_keys([
         gpui::KeyBinding::new(
-            secondary!("f"),
-            ely_office::FindReplace,
-            Some(commands::CONTEXT),
-        ),
-        gpui::KeyBinding::new(
             secondary!("["),
             crate::navigate::GoBack,
             Some(commands::CONTEXT),
@@ -208,6 +203,7 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
             Some(commands::CONTEXT),
         ),
     ]);
+    ely_office::bind_find_keys(cx);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
     let root = crate::window::root(&docs, window, cx);
@@ -386,8 +382,11 @@ impl Render for Docs {
             .children(self.core_dialog(cx))
             .children(self.dialog_element(window, cx))
             .children(self.tab_menu(cx));
-        Self::bind_undo(
-            Self::bind_zoom(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+        Self::bind_find(
+            Self::bind_undo(
+                Self::bind_zoom(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+                cx,
+            ),
             cx,
         )
     }

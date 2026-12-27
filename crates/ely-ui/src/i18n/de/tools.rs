@@ -10,6 +10,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("count.character", "{n} Zeichen"),
     ("count.character.one", "1 Zeichen"),
     ("office.find.open", "Suchen und Ersetzen"),
+    ("office.find.replace", "Ersetzen…"),
     (
         "office.find.stale",
         "Bearbeitet. Mit der Eingabetaste neu zählen.",

@@ -27,6 +27,7 @@ pub fn menu(back: bool, cx: &gpui::App) -> gpui::Menu {
     let label = |key: &str| Docs::text(cx, key, &[]);
     gpui::Menu::new(label("menu.tools")).items([
         gpui::MenuItem::action(label("office.find.open"), ely_office::FindReplace),
+        gpui::MenuItem::action(label("office.find.replace"), ely_office::OpenReplace),
         gpui::MenuItem::action(label("doc.merge.open"), MailMerge),
         gpui::MenuItem::action(label("office.links.update"), ely_office::UpdateLinks),
         gpui::MenuItem::action(label("office.risk.show"), ely_office::ShowRisk),

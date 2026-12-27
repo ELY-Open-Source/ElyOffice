@@ -10,6 +10,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("count.character", "{n} 文字"),
     ("count.character.one", "1 文字"),
     ("office.find.open", "検索と置換"),
+    ("office.find.replace", "置換…"),
     (
         "office.find.stale",
         "編集されました。Enter でもう一度数えます。",

@@ -10,6 +10,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("count.character", "{n} ký tự"),
     ("count.character.one", "1 ký tự"),
     ("office.find.open", "Tìm và thay thế"),
+    ("office.find.replace", "Thay thế…"),
     ("office.find.stale", "Đã sửa. Nhấn Enter để đếm lại."),
     ("doc.spell.ignore_all", "Bỏ qua tất cả"),
     ("doc.spell.none", "Không có gợi ý"),
