@@ -4669,6 +4669,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 用户 2026-12-26 重申要在 0.1.23 出 arm64，取代上文“发布与更新清单未加，‘不出 arm64’的决定不动”。上传端已加 `linux-arm64`（`scripts/upload.sh`、`publish.yml`），官网加 arm64 的下载，文档随改
   - 进行中：雷电芽衣的会话 294f6aea 于 2026-12-27T00:38Z 起，在标签 v0.1.23 上增量重编内核并跑 `scripts/machine-debian.sh`（全量测试、出包），日志 `~/dl8/`
   - 审 r1 打回四处（`tasks/reviews/R30-bw-r1.md`，b143daba），皆属实，已改：换入新 `upload.sh` 会弄脏检出，x86_64 的源码包因此出不来，改为只对 `linux-arm64` 换；续做协议、完成标准与冻结检查按五端；Windows 的测试机改写为 `ely-windows`
+  - 审 r2 打回一处（`tasks/reviews/R30-bw-r2.md`，affc5f92），属实，第二次打回，已改并问 advisor：续做协议只列 windows、linux 两端，补上 linux-arm64、它的日志写作 linux、五份清单的平台名
   - 待办：门过后以标签的新克隆跑 `ci.sh linux v0.1.23`，包送到 Mac 的 `~/ely-ci/incoming/v0.1.23/linux-arm64/`，触发 `publish.yml -f os=linux-arm64`；官网在发布设为最新后部署
 - [!] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
