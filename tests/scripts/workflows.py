@@ -178,6 +178,9 @@ for name, call in MAC_CI.items():
 PUBLISH_CALL = '/opt/homebrew/bin/bash "$dir/scripts/upload.sh" "$OS" "$TAG" "$COMMIT" "$HOME/ely-ci/incoming/$TAG/$OS" "$SUMS"'
 
 
+UPLOADER = 'git -C "$dir" checkout "$GITHUB_SHA" -- scripts/upload.sh'
+
+
 def folders(job):
     """The checkouts a job works in."""
     return {line for line in lines(job, "dir=") if line.startswith("dir=")}
@@ -195,8 +198,8 @@ def publish_faults(flow):
     job = flow["jobs"]["publish"]
     if "${{" in runs(job):
         faults.append("publish puts an expression into its script")
-    if lines(job, "upload.sh") != [PUBLISH_CALL]:
-        faults.append(f"publish does not call upload.sh once, whole: {lines(job, 'upload.sh')!r}")
+    if lines(job, "upload.sh") != [UPLOADER, PUBLISH_CALL]:
+        faults.append(f"publish does not take its own upload.sh, then call it once, whole: {lines(job, 'upload.sh')!r}")
     # upload.sh empties dist, where macOS keeps its packages.
     taken = set().union(*(folders(release) for release in jobs.values()))
     if len(folders(job)) != 1 or folders(job) & taken:
@@ -211,6 +214,7 @@ for how, change in {
     "on GitHub's host": lambda flow: flow["jobs"]["publish"].update({"runs-on": "macos-15"}),
     "with an input in its script": lambda flow: flow["jobs"]["publish"]["steps"][0].update(run=flow["jobs"]["publish"]["steps"][0]["run"] + "\necho ${{ inputs.tag }}"),
     "in a release job's checkout": lambda flow: flow["jobs"]["publish"]["steps"][0].update(run=re.sub("^dir=.*$", "dir=$HOME/ely-ci/ElyOffice", flow["jobs"]["publish"]["steps"][0]["run"], flags=re.M)),
+    "with the tag's upload.sh": lambda flow: flow["jobs"]["publish"]["steps"][0].update(run=flow["jobs"]["publish"]["steps"][0]["run"].replace(UPLOADER, "true")),
     "without upload.sh": lambda flow: flow["jobs"]["publish"]["steps"][0].update(run="true"),
     "with a second job": lambda flow: flow["jobs"].update(other=copy.deepcopy(flow["jobs"]["publish"])),
 }.items():

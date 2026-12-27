@@ -14,6 +14,7 @@ export const INSTALLERS = {
   macIntel: `${DL}/ElyOffice-${VERSION}-x86_64.pkg`,
   windows: `${DL}/ElyOffice-${VERSION}-windows-x86_64-setup.exe`,
   linux: `${DL}/ElyOffice-${VERSION}-linux-x86_64.AppImage`,
+  linuxArm: `${DL}/ElyOffice-${VERSION}-linux-aarch64.AppImage`,
 };
 
 // Every page reads this version.

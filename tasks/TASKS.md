@@ -4666,6 +4666,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 开窗的提醒（Ely-GPUI-Components 会话 2026-12-25 实测，本项目没有试过）：该机的软件 Vulkan（lavapipe，Mesa 22.3.6）画出全黑且不报错，根因未查到；装 `libegl1` 并设 `VK_ICD_FILENAMES=/nonexistent.json`，gpui 改走 OpenGL 的 llvmpipe 即能画。该机上开窗截图须看图的内容，退出码与文件非空都不算数。该会话原说会在该机装四个系统包，后来没有装
   - 该机共用的 cargo 于 2026-12-25T20:21:52Z 由 0.103.0-5（15a936ea）变为 0.103.0-6（50f80389），据 Ely-GPUI-Components 会话，多半是跑 `cargo --version` 时没设 `CARGO_FORK_AUTO_UPDATE=0` 自动更新的。定：留着，不换回；上面的测试都是在 -5 上跑的。`scripts/machine-arm.sh`（已移除） 按 Dockerfile 里钉的提交核对，再跑会装回 -5；换钉版留到 0.1.23 之后。两台 ExoRig 与临时机仍须是 -5，凡跑 cargo 先设该变量
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
+  - 用户 2026-12-26 重申要在 0.1.23 出 arm64，取代上文“发布与更新清单未加，‘不出 arm64’的决定不动”。上传端已加 `linux-arm64`（`scripts/upload.sh`、`publish.yml`），官网加 arm64 的下载，文档随改
+  - 进行中：雷电芽衣的会话 294f6aea 于 2026-12-27T00:38Z 起，在标签 v0.1.23 上增量重编内核并跑 `scripts/machine-debian.sh`（全量测试、出包），日志 `~/dl8/`
+  - 待办：门过后以标签的新克隆跑 `ci.sh linux v0.1.23`，包送到 Mac 的 `~/ely-ci/incoming/v0.1.23/linux-arm64/`，触发 `publish.yml -f os=linux-arm64`；官网在发布设为最新后部署
 - [!] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
   - 假设：机器已有 Git for Windows、Python 3.12 与 Node，ExoRig 的 Windows 镜像自带，脚本只核不装
@@ -4885,6 +4888,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Windows 内核改为迁移（lead 定）：给 Defender 加排除被自动检查拦下（它只认用户在本会话里的话），故不在 `ely-windows` 上重编，把 ExoRig 上编好的 b149cf81 整树搬过去，Defender 照常开着；以后在该机重编内核仍要那条排除
   - Defender 排除 `C:\ely\ElyOffice\engines\lo-src` 已加（2026-12-26，用户在新主会话里批准），实时保护照常开着；0.1.23 仍用搬来的内核，不重编
   - 已办（2026-12-27T00:24Z，用户批准）：ExoRig 的两台 Windows 机器（wrk-8985c8ac 与打包引擎的那台）停机并删除。删前：引擎包已在 `ely-windows` 解开、核过并跑通门；日志、试验记录、构建产物、未签名的 0.1.22 安装包取回 `.work/handoff/`（本机，未入库）的 keep-main 与 keep-trial，散列核过；ELY-NSH-Components 与组件库两份检出的 HEAD 都在远端，无 stash。没取回可重下的工具与缓存
+  - 用户 2026-12-26 要：0.1.23 带上 Linux arm64，在雷电芽衣上建（R30.82），五端核对后才设为最新；标签不动
   - 待办：发布 v0.1.23。Mac 两端为 `release.yml` 运行 52030781896；Linux 在 `ely-linux` 的 `~/ely/release/v0.1.23`、Windows 在 `ely-windows` 的 `C:\ely\release\v0.1.23`，都是标签的新克隆，2026-12-27T00:22Z 起跑，日志 `ci.log`、退出码 `ci.exit`；建成后把日志末行记在此，包取到 Mac 的 `~/ely-ci/incoming/v0.1.23/<端>/`，先触发 Linux 的 `publish.yml`，看过日志再发 Windows；四端核对后设为最新
   - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一

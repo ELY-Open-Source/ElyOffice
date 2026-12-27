@@ -8,7 +8,7 @@ export PYTHONUTF8=1
 export -n ELY_RELEASE_TOKEN ELY_UPDATE_KEY
 # Nothing here uses gh; no child may see its token.
 unset GH_TOKEN GITHUB_TOKEN
-os=${1:?macos, windows or linux}
+os=${1:?macos, windows, linux or linux-arm64}
 tag=${2:?the release tag, such as v0.1.3}
 sha=${3:?the commit the packages were built from}
 : "${ELY_RELEASE_TOKEN:?the GitHub token that uploads}"
@@ -28,7 +28,8 @@ dist=$root/dist
 platform=$os-x86_64
 case $os in
   macos) platform=macos-$(uname -m | sed s/arm64/aarch64/) ;;
-  windows | linux)
+  windows | linux | linux-arm64)
+    [ "$os" != linux-arm64 ] || platform=linux-aarch64
     # Built elsewhere: the hash comes from that build's own log.
     from=$(cd "${4:?the folder with the packages}" && pwd)
     wanted=${5:?the SHA-256 of its SHA256SUMS}
@@ -37,10 +38,11 @@ case $os in
       echo "upload.sh: $from/SHA256SUMS has sha256 $got, not $wanted" >&2
       exit 1
     }
-    # Its first line names the platform and the commit.
+    # Its first line names the system and the commit.
+    system=${os%-arm64}
     read -r _ built at <"$from/SHA256SUMS"
-    [ "$built" = "$os" ] && [ "$at" = "$sha" ] || {
-      echo "upload.sh: $from holds $built from $at, not $os from $sha" >&2
+    [ "$built" = "$system" ] && [ "$at" = "$sha" ] || {
+      echo "upload.sh: $from holds $built from $at, not $system from $sha" >&2
       exit 1
     }
     sums=$(tail -n +2 "$from/SHA256SUMS")

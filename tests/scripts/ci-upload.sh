@@ -129,13 +129,13 @@ fetch() { # os; $TAMPER runs in the arrived folder
   cp -r "$work/$1/dist" "$work/arrived"
   (cd "$work/arrived" && eval "${TAMPER:-:}")
 }
-publish() { # os
+publish() { # os; $AS names another platform to upload.sh
   local sha sums
   read -r sha sums < <(sed -n "s/^ci.sh: $1 built from \\([0-9a-f]*\\), SHA256SUMS \\([0-9a-f]*\\)$/\\1 \\2/p" "$work/$1.out")
   # $RESUM: whoever changed the list also names its new hash.
   [ -z "${RESUM:-}" ] || sums=$(sha256sum "$work/arrived/SHA256SUMS" | cut -d ' ' -f 1)
   TAG_AT=${TAG_AT:-$sha} V=$version CI_OS=$1 PATH=$work/bin:$PATH ELY_RELEASE_TOKEN=unused ELY_UPDATE_KEY=unused GH_TOKEN=unused GITHUB_TOKEN=unused \
-    "$work/$1/scripts/upload.sh" "$1" "v$version" "$sha" "$work/arrived" "$sums" >>"$work/$1.out" 2>&1
+    "$work/$1/scripts/upload.sh" "${AS:-$1}" "v$version" "$sha" "$work/arrived" "$sums" >>"$work/$1.out" 2>&1
 }
 run() { # os
   clone "$1"
@@ -334,5 +334,18 @@ made_none "with a stale manifest version"
 refused "with manifest URLs under another tag" MANIFEST_TAG=v0.0.1
 grep -q "download/v0.0.1/x" "$work/linux.out" || fail "stale URL tag: $(cat "$work/linux.out")"
 made_none "with manifest URLs under another tag"
+# arm64 Linux builds as linux; its manifests tell them apart.
+refused "x86_64's packages as arm64's" AS=linux-arm64
+grep -q "is for linux-x86_64, not linux-aarch64" "$work/linux.out" || fail "x86_64 as arm64: $(cat "$work/linux.out")"
+made_none "from x86_64's packages as arm64's"
+refused "arm64's packages as x86_64's" MANIFEST_PLATFORM=linux-aarch64
+grep -q "is for linux-aarch64, not linux-x86_64" "$work/linux.out" || fail "arm64 as x86_64: $(cat "$work/linux.out")"
+made_none "from arm64's packages as x86_64's"
+rm -rf "$work/linux"
+clone linux
+AS=linux-arm64 MANIFEST_PLATFORM=linux-aarch64 go linux || fail "arm64 Linux: $(cat "$work/linux.out")"
+[ "$(uploads 'ElyOffice-linux.AppImage' linux)" -eq 1 ] && [ "$(uploads 'ely-office-linux.json.sig' linux)" -eq 1 ] ||
+  fail "arm64 Linux uploaded: $(cat "$STATE")"
+[ "$(uploads '-source.tar' linux)" -eq 0 ] || fail "arm64 Linux uploaded source: $(cat "$STATE")"
 [ ! -s "$STATE.leaks" ] || fail "these could read the seed or the token: $(sort -u "$STATE.leaks")"
 echo "ci-upload: strict gate first; no build or test reads the seed or the token; Linux uploads only the bytes its log names, built for it from this commit; x86_64 Linux alone uploads source; a published file is never replaced; each write checks the tag and the checkout"

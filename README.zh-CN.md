@@ -82,11 +82,11 @@ Ely Office 是一套**离线优先的桌面办公套件，基于 Rust 与 GPUI �
 
 ## 下载
 
-**macOS（Apple 芯片与 Intel）· Windows x64 · Linux x86_64**
+**macOS（Apple 芯片与 Intel）· Windows x64 · Linux x86_64 与 arm64**
 
 [office.elygpui.com](https://office.elygpui.com) · [GitHub Releases](https://github.com/ELY-Open-Source/ElyOffice/releases/latest)
 
-每个平台提供一份包含七个应用的完整安装包（macOS `.pkg`、Windows 安装程序、Linux AppImage，以及适用于 Debian 11 / Ubuntu 20.04 及更新系统的 `ely-office` deb、rpm、Arch 与 Nix 包），整套更新。macOS 版本均已签名并公证。Linux 与 Windows 不提供 arm64 版本。
+每个平台提供一份包含七个应用的完整安装包（macOS `.pkg`、Windows 安装程序、Linux AppImage，以及适用于 Debian 11 / Ubuntu 20.04 及更新系统的 `ely-office` deb、rpm、Arch 与 Nix 包），整套更新。macOS 版本均已签名并公证。Linux arm64 包自 0.1.23 起提供（Nix 仍只有 x86_64）。Windows 不提供 arm64 版本。
 
 <h3 align="center">Star 趋势</h3>
 
@@ -163,7 +163,7 @@ cargo run -p ely-doc              # 或 ely-table、ely-show、ely-pdf、ely-mai
 <summary>测试与发布流程</summary>
 
 - **测试：** 运行 `cargo test --workspace`、`tests/scripts` 下的脚本测试（见 [tests/scripts/README.md](tests/scripts/README.md)）、性能基准（`tests/perf/bench.py`、`tests/perf/folder-search.rs`）、安装后首次打开记录（`tests/perf/firsts.py`）、常驻空闲引擎检查（`tests/perf/idle.py`）以及负载测试（`tests/perf/load.py`、`tests/perf/pdfs.py`，Linux 经 `tests/perf/linux.sh`）。详见 [docs/qa.md](docs/qa.md)、[docs/test-map.md](docs/test-map.md) 与 [docs/compatibility.md](docs/compatibility.md#已知限制)。
-- **发布：** 推送 `v*` 标签触发 `.github/workflows/release.yml`，在维护者的 Mac 上构建、签名并上传 macOS（arm64，Rosetta 下的 Intel）。Windows x64 与 Linux x86_64（AlmaLinux 8 中）在租用的云机器上构建并测试，无签名密钥；再手动触发 `.github/workflows/publish.yml`，在 Mac 上核对文件散列、签名更新清单并上传。各端用 [huacnlee/cargo](https://huacnlee.github.io/cargo/) 执行 `scripts/ci.sh`。打包前过发布门禁（`scripts/release-gate.py`、`tests/perf/baseline.py` 与 `scripts/release-tests.sh`）；`pr.yml` 须已在该提交上通过，macOS 在构建前核对，Windows 与 Linux 在上传前核对。
+- **发布：** 推送 `v*` 标签触发 `.github/workflows/release.yml`，在维护者的 Mac 上构建、签名并上传 macOS（arm64，Rosetta 下的 Intel）。Windows x64 与 Linux x86_64、arm64（AlmaLinux 8 中）在维护者的其他机器上构建并测试，无签名密钥；再手动触发 `.github/workflows/publish.yml`，在 Mac 上核对文件散列、签名更新清单并上传。各端用 [huacnlee/cargo](https://huacnlee.github.io/cargo/) 执行 `scripts/ci.sh`。打包前过发布门禁（`scripts/release-gate.py`、`tests/perf/baseline.py` 与 `scripts/release-tests.sh`）；`pr.yml` 须已在该提交上通过，macOS 在构建前核对，Windows 与 Linux 在上传前核对。
 
 </details>
 

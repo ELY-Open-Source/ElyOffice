@@ -5,7 +5,7 @@ on:
     inputs:
       os:
         type: choice
-        options: [windows, linux]
+        options: [windows, linux, linux-arm64]
         required: true
       tag:
         type: string
@@ -37,7 +37,7 @@ jobs:
           COMMIT: ${{ inputs.commit }}
           SUMS: ${{ inputs.sums }}
         run: |
-          [[ $OS =~ ^(windows|linux)$ && $TAG =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ && $COMMIT =~ ^[0-9a-f]{40}$ && $SUMS =~ ^[0-9a-f]{64}$ ]] || { echo "publish: malformed input"; exit 1; }
+          [[ $OS =~ ^(windows|linux|linux-arm64)$ && $TAG =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ && $COMMIT =~ ^[0-9a-f]{40}$ && $SUMS =~ ^[0-9a-f]{64}$ ]] || { echo "publish: malformed input"; exit 1; }
           export PATH=/Users/zacharyzhang/.cargo/bin:/opt/homebrew/bin:$PATH
           # Its own clone: uploading empties dist, where macOS keeps packages.
           dir=$HOME/ely-ci-publish/ElyOffice
@@ -45,6 +45,8 @@ jobs:
           git -C "$dir" remote set-url origin https://github.com/ELY-Open-Source/ElyOffice.git
           git -C "$dir" fetch --force --tags origin
           git -C "$dir" checkout --force "refs/tags/$TAG"
+          # This workflow's own uploader: a tag's may lack a platform.
+          git -C "$dir" checkout "$GITHUB_SHA" -- scripts/upload.sh
           # The source package is made from the shared engines.
           for part in engines reference; do [ -e "$dir/$part" ] || ln -s "$HOME/ely-share/$part" "$dir/$part"; done
           /opt/homebrew/bin/bash "$dir/scripts/upload.sh" "$OS" "$TAG" "$COMMIT" "$HOME/ely-ci/incoming/$TAG/$OS" "$SUMS"

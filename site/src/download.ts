@@ -3,12 +3,14 @@ import { said, spoken, word, type Key } from "./text.ts";
 import { ICONS } from "./icons.ts";
 import { RELEASES, type Installers } from "./release.ts";
 
-export type Platform = "macArm" | "macIntel" | "windows" | "linux";
-const PLATFORMS: Platform[] = ["macArm", "macIntel", "windows", "linux"];
+export type Platform = "macArm" | "macIntel" | "windows" | "linux" | "linuxArm";
+const PLATFORMS: Platform[] = ["macArm", "macIntel", "windows", "linux", "linuxArm"];
 
-const BUTTON: Record<Platform, Key> = { macArm: "forMacArm", macIntel: "forMacIntel", windows: "forWindows", linux: "forLinux" };
-const CARD: Record<Platform, Key> = { macArm: "macArm", macIntel: "macIntel", windows: "windows", linux: "linux" };
-const GLYPH: Record<Platform, keyof typeof ICONS> = { macArm: "apple", macIntel: "apple", windows: "windows", linux: "linux" };
+const BUTTON: Record<Platform, Key> = { macArm: "forMacArm", macIntel: "forMacIntel", windows: "forWindows", linux: "forLinux", linuxArm: "forLinuxArm" };
+const CARD: Record<Platform, Key> = { macArm: "macArm", macIntel: "macIntel", windows: "windows", linux: "linux", linuxArm: "linuxArm" };
+const GLYPH: Record<Platform, keyof typeof ICONS> = { macArm: "apple", macIntel: "apple", windows: "windows", linux: "linux", linuxArm: "linux" };
+// What Chromium names the chip, by system.
+const CHIPS: Record<string, Record<string, Platform>> = { macOS: { x86: "macIntel", arm: "macArm" }, Linux: { x86: "linux", arm: "linuxArm" } };
 
 type Hints = { platform: string; getHighEntropyValues(hints: string[]): Promise<{ architecture?: string }> };
 
@@ -16,18 +18,17 @@ type Hints = { platform: string; getHighEntropyValues(hints: string[]): Promise<
 export function guess(ua = navigator.userAgent): Platform {
   if (/Windows/.test(ua)) return "windows";
   if (/Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua)) return "macArm";
-  if (/Linux|X11|CrOS/.test(ua) && !/Android/.test(ua)) return "linux";
+  if (/Linux|X11|CrOS/.test(ua) && !/Android/.test(ua)) return /aarch64|arm64/.test(ua) ? "linuxArm" : "linux";
   return "windows";
 }
 
-/** Chromium on Macs names the chip; others keep the guess. */
+/** Chromium names the chip; others keep the guess. */
 async function chip(): Promise<Platform | null> {
   const hints = (navigator as Navigator & { userAgentData?: Hints }).userAgentData;
-  if (hints?.platform !== "macOS") return null;
+  const chips = hints && CHIPS[hints.platform];
+  if (!chips) return null;
   const { architecture } = await hints.getHighEntropyValues(["architecture"]);
-  if (architecture === "x86") return "macIntel";
-  if (architecture === "arm") return "macArm";
-  return null;
+  return chips[architecture ?? ""] ?? null;
 }
 
 /** Where `p` downloads: its installer, else the release page. */

@@ -96,8 +96,8 @@ test.describe("English locale", () => {
     for (const button of await page.locator("a.button").all()) await expect(button).toHaveAttribute("href", INSTALLERS.windows);
     await expect(page.locator("a.button")).toHaveCount(2);
     const cards = page.locator("#download a.card");
-    await expect(cards).toHaveText(["Mac, Apple siliconFull installer", "Mac, IntelFull installer", "WindowsFull installer", "LinuxFull installer"]);
-    const hrefs = [INSTALLERS.macArm, INSTALLERS.macIntel, INSTALLERS.windows, INSTALLERS.linux];
+    await expect(cards).toHaveText(["Mac, Apple siliconFull installer", "Mac, IntelFull installer", "WindowsFull installer", "Linux, x86_64Full installer", "Linux, ARM64Full installer"]);
+    const hrefs = [INSTALLERS.macArm, INSTALLERS.macIntel, INSTALLERS.windows, INSTALLERS.linux, INSTALLERS.linuxArm];
     for (const [i, href] of hrefs.entries()) await expect(cards.nth(i)).toHaveAttribute("href", href);
     for (const a of await page.getByRole("link", { name: "GitHub Releases" }).all()) await expect(a).toHaveAttribute("href", RELEASES);
     await expect(page.getByRole("link", { name: "GitHub Releases" })).toHaveCount(2);
@@ -156,7 +156,7 @@ test.describe("English locale", () => {
     const { tag_name: tag, assets } = (await res.json()) as { tag_name: string; assets: { name: string }[] };
     const v = tag.slice(1);
     const dl = `${REPO}/releases/download/${tag}`;
-    const installers = { macArm: `${dl}/ElyOffice-${v}-arm64.dmg`, macIntel: `${dl}/ElyOffice-${v}-x86_64.dmg`, windows: `${dl}/ElyOffice-${v}-windows-x86_64-setup.exe` };
+    const installers = { macArm: `${dl}/ElyOffice-${v}-arm64.pkg`, macIntel: `${dl}/ElyOffice-${v}-x86_64.pkg`, windows: `${dl}/ElyOffice-${v}-windows-x86_64-setup.exe` };
     const named = (end: string) => `${dl}/${assets.find((a) => a.name.endsWith(end) && !a.name.slice(0, -end.length).endsWith("-upstream"))!.name}`;
     const sources = { own: named("-source.tar.gz"), upstream: named("-upstream-source.tar.gz") };
     await page.route("**/release.json", (r) => r.fulfill({ json: { version: v, installers, sources, downloads: DOWNLOADS } }));
@@ -220,16 +220,18 @@ for (const [name, ua, chip, button, href] of [
   ["a Mac without a chip hint", MAC, null, "Download for Mac (Apple silicon)", INSTALLERS.macArm],
   ["an Apple silicon Mac", MAC, "arm", "Download for Mac (Apple silicon)", INSTALLERS.macArm],
   ["an Intel Mac", MAC, "x86", "Download for Mac (Intel)", INSTALLERS.macIntel],
-  ["Linux", LINUX, null, "Download for Linux", INSTALLERS.linux],
+  ["Linux", LINUX, null, "Download for Linux (x86_64)", INSTALLERS.linux],
+  ["arm64 Linux", LINUX, "arm", "Download for Linux (ARM64)", INSTALLERS.linuxArm],
+  ["arm64 Linux without a chip hint", LINUX.replace("x86_64", "aarch64"), null, "Download for Linux (ARM64)", INSTALLERS.linuxArm],
 ] as const) {
   test.describe(`on ${name}`, () => {
     test.use({ userAgent: ua, locale: "en-US" });
 
     test("the button offers this platform", async ({ page }) => {
-      await page.addInitScript((arch) => {
-        const hints = arch && { platform: "macOS", getHighEntropyValues: async () => ({ architecture: arch }) };
+      await page.addInitScript(([arch, platform]) => {
+        const hints = arch && { platform, getHighEntropyValues: async () => ({ architecture: arch }) };
         Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => hints || undefined });
-      }, chip);
+      }, [chip, ua === MAC ? "macOS" : "Linux"] as const);
       await page.goto("/");
       await expect(page.locator("#download h2")).toHaveText(`Ely Office ${VERSION}`);
       await expect(page.locator(".hero a.button")).toHaveText(button);

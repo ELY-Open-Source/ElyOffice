@@ -246,7 +246,7 @@ p.small {
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(4, 11.75rem);
+  grid-template-columns: repeat(5, minmax(0, 11.75rem));
   gap: 1rem;
   margin-top: 2.5rem;
 }

@@ -82,11 +82,11 @@ Click any preview below to watch the video—no installation needed.
 
 ## Download
 
-**macOS (Apple silicon & Intel) · Windows x64 · Linux x86_64**
+**macOS (Apple silicon & Intel) · Windows x64 · Linux x86_64 & arm64**
 
 [office.elygpui.com](https://office.elygpui.com) · [GitHub Releases](https://github.com/ELY-Open-Source/ElyOffice/releases/latest)
 
-One installer per platform includes all seven apps (macOS `.pkg`, Windows setup, Linux AppImage, plus `ely-office` deb, rpm, Arch and Nix packages for Debian 11 / Ubuntu 20.04 or newer). macOS builds are signed and notarized. There is no arm64 release for Linux or Windows.
+One installer per platform includes all seven apps (macOS `.pkg`, Windows setup, Linux AppImage, plus `ely-office` deb, rpm, Arch and Nix packages for Debian 11 / Ubuntu 20.04 or newer). macOS builds are signed and notarized. Linux arm64 packages start with 0.1.23 (Nix stays x86_64). There is no arm64 release for Windows.
 
 <h3 align="center">Star history</h3>
 
@@ -163,7 +163,7 @@ cargo run -p ely-doc              # or ely-table, ely-show, ely-pdf, ely-mail, e
 <summary>Tests and release process</summary>
 
 - **Tests:** Run `cargo test --workspace`, script checks in [tests/scripts/README.md](tests/scripts/README.md), benchmarks (`tests/perf/bench.py`, `tests/perf/folder-search.rs`), first-open records (`tests/perf/firsts.py`), idle engine checks (`tests/perf/idle.py`) and load tests (`tests/perf/load.py`, `tests/perf/pdfs.py`, on Linux via `tests/perf/linux.sh`). See [docs/qa.md](docs/qa.md), [docs/test-map.md](docs/test-map.md) and [docs/compatibility.md](docs/compatibility.md#已知限制).
-- **Release:** Pushing a `v*` tag triggers `.github/workflows/release.yml` to build, sign and upload macOS (arm64, and Intel under Rosetta) on the maintainer's Mac. Windows x64 and Linux x86_64 (in AlmaLinux 8) build and test on rented cloud machines without signing keys; manually triggering `.github/workflows/publish.yml` verifies file hashes, signs update manifests and uploads them on the Mac. Each target runs `scripts/ci.sh` with [huacnlee/cargo](https://huacnlee.github.io/cargo/). Packaging requires the release gates (`scripts/release-gate.py`, `tests/perf/baseline.py` and `scripts/release-tests.sh`) to pass; `pr.yml` must have passed on that commit, checked before building on macOS and before uploading on Windows and Linux.
+- **Release:** Pushing a `v*` tag triggers `.github/workflows/release.yml` to build, sign and upload macOS (arm64, and Intel under Rosetta) on the maintainer's Mac. Windows x64 and Linux x86_64 and arm64 (in AlmaLinux 8) build and test on the maintainer's other machines without signing keys; manually triggering `.github/workflows/publish.yml` verifies file hashes, signs update manifests and uploads them on the Mac. Each target runs `scripts/ci.sh` with [huacnlee/cargo](https://huacnlee.github.io/cargo/). Packaging requires the release gates (`scripts/release-gate.py`, `tests/perf/baseline.py` and `scripts/release-tests.sh`) to pass; `pr.yml` must have passed on that commit, checked before building on macOS and before uploading on Windows and Linux.
 
 </details>
 

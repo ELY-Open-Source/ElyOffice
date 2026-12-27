@@ -49,6 +49,7 @@ const BUNDLES = {
   macIntel: (v: string) => `ElyOffice-${v}-x86_64.pkg`,
   windows: (v: string) => `ElyOffice-${v}-windows-x86_64-setup.exe`,
   linux: (v: string) => `ElyOffice-${v}-linux-x86_64.AppImage`,
+  linuxArm: (v: string) => `ElyOffice-${v}-linux-aarch64.AppImage`,
 };
 export type Bundle = keyof typeof BUNDLES;
 

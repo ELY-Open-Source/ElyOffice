@@ -133,7 +133,7 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 | 行 | 字节 | 条目 | 类别 | 依据或处置 |
 | --- | ---: | --- | --- | --- |
 | 7 | 785 | 上游版本；gpui 取自 ely-gpui-pre 的 rev | 部分 | `scripts/fetch-references.sh` 是钉住值，扫描第 4 步核换版；gpui 的 rev 在 `Cargo.toml`，`deny.toml` 放行该仓库 |
-| 8 | 4918 | 仓库与发布、发布门 | 部分 | 门由 `scripts/ci.sh`、`release-gate.py`、`release-tests.sh` 强制；四端顺序与设为最新是流程 |
+| 8 | 5170 | 仓库与发布、发布门 | 部分 | 门由 `scripts/ci.sh`、`release-gate.py`、`release-tests.sh` 强制；五端顺序与设为最新是流程 |
 | 9 | 982 | 一律 huacnlee/cargo | 部分 | 发布的 `ci.sh` 核 `cargo --version`；本机不核 |
 | 10 | 113 | main 不改写、签名、无署名行 | 机制（署名行） | `tests/scripts/attribution.py` |
 | 11 | 114 | 许可 | 部分 | `scripts/deny.sh` |
@@ -149,7 +149,7 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 | 21 | 939 | 性能 | 部分 | `tests/perf` 的基准与发布门 |
 | 22 | 863 | LOK 启动与命令 | 部分 | 补丁序列由 `apply-lo-patches.sh --check` 核；命令表由 `commands::find` |
 | 23 | 1232 | 通道与握手 | 部分 | 握手核版本与内核编号在代码与测试里 |
-| 24 | 1301 | 更新 | 部分 | 验签代码与测试 |
+| 24 | 1332 | 更新 | 部分 | 验签代码与测试 |
 | 25 | 77 | 单实例 | 判断 | 消融定 |
 | 26 | 1372 | 命令行读写 | 复述，含判断 | 范围见 `docs/help.md`；“令牌只给同一用户”是安全边界，留 |
 | 27 | 430 | R 宏 | 复述，含判断 | 见 `docs/r-macros.md`；“不是沙箱、从不代装”是边界，留 |

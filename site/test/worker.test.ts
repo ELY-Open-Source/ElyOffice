@@ -18,6 +18,7 @@ const github = {
     asset("ElyOffice-0.1.9-x86_64.pkg", 4),
     asset("ElyOffice-0.1.9-windows-x86_64-setup.exe", 30),
     asset("ElyOffice-0.1.9-linux-x86_64.AppImage", 6),
+    asset("ElyOffice-0.1.9-linux-aarch64.AppImage", 8),
     asset("ElyOffice-0.1.9-64b8dcdc879a-source.tar.gz", 2),
     asset("ElyOffice-0.1.9-64b8dcdc879a-upstream-source.tar.gz", 1),
     asset("ElyOffice-0.1.8-0123abcd-source.tar.gz", 5),
@@ -32,6 +33,7 @@ const installers = {
   macIntel: `${DL}/ElyOffice-0.1.9-x86_64.pkg`,
   windows: `${DL}/ElyOffice-0.1.9-windows-x86_64-setup.exe`,
   linux: `${DL}/ElyOffice-0.1.9-linux-x86_64.AppImage`,
+  linuxArm: `${DL}/ElyOffice-0.1.9-linux-aarch64.AppImage`,
 };
 const gitea = [
   { tag_name: "v0.1.8", assets: [{ name: "ElyDoc-0.1.8-arm64.dmg", download_count: 40 }, { name: "ely-doc.json", download_count: 900 }] },
@@ -62,7 +64,7 @@ async function answer() {
 
 test("downloads add Gitea's history to GitHub's, without manifests", async () => {
   hosts(() => Response.json(gitea));
-  assert.deepEqual(await answer(), { version: "0.1.9", installers, sources, downloads: 3 + 20 + 4 + 30 + 6 + 2 + 1 + 5 + 40 + 7 });
+  assert.deepEqual(await answer(), { version: "0.1.9", installers, sources, downloads: 3 + 20 + 4 + 30 + 6 + 8 + 2 + 1 + 5 + 40 + 7 });
 });
 
 test("a release still building names only the installers it has", async () => {
@@ -103,7 +105,7 @@ test("an unreachable, failing or odd Gitea leaves GitHub's count", async () => {
   ];
   for (const old of cases) {
     hosts(old);
-    assert.deepEqual(await answer(), { version: "0.1.9", installers, sources, downloads: 3 + 20 + 4 + 30 + 6 + 2 + 1 + 5 });
+    assert.deepEqual(await answer(), { version: "0.1.9", installers, sources, downloads: 3 + 20 + 4 + 30 + 6 + 8 + 2 + 1 + 5 });
   }
 });
 
