@@ -278,4 +278,11 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.bar.outdent", "インデントを減らす"),
     ("doc.bar.indent", "インデントを増やす"),
     ("doc.bar.clear", "書式をクリア"),
+    ("doc.count.title", "文字カウント"),
+    ("doc.count.open", "文字カウント…"),
+    ("doc.count.pages", "ページ数"),
+    ("doc.count.words", "単語数"),
+    ("doc.count.characters", "文字数"),
+    ("doc.count.selected_words", "選択中の単語数"),
+    ("doc.count.selected_characters", "選択中の文字数"),
 ];

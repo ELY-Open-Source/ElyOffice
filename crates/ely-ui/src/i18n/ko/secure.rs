@@ -46,7 +46,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("pdf.protect.bare", "보호 해제됨"),
     ("pdf.protect.done", "{name}을(를) 저장했습니다."),
     ("pdf.sign.show", "서명…"),
-    ("pdf.sign.close", "닫기"),
+    ("office.close", "닫기"),
     ("pdf.sign.state", "상태"),
     ("pdf.sign.integrity", "무결성"),
     ("pdf.sign.trust", "인증서"),

@@ -49,7 +49,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("pdf.protect.bare", "desprotegido"),
     ("pdf.protect.done", "Se guardó {name}."),
     ("pdf.sign.show", "Firmas…"),
-    ("pdf.sign.close", "Cerrar"),
+    ("office.close", "Cerrar"),
     ("pdf.sign.state", "Estado"),
     ("pdf.sign.integrity", "Integridad"),
     ("pdf.sign.trust", "Certificado"),

@@ -97,6 +97,11 @@ pub enum Dialog {
         tab: u64,
         view: Entity<ely_lok::LokView>,
     },
+    /// Word and character counts for tab `tab`.
+    WordCount {
+        tab: u64,
+        view: Entity<ely_lok::LokView>,
+    },
     /// What draws the fonts tab `tab` lacks (#264).
     Fonts {
         tab: u64,
@@ -113,6 +118,7 @@ impl Dialog {
     pub fn key(&self) -> (std::mem::Discriminant<Dialog>, Option<u64>) {
         let at = match self {
             Dialog::GoToPage { tab, .. }
+            | Dialog::WordCount { tab, .. }
             | Dialog::Fonts { tab, .. }
             | Dialog::Link { tab, .. }
             | Dialog::Output { tab, .. } => Some(*tab),
@@ -144,6 +150,7 @@ impl Dialog {
     pub fn over(&self) -> Option<(u64, &Entity<ely_lok::LokView>)> {
         match self {
             Dialog::GoToPage { tab, view, .. }
+            | Dialog::WordCount { tab, view }
             | Dialog::Fonts { tab, view }
             | Dialog::Link { tab, view, .. } => Some((*tab, view)),
             Dialog::Table { over, .. }
@@ -292,6 +299,11 @@ impl Docs {
                 let total = view.read(cx).pages().len();
                 let prompt = crate::status::goto_dialog(this, field, (*tab, total), dismiss, cx);
                 return Some(prompt.into_any_element());
+            }
+            Dialog::WordCount { tab, view } => {
+                let pages = view.read(cx).pages().len();
+                let counts = self.tab(*tab).and_then(|tab| tab.extra.counts);
+                crate::status::word_count_dialog(pages, counts, dismiss, cx)
             }
         };
         Some(card.into_any_element())

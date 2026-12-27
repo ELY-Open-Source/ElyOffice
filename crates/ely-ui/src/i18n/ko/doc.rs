@@ -284,4 +284,11 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.bar.outdent", "내어쓰기"),
     ("doc.bar.indent", "들여쓰기"),
     ("doc.bar.clear", "서식 지우기"),
+    ("doc.count.title", "단어 개수"),
+    ("doc.count.open", "단어 개수…"),
+    ("doc.count.pages", "페이지"),
+    ("doc.count.words", "단어"),
+    ("doc.count.characters", "문자"),
+    ("doc.count.selected_words", "선택한 단어"),
+    ("doc.count.selected_characters", "선택한 문자"),
 ];

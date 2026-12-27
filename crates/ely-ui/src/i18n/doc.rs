@@ -278,6 +278,13 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("doc.bar.outdent", "Decrease Indent"),
     ("doc.bar.indent", "Increase Indent"),
     ("doc.bar.clear", "Clear Formatting"),
+    ("doc.count.title", "Word Count"),
+    ("doc.count.open", "Word Count…"),
+    ("doc.count.pages", "Pages"),
+    ("doc.count.words", "Words"),
+    ("doc.count.characters", "Characters"),
+    ("doc.count.selected_words", "Selected Words"),
+    ("doc.count.selected_characters", "Selected Characters"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -549,4 +556,11 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.bar.outdent", "减少缩进"),
     ("doc.bar.indent", "增加缩进"),
     ("doc.bar.clear", "清除格式"),
+    ("doc.count.title", "字数统计"),
+    ("doc.count.open", "字数统计…"),
+    ("doc.count.pages", "页数"),
+    ("doc.count.words", "字数"),
+    ("doc.count.characters", "字符数"),
+    ("doc.count.selected_words", "所选字数"),
+    ("doc.count.selected_characters", "所选字符数"),
 ];

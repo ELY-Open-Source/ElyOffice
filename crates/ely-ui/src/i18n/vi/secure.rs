@@ -49,7 +49,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("pdf.protect.bare", "không bảo vệ"),
     ("pdf.protect.done", "Đã lưu {name}."),
     ("pdf.sign.show", "Chữ ký…"),
-    ("pdf.sign.close", "Đóng"),
+    ("office.close", "Đóng"),
     ("pdf.sign.state", "Trạng thái"),
     ("pdf.sign.integrity", "Tính toàn vẹn"),
     ("pdf.sign.trust", "Chứng chỉ"),

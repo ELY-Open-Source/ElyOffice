@@ -42,7 +42,12 @@ impl Docs {
                 // The kernel counts selected words only; none reads as none.
                 let selected = (counts.selected_words > 0).then_some(counts.selected_words);
                 let label = ely_ui::i18n::word_count(cx, counts.words, counts.characters, selected);
-                StatusBarItem::new("doc-count").label(label)
+                StatusBarItem::new("doc-count")
+                    .label(label)
+                    .tooltip(Self::text(cx, "doc.count.open", &[]))
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(crate::status::WordCount), cx)
+                    })
             });
         let status = status.when_some(count, |status, item| status.right(item));
         let status = status.when_some(self.fit_items(cx), |status, [width, page]| {

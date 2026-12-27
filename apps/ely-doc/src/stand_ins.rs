@@ -103,7 +103,7 @@ pub(crate) fn dialog(
                     .child(list),
             )
     });
-    let done = Docs::text(cx, "pdf.sign.close", &[]);
+    let done = Docs::text(cx, "office.close", &[]);
     Card::new(
         "doc-fonts-pick",
         Docs::text(cx, "doc.fonts.pick.title", &[]),

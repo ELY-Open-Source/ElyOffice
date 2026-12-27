@@ -49,7 +49,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("pdf.protect.bare", "保護なし"),
     ("pdf.protect.done", "{name} を保存しました。"),
     ("pdf.sign.show", "署名…"),
-    ("pdf.sign.close", "閉じる"),
+    ("office.close", "閉じる"),
     ("pdf.sign.state", "状態"),
     ("pdf.sign.integrity", "完全性"),
     ("pdf.sign.trust", "証明書"),

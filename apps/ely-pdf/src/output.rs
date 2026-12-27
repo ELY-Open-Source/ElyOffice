@@ -368,7 +368,7 @@ impl Viewer {
             .lines()
             .map(|line| div().child(line.to_string()))
             .collect::<Vec<_>>();
-        let done = Self::text(cx, "pdf.sign.close", &[]);
+        let done = Self::text(cx, "office.close", &[]);
         let close = move |close: ely_gpui_component::overlays::Close| {
             Button::new("pdf-repair-close", done)
                 .variant(ButtonVariant::Primary)

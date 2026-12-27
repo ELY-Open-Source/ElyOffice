@@ -249,7 +249,7 @@ impl Viewer {
             .max_h(gpui::px(480.0))
             .overflow_hidden()
             .child(list(&view, path, cx));
-        let done = Self::text(cx, "pdf.sign.close", &[]);
+        let done = Self::text(cx, "office.close", &[]);
         let close = move |close: ely_gpui_component::overlays::Close| {
             Button::new("pdf-signs-close", done)
                 .variant(ButtonVariant::Primary)

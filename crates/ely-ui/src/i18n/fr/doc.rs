@@ -293,4 +293,11 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("doc.bar.outdent", "Diminuer le retrait"),
     ("doc.bar.indent", "Augmenter le retrait"),
     ("doc.bar.clear", "Effacer la mise en forme"),
+    ("doc.count.title", "Statistiques"),
+    ("doc.count.open", "Statistiques…"),
+    ("doc.count.pages", "Pages"),
+    ("doc.count.words", "Mots"),
+    ("doc.count.characters", "Caractères"),
+    ("doc.count.selected_words", "Mots sélectionnés"),
+    ("doc.count.selected_characters", "Caractères sélectionnés"),
 ];

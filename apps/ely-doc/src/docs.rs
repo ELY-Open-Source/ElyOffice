@@ -197,6 +197,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         gpui::KeyBinding::new(secondary!("f"), ely_office::FindReplace, at),
         gpui::KeyBinding::new(secondary!("["), crate::navigate::GoBack, at),
         gpui::KeyBinding::new(secondary!("g"), crate::status::GoToPage, at),
+        gpui::KeyBinding::new(secondary!("shift-g"), crate::status::WordCount, at),
         // Shift+8, as every platform reports it.
         gpui::KeyBinding::new(secondary!("*"), ToggleFormattingMarks, at),
         // ElyTable pastes values with this chord.

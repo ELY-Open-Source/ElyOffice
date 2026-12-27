@@ -53,6 +53,7 @@ pub fn menu(pages: bool, spell: bool, cx: &App) -> Menu {
             .checked(spell)
             .disabled(!pages),
         MenuItem::separator(),
+        MenuItem::action(label("doc.count.open"), crate::status::WordCount).disabled(!pages),
         MenuItem::action(label("doc.compare.open"), crate::compare::CompareWith),
     ])
 }
