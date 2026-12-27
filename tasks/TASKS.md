@@ -4489,7 +4489,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - ExoRig 的 Linux 机全量测试过（d233d58f，含本条改动）：`scripts/release-tests.sh` 退出码 0，见 R30.81
   - 完成标准：reviewer 过审；ExoRig 的 Linux 机上 `scripts/release-tests.sh` 退出码 0
 
-- [ ] R30.93 发布包里的 LibreOffice 内核带着构建机的账户名（R30.80 建内核时查出）
+- [x] R30.93 发布包里的 LibreOffice 内核带着构建机的账户名（R30.80 建内核时查出）
   - 所见：本机装着的发布版（文件日期 2026-12-11），`version.ini` 与 `main.xcd` 的厂商名、181 个内核文件的“公司”一栏都是构建机的账户名；本机与 Mac 两棵共享引擎树里也是各自的账户名。已发布的包改不了
   - 因：`scripts/build-libreoffice.sh` 没给 `--with-vendor`，LibreOffice 的 configure 便取 `USERNAME` 或 `USER`
   - 改：配置项加 `--with-vendor=ZacharyZhang`（安装程序、winget、deb 已用的发行者名）；`scripts/share-check.sh` 核版本文件里的厂商名，不符即拒，故没重建的共享引擎过不了发布的门
@@ -4500,6 +4500,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待办：发布用的四棵树（Mac arm64、Mac Intel、ExoRig Windows、ExoRig Linux）以带厂商名的配置重建；ExoRig Linux 与雷电芽衣已重建（见 R30.81、R30.82）。Windows 重建后核内核文件的“公司”一栏已换（增量构建未必重编资源文件，没换就清掉资源再编）。台式机与 WSL 不再为发布重建（R30.96）
   - Mac 两棵树已重建（6307d532，2026-12-25T07:29:56Z 至 07:31:42Z，增量）：`scripts/share-check.sh` 皆过，厂商名只一行且相符；内核 arm64 d500aafe、Intel d02f2f4c。只剩 ExoRig Windows，见 R30.105
   - 四棵发布用的树都已重建，`scripts/share-check.sh` 皆过；ExoRig Windows 见 R30.105。只剩 0.1.23 的安装包，打成后核
+  - 已办（2026-12-27T06:08Z）：0.1.23 的成品包里核过。macOS 两种架构的 pkg、Linux x86_64 的 deb 的 `versionrc` 与 Windows 安装包的 `version.ini` 各只一行 `Vendor=ZacharyZhang`，deb 的 `main.xcd` 相符；Windows 安装包里 179 个文件的“公司”一栏为 ZacharyZhang，其余都是第三方的名字或空，没有构建机的账户名。Linux arm64 的包没有拆开看，它的树过了 `scripts/share-check.sh`
   - 完成标准：reviewer 过审；四棵发布用的树 `scripts/share-check.sh` 皆过；0.1.23 的安装包里查不到构建机账户名作厂商名
 
 - [x] R30.95 云机器上的测试环境：没有 `/proc/thread-self/schedstat`（gVisor）时 ely-ui `stalls` 三条必败；没有 systemd 时 zbus 的 `fdpass_systemd` 必败（挡 0.1.23 的 Linux 端）
