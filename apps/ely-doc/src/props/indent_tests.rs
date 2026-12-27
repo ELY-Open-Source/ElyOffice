@@ -157,3 +157,34 @@ fn a_redo_out_of_a_mixed_selection_shows_the_indent_again() {
         "the redo did not reach the file"
     );
 }
+
+/// A window root that shows the line spacing row alone.
+struct Spacing(Entity<Props>);
+
+impl Render for Spacing {
+    fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        self.0.update(cx, |props, cx| props.custom_line_spacing(cx))
+    }
+}
+
+/// Picking "at least" applies it; leaving the field does not.
+#[test]
+fn picking_a_line_spacing_way_applies_it() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, props)) = opened(&mut cx, dir.path(), r#"fo:line-height="130%""#) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let spacing = |app: &gpui::App| props.read(app).state(".uno:LineSpacing", app);
+    settle(&cx, |app| spacing(app).as_deref() == Some("0,130"));
+    let (_, shown) = cx.add_window_view(|_, _| Spacing(props.clone()));
+    shown.update(|window, cx| window.draw(cx).clear(cx));
+    shown.update(|window, cx| window.focus_next(cx));
+    for key in ["enter", "down", "enter"] {
+        shown.simulate_keystrokes(key);
+        shown.run_until_parked();
+    }
+    settle(&cx, |app| spacing(app).as_deref() == Some("1,494"));
+    settled(&cx, &docs);
+}

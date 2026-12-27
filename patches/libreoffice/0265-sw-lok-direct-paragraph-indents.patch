@@ -1,0 +1,228 @@
+From: Ely Office
+Subject: Writer: a kit client sets one side of the paragraph's indents and spacing
+
+LeftRightParaMargin overwrites all three horizontal paragraph margins at
+once and invalidates all three when any one side is mixed, which also
+clobbers a CJK first-line indent in characters. ULSpacing does the same
+to the space above and below. .uno:ElyParaIndent takes Side ("left",
+"right", "first", "hanging", "above", "below") and Value in twips: each
+side updates alone. "hanging" moves the left indent by the hanging part
+and sets a negative first line, paragraph by paragraph, so each keeps the
+left indent it had; 0 takes it back. "above" and "below" leave every
+paragraph's other side as it is. All are one undo step. The state is
+"left,right,first" in twips with "?" for any mixed side.
+
+diff --git a/sfx2/source/control/unoctitm.cxx b/sfx2/source/control/unoctitm.cxx
+index f38cb98..c7812d6 100644
+--- a/sfx2/source/control/unoctitm.cxx
++++ b/sfx2/source/control/unoctitm.cxx
+@@ -1345,6 +1345,7 @@ const std::map<std::u16string_view, KitUnoCommand>& GetKitUnoCommandList()
+         { u"ParaSplit", { PayloadType::BooleanOrDisabledPayload, true } },
+         { u"BorderOuter", { PayloadType::BorderOuterPayload, true } },
+         { u"ElyFirstLineChars", { PayloadType::StringPayload, true } },
++        { u"ElyParaIndent", { PayloadType::StringPayload, true } },
+         { u"ElyListLevels", { PayloadType::StringPayload, true } },
+         { u"ElyNumberFrom", { PayloadType::StringPayload, true } },
+         { u"ElyNumberJoin", { PayloadType::EnabledPayload, true } },
+diff --git a/sw/inc/cmdid.h b/sw/inc/cmdid.h
+index 169995d..862c38e 100644
+--- a/sw/inc/cmdid.h
++++ b/sw/inc/cmdid.h
+@@ -522,6 +522,8 @@ class SwUINumRuleItem;
+ #define FN_ELY_NUMBER_JOIN                  (FN_FORMAT2 + 130)
+ // Ely: one numbered item's own number format.
+ #define FN_ELY_NUMBER_FORMAT                (FN_FORMAT2 + 131)
++// Ely: one side of the indent or spacing, twips.
++#define FN_ELY_PARA_INDENT                  (FN_FORMAT2 + 132)
+ 
+ #define FN_TABLE_RELATIVE_WIDTH             (FN_FORMAT2 + 147)  /* UNO */
+ #define FN_TABLE_WIDTH                      (FN_FORMAT2 + 148)  /* UNO */
+diff --git a/sw/sdi/_textsh.sdi b/sw/sdi/_textsh.sdi
+index a622fa3..f0c479c 100644
+--- a/sw/sdi/_textsh.sdi
++++ b/sw/sdi/_textsh.sdi
+@@ -1350,6 +1350,12 @@ interface BaseText
+         StateMethod = GetAttrState ;
+         DisableFlags="SfxDisableFlags::SwOnProtectedCursor";
+     ]
++    FN_ELY_PARA_INDENT
++    [
++        ExecMethod = ExecParaAttr ;
++        StateMethod = GetAttrState ;
++        DisableFlags="SfxDisableFlags::SwOnProtectedCursor";
++    ]
+     SID_ATTR_PARA_LINESPACE_20
+     [
+         ExecMethod = ExecParaAttr ;
+diff --git a/sw/sdi/swriter.sdi b/sw/sdi/swriter.sdi
+index ae9be46..c27b6a3 100644
+--- a/sw/sdi/swriter.sdi
++++ b/sw/sdi/swriter.sdi
+@@ -5537,6 +5537,23 @@ SfxStringItem ElyFirstLineChars FN_ELY_FIRST_LINE_CHARS
+     GroupId = SfxGroupId::Format;
+ ]
+ 
++SfxStringItem ElyParaIndent FN_ELY_PARA_INDENT
++(SfxStringItem Side FN_PARAM_1, SfxInt32Item Value FN_PARAM_2)
++[
++    AutoUpdate = FALSE,
++    FastCall = FALSE,
++    ReadOnlyDoc = FALSE,
++    Toggle = FALSE,
++    Container = FALSE,
++    RecordAbsolute = FALSE,
++    RecordPerSet;
++
++    AccelConfig = FALSE,
++    MenuConfig = FALSE,
++    ToolBoxConfig = FALSE,
++    GroupId = SfxGroupId::Format;
++]
++
+ SfxStringItem ElyListLevels FN_ELY_LIST_LEVELS
+ (SfxStringItem Levels FN_PARAM_1)
+ [
+diff --git a/sw/source/uibase/shells/txtattr.cxx b/sw/source/uibase/shells/txtattr.cxx
+index 14537d7..3bc93bb 100644
+--- a/sw/source/uibase/shells/txtattr.cxx
++++ b/sw/source/uibase/shells/txtattr.cxx
+@@ -33,6 +33,7 @@
+ #include <editeng/lspcitem.hxx>
+ #include <editeng/lrspitem.hxx>
+ #include <editeng/udlnitem.hxx>
++#include <editeng/ulspitem.hxx>
+ #include <editeng/escapementitem.hxx>
+ #include <editeng/pmdlitem.hxx>
+ #include <sfx2/htmlmode.hxx>
+@@ -50,6 +51,10 @@
+ #include <uitool.hxx>
+ #include <textsh.hxx>
+ #include <swundo.hxx>
++#include <doc.hxx>
++#include <ndarr.hxx>
++#include <ndtxt.hxx>
++#include <pam.hxx>
+ #include <fmtcol.hxx>
+ 
+ #include <cmdid.h>
+@@ -464,6 +469,92 @@ SET_LINESPACE:
+             rReq.Done();
+             return;
+         }
++        case FN_ELY_PARA_INDENT:
++        {
++            const SfxStringItem* pSide = rReq.GetArg<SfxStringItem>(FN_PARAM_1);
++            const SfxInt32Item* pValue = rReq.GetArg<SfxInt32Item>(FN_PARAM_2);
++            if (!pSide || !pValue)
++                return;
++            const OUString& rSide = pSide->GetValue();
++            const sal_Int32 nTwips = pValue->GetValue();
++            if (rSide == u"left"_ustr)
++            {
++                SvxTextLeftMarginItem aLeft(RES_MARGIN_TEXTLEFT);
++                aLeft.SetTextLeft(SvxIndentValue::twips(nTwips));
++                GetShell().SetAttrItem(aLeft);
++            }
++            else if (rSide == u"right"_ustr)
++            {
++                SvxRightMarginItem aRight(RES_MARGIN_RIGHT);
++                aRight.SetRight(SvxIndentValue::twips(nTwips));
++                GetShell().SetAttrItem(aRight);
++            }
++            else if (rSide == u"first"_ustr)
++            {
++                SvxFirstLineIndentItem aFirst(RES_MARGIN_FIRSTLINE);
++                aFirst.SetTextFirstLineOffset(SvxIndentValue::twips(nTwips));
++                GetShell().SetAttrItem(aFirst);
++            }
++            else if (rSide == u"hanging"_ustr || rSide == u"above"_ustr || rSide == u"below"_ustr)
++            {
++                // Ely: every paragraph keeps its own other values.
++                SwWrtShell& rShell = GetShell();
++                std::vector<SwTextNode*> aNodes;
++                for (SwPaM& rPaM : rShell.GetCursor()->GetRingContainer())
++                {
++                    const SwNodeOffset nEnd = rPaM.End()->GetNodeIndex();
++                    for (SwNodeOffset n = rPaM.Start()->GetNodeIndex(); n <= nEnd; ++n)
++                        if (SwTextNode* pNode = rShell.GetDoc()->GetNodes()[n]->GetTextNode())
++                            aNodes.push_back(pNode);
++                }
++                const sal_Int32 nWanted = std::max<sal_Int32>(nTwips, 0);
++                rShell.StartAllAction();
++                rShell.StartUndo(SwUndoId::INSATTR);
++                for (SwTextNode* pNode : aNodes)
++                {
++                    SwPaM aPaM(*pNode);
++                    if (rSide == u"hanging"_ustr)
++                    {
++                        SfxItemSet aSides(SfxItemSet::makeFixedSfxItemSet<
++                            RES_MARGIN_FIRSTLINE, RES_MARGIN_TEXTLEFT>(GetPool()));
++                        rShell.GetPaMAttr(&aPaM, aSides, true);
++                        const sal_Int32 nLeft = aSides.Get(RES_MARGIN_TEXTLEFT).ResolveTextLeft({});
++                        const sal_Int32 nFirst
++                            = aSides.Get(RES_MARGIN_FIRSTLINE).ResolveTextFirstLineOffset({});
++                        // The left indent without its hanging part.
++                        sal_Int32 nBase = nLeft + std::min<sal_Int32>(nFirst, 0);
++                        if (nLeft >= 0)
++                            nBase = std::max<sal_Int32>(nBase, 0);
++                        SvxTextLeftMarginItem aLeft(RES_MARGIN_TEXTLEFT);
++                        aLeft.SetTextLeft(SvxIndentValue::twips(nBase + nWanted));
++                        SvxFirstLineIndentItem aFirst(RES_MARGIN_FIRSTLINE);
++                        aFirst.SetTextFirstLineOffset(SvxIndentValue::twips(-nWanted));
++                        aSides.Put(aLeft);
++                        aSides.Put(aFirst);
++                        rShell.SetAttrSet(aSides, SetAttrMode::DEFAULT, &aPaM);
++                    }
++                    else
++                    {
++                        SfxItemSet aSpace(
++                            SfxItemSet::makeFixedSfxItemSet<RES_UL_SPACE, RES_UL_SPACE>(GetPool()));
++                        rShell.GetPaMAttr(&aPaM, aSpace);
++                        SvxULSpaceItem aUL(aSpace.Get(RES_UL_SPACE));
++                        if (rSide == u"above"_ustr)
++                            aUL.SetUpper(nWanted);
++                        else
++                            aUL.SetLower(nWanted);
++                        aSpace.Put(aUL);
++                        rShell.SetAttrSet(aSpace, SetAttrMode::DEFAULT, &aPaM);
++                    }
++                }
++                rShell.EndUndo(SwUndoId::INSATTR);
++                rShell.EndAllAction();
++            }
++            else
++                return;
++            rReq.Done();
++            return;
++        }
+         case SID_ATTR_PARA_HYPHENZONE:
+         {
+             SfxItemSet aHyphSet(SfxItemSet::makeFixedSfxItemSet<RES_PARATR_HYPHENZONE, RES_PARATR_HYPHENZONE>(GetPool()));
+@@ -861,6 +952,27 @@ void SwTextShell::GetAttrState(SfxItemSet &rSet)
+                 nSlot = 0;
+             }
+             break;
++            case FN_ELY_PARA_INDENT:
++            {
++                // Ely: "left,right,first" in twips; "?" marks a mixed side.
++                const OUString aLeft
++                    = aCoreSet.GetItemState(RES_MARGIN_TEXTLEFT) >= SfxItemState::DEFAULT
++                          ? OUString::number(
++                                aCoreSet.Get(RES_MARGIN_TEXTLEFT).ResolveTextLeft({}))
++                          : u"?"_ustr;
++                const OUString aRight
++                    = aCoreSet.GetItemState(RES_MARGIN_RIGHT) >= SfxItemState::DEFAULT
++                          ? OUString::number(aCoreSet.Get(RES_MARGIN_RIGHT).ResolveRight({}))
++                          : u"?"_ustr;
++                const OUString aFirst
++                    = aCoreSet.GetItemState(RES_MARGIN_FIRSTLINE) >= SfxItemState::DEFAULT
++                          ? OUString::number(
++                                aCoreSet.Get(RES_MARGIN_FIRSTLINE).ResolveTextFirstLineOffset({}))
++                          : u"?"_ustr;
++                rSet.Put(SfxStringItem(nSlot, aLeft + "," + aRight + "," + aFirst));
++                nSlot = 0;
++            }
++            break;
+             case SID_ATTR_PARA_LEFT_TO_RIGHT :
+             case SID_ATTR_PARA_RIGHT_TO_LEFT :
+             {

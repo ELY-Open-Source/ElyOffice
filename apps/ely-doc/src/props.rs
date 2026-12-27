@@ -3,6 +3,7 @@
 mod bar;
 #[cfg(test)]
 mod bar_tests;
+mod borders;
 mod builtin;
 #[cfg(test)]
 mod chinese;
@@ -47,6 +48,8 @@ struct Shown {
     view: Entity<LokView>,
     doc: Doc,
     paragraph: Vec<SharedString>,
+    /// Read only while the pickers show the styles in use.
+    used_styles: Vec<SharedString>,
     character: Vec<SharedString>,
     pages: Vec<SharedString>,
     _observe: Subscription,
@@ -63,6 +66,10 @@ pub struct Props {
     reload: bool,
     /// The family a new style goes to: "1" or "2".
     naming: Option<&'static str>,
+    /// Which paragraph styles the style pickers show.
+    style_filter: styles::StyleFilter,
+    /// The line the paragraph border buttons draw.
+    border_line: borders::Line,
     tab_at: f64,
     /// Two-value edits awaiting the kernel's echo.
     pending: HashMap<&'static str, pairs::Sent>,
@@ -81,6 +88,8 @@ impl Props {
             unlisted: None,
             reload: false,
             naming: None,
+            style_filter: styles::StyleFilter::Common,
+            border_line: borders::Line::default(),
             tab_at: 1.0,
             pending: HashMap::new(),
             sheet_sent: None,
@@ -118,6 +127,7 @@ impl Props {
             view: view.clone(),
             doc: doc.clone(),
             paragraph: Vec::new(),
+            used_styles: Vec::new(),
             character: Vec::new(),
             pages: Vec::new(),
             _observe: observe,
@@ -180,16 +190,24 @@ impl Props {
             return;
         };
         let view = shown.view.entity_id();
+        // The whole body is read: long documents take a while.
+        let in_use = self.style_filter == styles::StyleFilter::InUse;
         ely_lok::read_off(
             &self.worker,
             &shown.doc,
-            |worker, doc| {
+            move |worker, doc| {
                 let json = worker.values(doc, ".uno:StyleApply")?;
                 let list = |family| -> std::io::Result<Vec<SharedString>> {
                     let names = ely_lok::commands::styles(&json, family)?;
                     Ok(names.into_iter().map(Into::into).collect())
                 };
-                Ok((list("2")?, list("1")?, list("8")?))
+                let used = if in_use {
+                    let body = worker.values(doc, ely_lok::review::BODY)?;
+                    styles::used_from_body(&ely_lok::review::body(&body)?)
+                } else {
+                    Vec::new()
+                };
+                Ok((list("2")?, used, list("1")?, list("8")?))
             },
             move |props: &mut Props, read, cx| {
                 // Another tab shown since: its own read follows.
@@ -201,9 +219,11 @@ impl Props {
                     return;
                 };
                 match read {
-                    Ok((paragraph, character, pages)) => {
-                        (shown.paragraph, shown.character, shown.pages) =
-                            (paragraph, character, pages);
+                    Ok((paragraph, used_styles, character, pages)) => {
+                        shown.paragraph = paragraph;
+                        shown.used_styles = used_styles;
+                        shown.character = character;
+                        shown.pages = pages;
                         cx.notify();
                     }
                     Err(error) => {
@@ -220,6 +240,11 @@ impl Props {
         self.reload = true;
     }
 
+    /// Re-reads the styles in use after one was applied.
+    pub fn style_applied(&mut self) {
+        self.reload |= self.style_filter == styles::StyleFilter::InUse;
+    }
+
     /// Sends one table command to the shown document.
     pub(crate) fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) {
         let Some(shown) = &self.shown else {
@@ -231,6 +256,9 @@ impl Props {
 
     /// Runs `id` at `at`, the document its numbers came from.
     pub(super) fn run_at(&mut self, at: &Doc, id: &str, values: &[&str], cx: &mut Context<Self>) {
+        if id == "format.style" && values.get(1) == Some(&"ParagraphStyles") {
+            self.style_applied();
+        }
         let Some(shown) = &self.shown else {
             return;
         };
@@ -319,7 +347,7 @@ impl Render for Props {
             };
             grid.group(self.text_group(window, cx))
                 .group(self.paragraph_group(cx))
-                .group(self.style_group(cx))
+                .group(self.style_group(window, cx))
                 .group(self.page_group(cx))
         };
         div()

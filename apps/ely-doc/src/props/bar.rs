@@ -72,6 +72,11 @@ impl Props {
                 ely_office::Redo,
                 cx,
             ));
+        let style = div()
+            .w(rems(9.5))
+            .debug_selector(|| "doc-bar-style".into())
+            .child(self.toolbar_style_box(window, cx));
+        let styles = ToolbarGroup::new().child(style);
         let name = Docs::text(cx, "doc.props.font", &[]);
         let font = font_box(self, ("doc-bar-font", name), &self.fonts, window, cx);
         let size = size_box(
@@ -156,8 +161,21 @@ impl Props {
                 "doc.props.numbering",
                 cx,
             ));
+        let view = ToolbarGroup::new().child(
+            div()
+                .debug_selector(|| "doc-bar view.formatting_marks".into())
+                .child(toggle(
+                    self,
+                    "view.formatting_marks",
+                    (None, "¶"),
+                    ("doc.props.formatting_marks", why),
+                    cx,
+                )),
+        );
         let bar = Toolbar::new()
             .child(history)
+            .child(ToolbarSeparator)
+            .child(styles)
             .child(ToolbarSeparator)
             .child(text)
             .child(ToolbarSeparator)
@@ -165,7 +183,9 @@ impl Props {
             .child(ToolbarSeparator)
             .child(align)
             .child(ToolbarSeparator)
-            .child(lists);
+            .child(lists)
+            .child(ToolbarSeparator)
+            .child(view);
         // Narrow windows scroll it sideways.
         div()
             .id("doc-bar")
