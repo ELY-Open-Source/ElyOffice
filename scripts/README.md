@@ -31,7 +31,7 @@ scripts/ci.sh 平台 标签          建发布的一端（macOS 由 release.yml 
 scripts/upload.sh 平台 标签 提交 [文件夹 散列]  签名并上传发布的一端（平台为 macos、windows、linux、linux-arm64；arm64 的 `SHA256SUMS` 首行同写 linux，靠清单的平台区分，不传源码包；macOS 由 ci.sh 调，Windows 与 Linux 由 publish.yml 在 Mac 上调）：检出须在该提交、`pr.yml` 已过；文件夹里的 `SHA256SUMS` 须合所给散列、首行须为该端该提交，其中每个文件须在且相符、名字不带路径；Linux 另出源码包；签名前核每份清单的版本是本版、平台是该端、URL 在本标签下；建预发布指定本提交；建发布、每次上传与报成功前核标签与检出都在本提交；已发布的同名文件字节相同即跳过，不同或半传即一个不传并失败，从不删除
 scripts/pr-passed.sh 提交        该提交的 pr.yml 没有成功的运行即失败（ci.sh 在 macOS 上构建前调，upload.sh 上传前调）；要 `ELY_RELEASE_TOKEN`
 scripts/mac-ready.sh 凭据名     Mac 发布前：`coreaudiod` 20 秒内答 `system_profiler SPAudioDataType`（停应时放媒体的测试会挂住），`notarytool` 读得到该公证凭据（登录钥匙串在本会话里锁着即读不到）；任一不行即说明原因与出路并失败（ci.sh 在 macOS 上构建前调）
-scripts/share-check.sh [lo-src]  共享引擎的内核树完整：有 `.git`、配置、`workdir` 与内核编号，配置在本处，补丁序列齐，版本文件里只有一个厂商名且与 build-libreoffice.sh 的 `--with-vendor` 相同（不设时是构建机的账户名）；缺即点名并给重建命令（ci.sh 在构建前调，冻结时四棵树各跑一次）
+scripts/share-check.sh [lo-src]  共享引擎的内核树完整：有 `.git`、配置、`workdir` 与内核编号，配置在本处，补丁序列齐，版本文件里只有一个厂商名且与 build-libreoffice.sh 的 `--with-vendor` 相同（不设时是构建机的账户名）；缺即点名并给重建命令（ci.sh 在构建前调，冻结时五棵树各跑一次）
 scripts/release-tests.sh         发布的门：建好两个 worker 并点名，严格模式跑 `cargo test --workspace`，再跑 vendor 下各 crate 自己的测试（`tests/scripts/vendor-tests.sh`，Linux 经 `dbus-run-session`）（ci.sh 打包前调）
 scripts/compatibility.py [--check]  写 docs/compatibility.md 的版本与内核两行；--check 不符即败（ci.sh、pr.yml）
 scripts/agent-text.py 会话记录的 glob | --check  写 docs/agent-text.md 的盘点表：入库 Markdown（去掉记录类目录）与组件库 AGENTS 三份副本、字节数、载入方式、Read 次数与点名次数（Bash、PowerShell、Grep、Glob 参数里的 .md 路径，按记录的 cwd 与真实根目录归档）；--check（check.sh 只对本仓库调用）核 AGENTS.md 与 docs/standing.md 两张归类表的行段恰好覆盖工作区文件的每个内容行，standing 表的字节列与该行相符

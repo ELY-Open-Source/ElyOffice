@@ -4668,6 +4668,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
   - 用户 2026-12-26 重申要在 0.1.23 出 arm64，取代上文“发布与更新清单未加，‘不出 arm64’的决定不动”。上传端已加 `linux-arm64`（`scripts/upload.sh`、`publish.yml`），官网加 arm64 的下载，文档随改
   - 进行中：雷电芽衣的会话 294f6aea 于 2026-12-27T00:38Z 起，在标签 v0.1.23 上增量重编内核并跑 `scripts/machine-debian.sh`（全量测试、出包），日志 `~/dl8/`
+  - 审 r1 打回四处（`tasks/reviews/R30-bw-r1.md`，b143daba），皆属实，已改：换入新 `upload.sh` 会弄脏检出，x86_64 的源码包因此出不来，改为只对 `linux-arm64` 换；续做协议、完成标准与冻结检查按五端；Windows 的测试机改写为 `ely-windows`
   - 待办：门过后以标签的新克隆跑 `ci.sh linux v0.1.23`，包送到 Mac 的 `~/ely-ci/incoming/v0.1.23/linux-arm64/`，触发 `publish.yml -f os=linux-arm64`；官网在发布设为最新后部署
 - [!] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
@@ -4781,7 +4782,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：两台各有一次 `scripts/release-tests.sh` 退出码 0；`pr.yml` 在两台上为 success；两个会话已通知；审查 PASS
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
-  - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；Windows、Linux 两端由云机器编译并过全量测试、由 Mac 的 worker 签名上传；四端的状态都按 `docs/standing.md` 的续做协议判为已成；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
+  - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；Windows、Linux x86_64、Linux arm64 三端在各自的机器上编译并过全量测试、由 Mac 的 worker 签名上传；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份
   - 共享引擎重建到 0248（2026-12-21T01:01Z 毕，四处构建皆 EXIT 0，`scripts/share-check.sh` 皆过，240 个补丁皆在）：Omarchy 内核 2db76da8，Mac arm64 c017bd91，Mac Intel 851d6d4f，7884 841b094b；冻结前再有新内核补丁则须重建
   - Omarchy 以新内核（2db76da8）、严格模式测（bc7e4d54）：ely-lok 759 过、0 败、4 忽略；ElyShow 236 过、0 败（`tests/compose.rs` 的像素核对只在 macOS 跑，SKIP）；ElyDoc `a_shape_reports_and_takes_any_fill_and_outline_color` 过；盘余 8.4 GB，未跑全量。Mac arm64 以新内核（c017bd91）、严格模式跑全量 verify（bc7e4d54）：3451 过、0 败、10 忽略，含 R30.17 的阴影测试与 ElyShow 拖动副本、`compose` 的像素核对；site、comments 两步因该检出未装 `site/node_modules` 而败，装后单跑皆过（site 25 过）；Mac Intel 与 7884 的新内核未跑测试，由发布门跑
@@ -4804,7 +4805,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 台式机的内核：`scripts/share-check.sh` 过（2026-12-24 18:24，纽约；247 个补丁皆在，内核 e42b73ce），本机满载时用了 4156 秒，已由 R30.74 改快
   - 已由 R30.96 取代：WSL Ubuntu 建引擎与台式机跑全量 verify 都不再做；R30.67、R30.68、R30.71 欠的 Windows 结果由 ExoRig Windows 的全量测试补（R30.80）
   - 审 r1 至 r3 皆打回（`tasks/reviews/R30-ag-r1.md`、`R30-ag-r2.md`、`R30-ag-r3.md`），三轮用满：问题都出在临时登记的 GitHub 运行器，已弃，改为 `scripts/release-here.sh`（已移除） 直接跑 `ci.sh`，另立 R30.72 复审
-  - 待办：发布前的全量测试在发布用的机器上、经发布的同一种会话跑（Windows 在 ExoRig 经其代理，Linux 在自有服务器的 `ely-linux` 经 SSH，Mac 经自托管 worker），先查出环境问题
+  - 待办：发布前的全量测试在发布用的机器上、经发布的同一种会话跑（Windows 在自有服务器的 `ely-windows`、Linux x86_64 在 `ely-linux`，皆经 SSH；Linux arm64 在雷电芽衣经其 Lody 会话；Mac 经自托管 worker），先查出环境问题
   - 基准未量（2026-12-25T10:24Z 查）：台式机上另一个项目在编译（CPU 79%），此时量出的数不可信；0.1.22 是 238 个内核补丁，现为 247 个，要比得先在它自己的树里另建 0.1.22 的内核。待台式机空闲再量
   - 取消（基准由用户 2026-12-26 定不跑，装后首开是 lead 照此理解）：0.1.23 的基准与装后首开记录在哪里量，随 R30.96 定（云机器没有显卡）；换了机器即与 0.1.22 不可比，写明；重启后首开不再量（用户 2026-12-24 定，0.1.23 起永久），门与 `tests/perf/firsts.py` 里已去掉
   - 7884 的运行器起不来是另一件事，已修：虚拟机时钟快五小时，GitHub 拒发令牌；设 `RealTimeIsUniversal`=1 后运行器曾上线，随第三次失联又离线
@@ -4889,7 +4890,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Defender 排除 `C:\ely\ElyOffice\engines\lo-src` 已加（2026-12-26，用户在新主会话里批准），实时保护照常开着；0.1.23 仍用搬来的内核，不重编
   - 已办（2026-12-27T00:24Z，用户批准）：ExoRig 的两台 Windows 机器（wrk-8985c8ac 与打包引擎的那台）停机并删除。删前：引擎包已在 `ely-windows` 解开、核过并跑通门；日志、试验记录、构建产物、未签名的 0.1.22 安装包取回 `.work/handoff/`（本机，未入库）的 keep-main 与 keep-trial，散列核过；ELY-NSH-Components 与组件库两份检出的 HEAD 都在远端，无 stash。没取回可重下的工具与缓存
   - 用户 2026-12-26 要：0.1.23 带上 Linux arm64，在雷电芽衣上建（R30.82），五端核对后才设为最新；标签不动
-  - 待办：发布 v0.1.23。Mac 两端为 `release.yml` 运行 52030781896；Linux 在 `ely-linux` 的 `~/ely/release/v0.1.23`、Windows 在 `ely-windows` 的 `C:\ely\release\v0.1.23`，都是标签的新克隆，2026-12-27T00:22Z 起跑，日志 `ci.log`、退出码 `ci.exit`；建成后把日志末行记在此，包取到 Mac 的 `~/ely-ci/incoming/v0.1.23/<端>/`，先触发 Linux 的 `publish.yml`，看过日志再发 Windows；四端核对后设为最新
+  - 待办：发布 v0.1.23。Mac 两端为 `release.yml` 运行 52030781896；Linux 在 `ely-linux` 的 `~/ely/release/v0.1.23`、Windows 在 `ely-windows` 的 `C:\ely\release\v0.1.23`，都是标签的新克隆，2026-12-27T00:22Z 起跑，日志 `ci.log`、退出码 `ci.exit`；建成后把日志末行记在此，包取到 Mac 的 `~/ely-ci/incoming/v0.1.23/<端>/`，先触发 Linux 的 `publish.yml`，看过日志再发 Windows 与 Linux arm64；五端核对后设为最新
   - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出

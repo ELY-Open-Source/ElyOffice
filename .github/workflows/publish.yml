@@ -45,8 +45,8 @@ jobs:
           git -C "$dir" remote set-url origin https://github.com/ELY-Open-Source/ElyOffice.git
           git -C "$dir" fetch --force --tags origin
           git -C "$dir" checkout --force "refs/tags/$TAG"
-          # This workflow's own uploader: a tag's may lack a platform.
-          git -C "$dir" checkout "$GITHUB_SHA" -- scripts/upload.sh
+          # v0.1.23's lacks arm64. Others make source: a clean tree.
+          [ "$OS" != linux-arm64 ] || git -C "$dir" checkout "$GITHUB_SHA" -- scripts/upload.sh
           # The source package is made from the shared engines.
           for part in engines reference; do [ -e "$dir/$part" ] || ln -s "$HOME/ely-share/$part" "$dir/$part"; done
           /opt/homebrew/bin/bash "$dir/scripts/upload.sh" "$OS" "$TAG" "$COMMIT" "$HOME/ely-ci/incoming/$TAG/$OS" "$SUMS"
