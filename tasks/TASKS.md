@@ -4978,7 +4978,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.11 在 ElyDoc 里键入嵌套太深的公式（`formula.insert`），引擎以 SIGABRT 退出（R30.47 查出，800 层花括号，Mac arm64 实测）；另 `table insert --after` 出任何错都说成没有匹配，worker 断开也是
   - 完成标准：先写会败的测试；键入后在框内报错、引擎不退，文档不变；命令行的两种错误各报各的
   - 依赖：无。文件：`patches/libreoffice/`、`crates/ely-lok`、`apps/ely-doc`
-  - 做法（2026-12-27）：补丁 0261 让 `InsertFormula` 先在文档外把公式写进对象，Math 放弃即返回，不加撤销步；公式框改经 `write_in`，被拒即带原文重开并报 `doc.formula.refused`（已切走则只弹提示）；命令行的 `table insert`、`format`、`image insert` 只把内核的“无改动”说成各自的拒绝，其余错误照实报。待跑：带 0261 的内核上的 `ely-lok` 与 `ely-doc` 测试
+  - 做法（2026-12-27）：补丁 0261 让 `InsertFormula` 先在文档外把公式写进对象，Math 放弃即返回，不加撤销步；公式框改经 `write_in`，被拒即带原文重开并报 `doc.formula.refused`（已切走则只弹提示）；命令行的 `table insert`、`format`、`image insert` 只把内核的“无改动”说成各自的拒绝，其余错误照实报。拒绝有两种说法（`nothing: ` 开头，或以“the undo history did not move”结尾），`ely_lok::is_refused` 都认；带“the kernel reported”的不算，那是设到一半坏了的
+  - 验（2026-12-27）：本机内核 71a435d8（253 个补丁）上，`ely-lok` 的公式与零宽字符 30 条、`ely-doc` 的命令行与公式框 18 条皆过；`ely-windows` 上 a6718e21 的两套全部测试在跑
 - [ ] R31.12 接 R30.69：打开长 DOCX 后不久键入再停顿，头一次恢复点把整篇排版一次做完，其间键入要等约 5 至 10 秒；违反“恢复点给键入让路”，要内核补丁
 - [ ] R31.13 在 `ely-windows` 上从头编成一次内核，不等发布日：现用的 b149cf81 是搬来的，那台上唯一一次尝试没成（`engines/lo-src.failed`），原来编它的机器已删，不先解决，一有新补丁 Windows 就发不了
   - Defender 排除 `C:\ely\ElyOffice\engines\lo-src` 已加（用户 2026-12-26 同意）。在另一个目录里编，不动现用的树；另一个目录是否要另加排除，编前先查
