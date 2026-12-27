@@ -56,6 +56,7 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("table.data.columns"), TextToColumns),
         MenuItem::separator(),
         MenuItem::action(label("office.find.open"), ely_office::FindReplace),
+        MenuItem::action(label("office.find.replace"), ely_office::OpenReplace),
         MenuItem::action(label("office.links.update"), ely_office::UpdateLinks),
         MenuItem::action(label("table.kept.show"), ListKept),
         MenuItem::action(label("office.risk.show"), ely_office::ShowRisk),

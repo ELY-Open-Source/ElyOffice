@@ -487,6 +487,10 @@ fn nothing_edits_the_document_under_its_original() {
         })
     });
     assert_eq!(sent, 0, "the covered view queues no edit");
+    shown.simulate_keystrokes(ely_office::REPLACE_KEYS);
+    frames(&mut shown);
+    let opened = cx.update(|app| docs.read(app).core.finder.is_some());
+    assert!(!opened, "the original takes no replace");
     // Its find box types and copies, yet replaces nothing.
     shown.dispatch_action(ely_office::FindReplace);
     frames(&mut shown);

@@ -39,6 +39,8 @@ pub(crate) fn edit_menu(undo: (bool, bool), pages: bool, cx: &App) -> gpui::Menu
         gpui::MenuItem::action(label("office.menu.select_all"), EditSelectAll).disabled(!pages),
         gpui::MenuItem::separator(),
         gpui::MenuItem::action(label("office.find.open"), ely_office::FindReplace).disabled(!pages),
+        gpui::MenuItem::action(label("office.find.replace"), ely_office::OpenReplace)
+            .disabled(!pages),
     ])
 }
 

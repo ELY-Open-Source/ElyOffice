@@ -408,11 +408,54 @@ fn find_stays_shut_under_a_dialog() {
     update(&mut cx, &deck, |deck, cx| deck.ask_link(cx));
     settle(&cx, |app| deck.read(app).dialog.is_some());
     frames(&mut shown);
-    shown.simulate_keystrokes(secondary!("f"));
+    let chords = [secondary!("f"), ely_office::REPLACE_KEYS, "f3", "shift-f3"];
+    for keys in chords {
+        shown.simulate_keystrokes(keys);
+        frames(&mut shown);
+        let (asking, finding) = cx.update(|app| {
+            let deck = deck.read(app);
+            (deck.dialog.is_some(), deck.core.finder.is_some())
+        });
+        assert!(asking && !finding, "{keys} stays with the dialog");
+    }
+
+    let close = |cx: &mut TestAppContext, shown: &mut VisualTestContext| {
+        update(cx, &deck, |deck, cx| {
+            deck.dialog = None;
+            cx.notify();
+        });
+        shown.update(|window, app| {
+            let focus = deck.read(app).core.focus.clone();
+            window.focus(&focus, app);
+        });
+        frames(shown);
+    };
+    close(&mut cx, &mut shown);
+    shown.simulate_keystrokes("f3");
     frames(&mut shown);
-    let (asking, finding) = cx.update(|app| {
-        let deck = deck.read(app);
-        (deck.dialog.is_some(), deck.core.finder.is_some())
+    let query = cx
+        .update(|app| deck.read(app).core.finder.as_ref().map(|f| f.query.clone()))
+        .expect("F3 asks for the words");
+    cx.update(|app| query.update(app, |query, cx| query.set_text("word", cx)));
+    shown.simulate_keystrokes(ely_office::REPLACE_KEYS);
+    frames(&mut shown);
+    let focused = shown.update(|window, app| {
+        let finder = deck.read(app).core.finder.as_ref().expect("still open");
+        let field = finder.replace.as_ref().expect("a Replace field");
+        gpui::Focusable::focus_handle(field, app).is_focused(window)
     });
-    assert!(asking && !finding, "the keys stay with the dialog");
+    assert!(focused, "Replace takes the keyboard");
+
+    super::quiet(&cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.ask_link(cx));
+    settle(&cx, |app| deck.read(app).dialog.is_some());
+    frames(&mut shown);
+    let sent = |app: &gpui::App| {
+        let deck = deck.read(app);
+        deck.active_tab().expect("a tab").view.read(app).sent()
+    };
+    let before = cx.update(|app| sent(app));
+    shown.simulate_keystrokes("f3 shift-f3");
+    frames(&mut shown);
+    assert_eq!(cx.update(|app| sent(app)), before, "no step under a dialog");
 }

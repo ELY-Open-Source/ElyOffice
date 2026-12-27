@@ -17,6 +17,7 @@
 - ElyDoc 的“导出”（Cmd+E）先选格式：PDF（默认；页面范围与批注、修订只对 PDF）、Word（.docx）、OpenDocument（.odt）、RTF、纯文本、EPUB、Markdown。写出的是副本，原文档的路径、格式与未保存状态不变；与原文件同名时建议名加“（副本）”；目标若是已打开的文档则拒绝。打印仍走 PDF。
 - ElyDoc 的“工具 ▸ 导出为 Markdown…”把当前文档存成 `.md` 副本（标题、粗斜体、列表、表格照内核的 Markdown 过滤器写出，图片与版式不保留），存好后提示条上的“打开”交给已安装的 ElyMark 打开；原文档不变，目标若是已打开的文档则拒绝。
 - 自动保存：ElyMark 对有路径的文件停手 1 秒后保存。ElyDoc、ElyTable、ElyShow、ElyPDF 默认手动保存，可在设置“文档”里打开“自动保存”：只对本应用自有格式、无宏无签名的文件，外部改动或保存失败后停下等你处理。
+- ElyDoc、ElyTable、ElyShow 共用查找与替换：Ctrl+F 打开查找、Ctrl+H 打开替换（macOS 为 Cmd+F、Cmd+Option+F），也可从“编辑”菜单的“查找和替换”“替换…”进入（ElyTable 在“数据”菜单）。F3 跳到下一处、Shift+F3 上一处，查找框未开或为空时会先打开它；打开时若选中单行内不超过 200 个字符的文字会自动填入，跨行或跨单元格不填。有对话框开着时这些键均不起作用；ElyDoc 审阅查看“原稿”时仅可查找、不能替换。
 
 ## 缩放、侧栏与窗口宽度
 
@@ -170,7 +171,7 @@ ElyDoc 开着、文件已打开时，别的程序可经命令行读取、替换�
 ## ElyShow 的工具栏与快捷键
 
 - 幻灯片上方工具栏包含撤销与重做、新建幻灯片、插入（文本框、矩形、图片、表格、图表）、字体与字号、粗体／斜体／下划线、文字颜色、清除格式、对齐、列表、查找替换与批注；母版视图下不可新建幻灯片，按钮变灰并说明原因。
-- 快捷键（Windows 与 Linux 为 Ctrl，macOS 为 Cmd，另注明的除外）：Ctrl+M 新建幻灯片（macOS 同为 Ctrl+M），Ctrl+Shift+D 复制幻灯片；Ctrl+B、I、U 粗体、斜体、下划线；Ctrl+Shift+句号、逗号增减字号（菜单里写作 Ctrl+>、Ctrl+<）；Ctrl+空格清除格式（macOS 无此键）；Ctrl+L、R、J 左对齐、右对齐、两端对齐；Ctrl+1、5、2 单倍、1.5 倍、双倍行距；Ctrl+Shift+L 项目符号；Ctrl+G、Ctrl+Shift+G 组合与取消组合；Ctrl+F 查找替换（Windows 与 Linux 另有 Ctrl+H）。
+- 快捷键（Windows 与 Linux 为 Ctrl，macOS 为 Cmd，另注明的除外）：Ctrl+M 新建幻灯片（macOS 同为 Ctrl+M），Ctrl+Shift+D 复制幻灯片；Ctrl+B、I、U 粗体、斜体、下划线；Ctrl+Shift+句号、逗号增减字号（菜单里写作 Ctrl+>、Ctrl+<）；Ctrl+空格清除格式（macOS 无此键）；Ctrl+L、R、J 左对齐、右对齐、两端对齐；Ctrl+1、5、2 单倍、1.5 倍、双倍行距；Ctrl+Shift+L 项目符号；Ctrl+G、Ctrl+Shift+G 组合与取消组合；Ctrl+F 查找、Ctrl+H 替换（macOS 为 Cmd+Option+F）。
 - 新建与复制幻灯片在幻灯片和左侧缩略图条里均有效；其余编辑快捷键只在幻灯片上有效，在输入框或对话框内打字时不会改到幻灯片；查找替换在整个窗口有效。
 
 ## ElyShow 的母版

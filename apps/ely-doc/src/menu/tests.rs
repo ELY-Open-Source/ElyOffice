@@ -280,7 +280,11 @@ fn edit_menu_offers_clipboard_select_all_and_find_when_pages_show() {
                 .collect::<Vec<_>>()
         };
         let active = enabled(true);
-        assert_eq!(active.len(), 8, "undo, redo, 4 clipboard, select all, find");
+        assert_eq!(
+            active.len(),
+            9,
+            "undo, redo, 4 clipboard, select all, find, replace"
+        );
         assert!(
             active
                 .iter()

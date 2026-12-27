@@ -10,6 +10,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("count.character", "문자 {n}개"),
     ("count.character.one", "문자 1개"),
     ("office.find.open", "찾기 및 바꾸기"),
+    ("office.find.replace", "바꾸기…"),
     (
         "office.find.stale",
         "편집되었습니다. Enter를 누르면 다시 셉니다.",

@@ -206,7 +206,6 @@ pub(crate) fn bind_keys(cx: &mut App) {
     // A field, box or dialog keeps these chords to itself.
     let page = Some(ely_lok::CONTEXT);
     cx.bind_keys([
-        gpui::KeyBinding::new(secondary!("f"), ely_office::FindReplace, at),
         gpui::KeyBinding::new(secondary!("["), crate::navigate::GoBack, at),
         gpui::KeyBinding::new(secondary!("g"), crate::status::GoToPage, at),
         gpui::KeyBinding::new(secondary!("shift-g"), crate::status::WordCount, at),
@@ -236,6 +235,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         gpui::KeyBinding::new("ctrl-alt-f", crate::refs::InsertFootnote, page),
     ];
     ely_office::bind_page_keys(chords, cx);
+    ely_office::bind_find_keys(cx);
 }
 
 /// The window root with a blank document.
@@ -444,6 +444,7 @@ impl Render for Docs {
             .children(self.core_dialog(cx))
             .children(self.dialog_element(window, cx))
             .children(self.tab_menu(cx));
+        let root = Self::bind_find(root, cx);
         Self::bind_undo(
             Self::bind_zoom(
                 crate::format::bind(

@@ -2,7 +2,6 @@
 
 use ely_gpui_component::{forms, secondary};
 use ely_office::prelude::*;
-use ely_ui::commands;
 use gpui::{App, Context, Div, InteractiveElement as _, KeyBinding, Menu, MenuItem, actions};
 
 use crate::deck::Deck;
@@ -61,6 +60,7 @@ pub fn edit_menu(undo: (bool, bool), cx: &App) -> Menu {
         MenuItem::action(label("office.menu.select_all"), EditSelectAll),
         MenuItem::separator(),
         MenuItem::action(label("office.find.open"), ely_office::FindReplace),
+        MenuItem::action(label("office.find.replace"), ely_office::OpenReplace),
     ]))
 }
 
@@ -121,15 +121,10 @@ pub fn menu(cx: &App) -> Menu {
 
 /// Binds PowerPoint-standard slide, find, format, and arrange shortcuts.
 pub fn bind_keys(cx: &mut App) {
-    let at = Some(commands::CONTEXT);
     // A field, box or dialog keeps these chords to itself.
     let slide = Some(ely_lok::CONTEXT);
     let strip = Some(crate::slides::SLIDES);
-    cx.bind_keys([
-        KeyBinding::new(secondary!("f"), ely_office::FindReplace, at),
-        #[cfg(not(target_os = "macos"))]
-        KeyBinding::new("ctrl-h", ely_office::FindReplace, at),
-    ]);
+    ely_office::bind_find_keys(cx);
     let chords = vec![
         KeyBinding::new("ctrl-m", crate::slides::NewSlide, strip),
         KeyBinding::new(secondary!("shift-d"), crate::slides::DuplicateSlide, strip),
@@ -162,7 +157,7 @@ macro_rules! run {
 
 /// Binds Edit, Find, Format, and Arrange actions on root.
 pub fn bind(root: Div, cx: &mut Context<Deck>) -> Div {
-    let root = root.on_action(cx.listener(Deck::on_find));
+    let root = Deck::bind_find(root, cx);
     let root = ely_office::menu::on_edit::<EditCut, _, _>(
         root,
         forms::Cut,
@@ -257,6 +252,7 @@ mod tests {
                     "Paste",
                     "Select All",
                     "Find and Replace",
+                    "Replace…"
                 ]
             );
 

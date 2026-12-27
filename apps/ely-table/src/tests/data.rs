@@ -606,3 +606,31 @@ fn repeated_and_unique_filter_what_they_show() {
     click(shown, "table-column-go");
     assert_eq!(dropped(&mut cx, &book, 0), ["b", "c"], "Repeated keeps a");
 }
+
+#[test]
+fn f3_and_replace_open_the_find_box_from_the_sheet() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    open(&mut cx, &book);
+    cx.update(crate::keys::bind);
+    let mut shown = super::drawn(&mut cx, &book);
+    shown.update(|window, app| {
+        let focus = book.read(app).core.focus.clone();
+        window.focus(&focus, app);
+    });
+    shown.run_until_parked();
+    let fields = |app: &gpui::App| {
+        let finder = book.read(app).core.finder.as_ref();
+        finder.map(|finder| finder.replace.is_some())
+    };
+    shown.simulate_keystrokes("f3");
+    shown.run_until_parked();
+    assert_eq!(cx.update(|app| fields(app)), Some(false));
+    shown.simulate_keystrokes(ely_office::REPLACE_KEYS);
+    shown.run_until_parked();
+    assert_eq!(cx.update(|app| fields(app)), Some(true));
+}
