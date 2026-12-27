@@ -152,6 +152,8 @@ impl Input {
     pub(super) fn reaches_covered(&self) -> bool {
         match self {
             Input::Write(_) => true,
+            // A click paints with an armed brush.
+            Input::Mouse(_) => false,
             Input::Run { commands, .. } => {
                 !self.edits() || commands.iter().all(|(id, _)| id.starts_with("track."))
             }

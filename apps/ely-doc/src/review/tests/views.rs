@@ -446,7 +446,10 @@ fn nothing_edits_the_document_under_its_original() {
         docs.update(app, |docs, cx| docs.insert_field("Name", cx));
         review.update(app, |review, cx| {
             let key = review.threads[0].key.clone();
+            let sent = view.read(cx).sent();
             review.select(&key, cx);
+            // A click would paint with an armed brush.
+            assert_eq!(view.read(cx).sent(), sent, "a jump clicks nothing");
             review.reply("Answered", cx);
             review.edit(&key, 0, "Rewritten", cx);
             review.resolve(&key, true, cx);

@@ -151,6 +151,38 @@ fn headings_and_pages_jump_and_back_returns() {
     );
 }
 
+/// A jump clicks, and a click paints with an armed brush.
+#[test]
+fn a_jump_never_paints_with_the_brush() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    open_long(&mut cx, &docs, dir.path());
+    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    let state = |app: &gpui::App, uno: &str| view.read(app).state(uno).map(str::to_string);
+    let style = |app: &gpui::App| state(app, ".uno:StyleApply");
+    let armed = |app: &gpui::App| state(app, ".uno:FormatPaintbrush").as_deref() == Some("true");
+    settle(&cx, |app| {
+        style(app).as_deref() == Some("Heading 1") && cursor_y(app, &docs).is_some()
+    });
+    let third = cx.update(|app| view.read(app).pages()[2]);
+    let to = (third.0, third.1, 0, 0);
+    cx.update(|app| docs.update(app, |docs, cx| docs.run_active("format.paint", &[], cx)));
+    settle(&cx, armed);
+
+    cx.update(|app| docs.update(app, |docs, cx| docs.jump(to, cx)));
+    settle(&cx, |app| {
+        cursor_y(app, &docs).is_some_and(|y| y >= third.1) && !armed(app)
+    });
+    // Painted, charlie would be a heading for good.
+    settle(&cx, |app| {
+        style(app).is_some_and(|name| name != "Heading 1")
+    });
+}
+
 #[test]
 fn the_current_heading_follows_the_cursor_across_columns() {
     let dir = tempfile::tempdir().expect("a temp dir");
