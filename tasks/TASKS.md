@@ -4670,6 +4670,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 进行中：雷电芽衣的会话 294f6aea 于 2026-12-27T00:38Z 起，在标签 v0.1.23 上增量重编内核并跑 `scripts/machine-debian.sh`（全量测试、出包），日志 `~/dl8/`
   - 审 r1 打回四处（`tasks/reviews/R30-bw-r1.md`，b143daba），皆属实，已改：换入新 `upload.sh` 会弄脏检出，x86_64 的源码包因此出不来，改为只对 `linux-arm64` 换；续做协议、完成标准与冻结检查按五端；Windows 的测试机改写为 `ely-windows`
   - 审 r2 打回一处（`tasks/reviews/R30-bw-r2.md`，affc5f92），属实，第二次打回，已改并问 advisor：续做协议只列 windows、linux 两端，补上 linux-arm64、它的日志写作 linux、五份清单的平台名
+  - advisor（2026-12-27T00:53Z）：做法成立，走一遍没有会失败的代码；末轮前改三处记录，已改：按文件名里的架构认两种 Linux 的资产，日志末行写明机器，全量测试的待办不再写四端
   - 待办：门过后以标签的新克隆跑 `ci.sh linux v0.1.23`，包送到 Mac 的 `~/ely-ci/incoming/v0.1.23/linux-arm64/`，触发 `publish.yml -f os=linux-arm64`；官网在发布设为最新后部署
 - [!] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
@@ -4857,7 +4858,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 止损（advisor 同意）：下一轮是末轮，不过就把余项记成发布后的条目，0.1.23 之前不再为脚本开新一轮。假设：Linux x86 换成 Proxmox 上的 Debian 虚拟机后，有 root 与 Docker，用哪份脚本等能登录后再定；`machine-linux.sh` 的 gVisor 专用部分不再加工
   - 审 r3（末轮）打回两处（`tasks/reviews/R30-bj-r3.md`，2026-12-26T02:19Z），对照源码皆说得通，没有实测；三轮已满，照上条止损，这条待办按 `[!]` 算，不挡 0.1.23。余项发布后立条：`machine-windows.sh` 删 `C:\cygwin64` 之前再核一次归属；没配置过的内核树以内容而非缺失判断是否取全（截断时现在会败在 `scripts/apply-lo-patches.sh`，不会悄悄编错）。ad93ed44 比已推送的版本只少错，随 R30.60 过审后一起推送
   - 已办（2026-12-26；`[!]` 行数重数为 162，距 0.1.22 满 7 天，间隔一行照门的规则删去）：R30.46、R30.47、R30.60、R30.61 做完后，更新日志加 #271 的条目、改 #273 的条目，发布记录的 #271 与 #273 一行改写、发布记录的补丁范围与天数随改、更新日志的日期改为推标签那天；R30.47 要新内核补丁，四棵共享引擎树须重建并重过 `scripts/share-check.sh`
-  - 待办（基准由用户 2026-12-26 取消，首开照此理解一并取消，`baseline.py --check 0.1.23` 三端已过）：最后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
+  - 待办（基准由用户 2026-12-26 取消，首开照此理解一并取消，`baseline.py --check 0.1.23` 三端已过）：最后的提交在各端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上（原四端已在 d7c0e3d3 上过，见下；Linux arm64 是标签后加的，它的门在同一提交上跑，结果记在 R30.82，过了才做它的发布构建）
   - Mac 两棵共享引擎树已到补丁 0259（81d5c73d，2026-12-26T18:02Z 与 18:04Z）：`scripts/build-libreoffice.sh` 与 `scripts/share-check.sh` 退出码皆 0，内核 arm64 17764bde、Intel d4242087；两端全量测试以 f0e0e54b 于 18:05Z 起跑，先 arm64 后 Intel。Windows（ExoRig）18:07Z 起重编，都还没有结果
   - Windows（ExoRig）的共享引擎树也到补丁 0259（81d5c73d，2026-12-26T18:07:02Z 至 18:27:24Z，20 分 22 秒）：`scripts/build-libreoffice.sh`、`scripts/share-check.sh`、`apply-lo-patches.sh --check` 退出码皆 0，内核 b149cf81。四端内核都已是 0259（Linux a09dba82，见 R30.111）
   - Mac arm64 全量（f0e0e54b，2026-12-26T18:05:33Z 至 18:24:14Z，退出码 0）：4983 过、0 败、10 忽略。其后公式的代码又改过，不作发布证据；最终提交上四端都要重跑
@@ -4891,7 +4892,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Defender 排除 `C:\ely\ElyOffice\engines\lo-src` 已加（2026-12-26，用户在新主会话里批准），实时保护照常开着；0.1.23 仍用搬来的内核，不重编
   - 已办（2026-12-27T00:24Z，用户批准）：ExoRig 的两台 Windows 机器（wrk-8985c8ac 与打包引擎的那台）停机并删除。删前：引擎包已在 `ely-windows` 解开、核过并跑通门；日志、试验记录、构建产物、未签名的 0.1.22 安装包取回 `.work/handoff/`（本机，未入库）的 keep-main 与 keep-trial，散列核过；ELY-NSH-Components 与组件库两份检出的 HEAD 都在远端，无 stash。没取回可重下的工具与缓存
   - 用户 2026-12-26 要：0.1.23 带上 Linux arm64，在雷电芽衣上建（R30.82），五端核对后才设为最新；标签不动
-  - 待办：发布 v0.1.23。Mac 两端为 `release.yml` 运行 52030781896；Linux 在 `ely-linux` 的 `~/ely/release/v0.1.23`、Windows 在 `ely-windows` 的 `C:\ely\release\v0.1.23`，都是标签的新克隆，2026-12-27T00:22Z 起跑，日志 `ci.log`、退出码 `ci.exit`；建成后把日志末行记在此，包取到 Mac 的 `~/ely-ci/incoming/v0.1.23/<端>/`，先触发 Linux 的 `publish.yml`，看过日志再发 Windows 与 Linux arm64；五端核对后设为最新
+  - 待办：发布 v0.1.23。Mac 两端为 `release.yml` 运行 52030781896；Linux 在 `ely-linux` 的 `~/ely/release/v0.1.23`、Windows 在 `ely-windows` 的 `C:\ely\release\v0.1.23`，都是标签的新克隆，2026-12-27T00:22Z 起跑，日志 `ci.log`、退出码 `ci.exit`；建成后把日志末行记在此，每行写明机器（`ely-linux` 与雷电芽衣的末行都写 linux，只差散列），包取到 Mac 的 `~/ely-ci/incoming/v0.1.23/<端>/`，先触发 Linux 的 `publish.yml`，看过日志再发 Windows 与 Linux arm64；五端核对后设为最新
   - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
