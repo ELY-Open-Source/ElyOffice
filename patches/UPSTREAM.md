@@ -81,7 +81,7 @@ Larger changes to the filters fix real losses too, but each changes what Calc or
 
 | Crate | Commit here | Defect |
 | --- | --- | --- |
-| zbus 5.19.0 | `9fa71c98` | Removing a path's last interface leaves its empty ancestors on the bus. |
+| zbus 5.19.0 | `9fa71c98`, `b0c7340e` | Removing a path's last interface leaves its empty ancestors on the bus; a message with an unknown header field or flag ends the connection's reading (RUSTSEC-2026-0724). |
 | mail-parser 0.11.9 | `33f298ee` | A quoted local part before `@` falls out of the address. |
 | accesskit_atspi_common 0.21.1 | `ca4ee86b`, `3cf3652b` | A dropped adapter leaves its nodes on the bus; a node that gains an interface is not announced to caching clients again. |
 
