@@ -4500,7 +4500,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待办：发布用的四棵树（Mac arm64、Mac Intel、ExoRig Windows、ExoRig Linux）以带厂商名的配置重建；ExoRig Linux 与雷电芽衣已重建（见 R30.81、R30.82）。Windows 重建后核内核文件的“公司”一栏已换（增量构建未必重编资源文件，没换就清掉资源再编）。台式机与 WSL 不再为发布重建（R30.96）
   - Mac 两棵树已重建（6307d532，2026-12-25T07:29:56Z 至 07:31:42Z，增量）：`scripts/share-check.sh` 皆过，厂商名只一行且相符；内核 arm64 d500aafe、Intel d02f2f4c。只剩 ExoRig Windows，见 R30.105
   - 四棵发布用的树都已重建，`scripts/share-check.sh` 皆过；ExoRig Windows 见 R30.105。只剩 0.1.23 的安装包，打成后核
-  - 已办（2026-12-27T06:08Z）：0.1.23 的成品包里核过。macOS 两种架构的 pkg、Linux x86_64 的 deb 的 `versionrc` 与 Windows 安装包的 `version.ini` 各只一行 `Vendor=ZacharyZhang`，deb 的 `main.xcd` 相符；Windows 安装包里 179 个文件的“公司”一栏为 ZacharyZhang，其余都是第三方的名字或空，没有构建机的账户名。Linux arm64 的包没有拆开看，它的树过了 `scripts/share-check.sh`
+  - 已办（2026-12-27T06:08Z）：0.1.23 的成品包里核过。macOS 两种架构的 pkg、Linux x86_64 的 deb 的 `versionrc` 与 Windows 安装包的 `version.ini` 各只一行 `Vendor=ZacharyZhang`，deb 的 `main.xcd` 相符；Windows 安装包里 179 个文件的“公司”一栏为 ZacharyZhang，其余都是第三方的名字或空，没有构建机的账户名（清单 `.work/r3091/vendor-setup.txt`（本机，未入库））。Linux arm64 的包没有拆开看，它的树过了 `scripts/share-check.sh`
   - 完成标准：reviewer 过审；四棵发布用的树 `scripts/share-check.sh` 皆过；0.1.23 的安装包里查不到构建机账户名作厂商名
 
 - [x] R30.95 云机器上的测试环境：没有 `/proc/thread-self/schedstat`（gVisor）时 ely-ui `stalls` 三条必败；没有 systemd 时 zbus 的 `fdpass_systemd` 必败（挡 0.1.23 的 Linux 端）
@@ -4515,7 +4515,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 两台 Linux 的全量测试皆过（d233d58f，2026-12-25T05:32Z 至 05:49Z）：`scripts/release-tests.sh` 退出码 0，见 R30.81、R30.82
   - 完成标准：reviewer 过审；ExoRig Linux 与雷电芽衣上 `scripts/release-tests.sh` 退出码 0
 
-- [!] R30.97 新议题 #276（ywenhao，2026-12-25T04:03Z，缺陷，0.1.22，Fedora 45）：简体中文界面的字体下拉只列 `SimSun`、`SimHei`，输入“宋体”“黑体”没有候选
+- [x] R30.97 新议题 #276（ywenhao，2026-12-25T04:03Z，缺陷，0.1.22，Fedora 45）：简体中文界面的字体下拉只列 `SimSun`、`SimHei`，输入“宋体”“黑体”没有候选
   - 所知（读代码）：内核固定以 `Language=en-US` 载入（`crates/ely-lok/src/worker.rs`），字体列表 `.uno:ElyCharFontNames` 的键即英文家族名；`ely_office::panel::font_box` 把同一字符串作值与显示名，三个文档应用共用；#226（R29.25）只补了当前段落的名字
   - 待办：下拉项按界面语言显示字体自带的家族名，中英文名都能搜到，提交给内核的仍是内核列出的名字；文档里的原名不动
   - 改：`crates/ely-ui/src/settings/fonts/names.rs`（新）在后台以 `fontdb` 0.23（锁文件里已有，此前只是间接依赖）读系统字体各语言的家族名，行的标签取界面语言的名字，另一名作注，值仍是内核列出的名字；`ely_office::panel::font_box` 与 `ely_ui` 的 `FontBox`（ElyDoc 的替代字体、ElyTable 设置的默认字体）共用；第一次画字体框时读一次，每次打开列表再读
@@ -4526,8 +4526,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 打回三处（`tasks/reviews/R30-av-r2.md`），皆属实；第 2 次打回，已问 advisor：根因是记了“上次画出的标签”，该记“组件自己填进框里、没被动过的文字”。已照改：每帧框内文字不是组件填的即不再跟随，未聚焦才换；点选别的行不算填过；选项晚到时非 `free` 的框填上标签。注里列出其余全部名字。advisor 要求的六组状态各有测试
   - 已测（Mac arm64）：组件库新测试在上一版修复上败三条，改后 forms 182 过，`cargo fmt --check` 过；四个名字的字体在日文界面以任一名字都搜到、送出内核的名字，160 px 宽的框里标签未被注挤掉；`ely-ui` settings 45 过、`ely-office` panel 10 过，clippy 过
   - 审 r3 打回两处（`tasks/reviews/R30-av-r3.md`），三轮用满未过：未解决的是同一家族各字面的译名没有并到每个名字下，以及 `free` 模式下标签相同的两行之间点选后会被改名覆盖；修复、余下的待办与完成标准见 R30.99
+  - 照 `docs/standing.md` 的发布条前置勾为 `[x]`（2026-12-27，同 #271、#273 的做法；R30.91 审 r1 指出）：本条的修复已由 R30.101、R30.102 另行过审（`tasks/reviews/R30-ay-r2.md`、`tasks/reviews/R30-az-r3.md`），#276 已答复并关闭
 
-- [!] R30.99 R30.97 第 3 轮的修复：同一家族的名字合成一份；点选别的行后不再跟随原行（#276，挡 0.1.23）
+- [x] R30.99 R30.97 第 3 轮的修复：同一家族的名字合成一份；点选别的行后不再跟随原行（#276，挡 0.1.23）
   - 改：`add_face` 把已知的与本字面的名字合成一份，记到其中每个名字下；组件库 `Combobox` 点选或步进到别的值时即清掉“组件填的文字”，等属主接受
   - 已测（Mac arm64）：组件库的新用例在 2cddc064 上败，改后 forms 182 过，`cargo fmt --check` 过；`ely-ui` settings 45 过，`ely-office` panel 10 过，clippy 过
   - 审 r1 打回一处（`tasks/reviews/R30-aw-r1.md`），属实，已改：不再凭任一译名相同就合并。`fontdb` 把英文名放在首位，首名相同的字面才算一个家族；几个家族共用的译名不拿来认字体，内核若列的正是它，照原样显示
@@ -4535,8 +4536,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 打回两处（`tasks/reviews/R30-aw-r2.md`），皆属实；第 2 次打回，已问 advisor：根因是每次只补一个反例，没先定什么算同一家族。已照改，假设三句：有共同名字、且没有哪种主语言下两边都有名字却全不相同，才算同一家族；两个字体只共用一个译名、又无同语言的名字可比时分不开，标签仍只取自带着所列名字的字面，其余字面的名字只进注供搜索；判不清的一律少给别名，不换字体（同一字体的字面分别只有简、繁中文名时即如此，照原样显示英文名）
   - 已测（Mac arm64）：11 种情形一张表，每种按字面的全部次序各跑一遍，结果全等；上一版实现败，逐个去掉“同语言冲突”“夹在两家之间”“同层相争”“固定次序”四条规则皆败；`ely-ui` settings 45 过、`ely-office` panel 10 过，clippy 过；组件库没有再动
   - 审 r3 打回两处（`tasks/reviews/R30-aw-r3.md`），三轮用满未过：未解决的是只共用译名的两个字体互带别名、搜索后回车可能选错，以及同一家族的译名在别的字面里时不按界面语言显示；修复、余下的待办与完成标准见 R30.100
+  - 照 `docs/standing.md` 的发布条前置勾为 `[x]`（2026-12-27，同 #271、#273 的做法；R30.91 审 r1 指出）：本条的修复已由 R30.101、R30.102 另行过审（`tasks/reviews/R30-ay-r2.md`、`tasks/reviews/R30-az-r3.md`），#276 已答复并关闭
 
-- [!] R30.100 R30.99 第 3 轮的修复：以英文家族名认字体；搜索后回车选中最相符的一行（#276，挡 0.1.23）
+- [x] R30.100 R30.99 第 3 轮的修复：以英文家族名认字体；搜索后回车选中最相符的一行（#276，挡 0.1.23）
   - 因：以“共有任一名字、又不冲突”认家族，译名相同的两个字体仍会连上；译名不是字体的身份，英文家族名才是，内核列的也是它
   - 改（`crates/ely-ui/src/settings/fonts/names.rs`）：共有一个英文家族名（不分地区）的字面是同一家族，其全部译名都可作标签与注；没有英文名的字面，名字全在另一家族里的归入它，否则自成一家；一个名字若属几个家族，就不登记，照原样显示。行上先取所列的名字（若正是界面语言的），再取该语言的其他名字
   - 改（组件库 `Combobox`）：搜索词一变，高亮最相符的一行（名字全等，其次整词，再次第一行），不再沿用原来的行号；搜索词没变而列表换了，仍留在同一个值上。此前当前字体为“新宋体”时搜“宋体”回车，送出的仍是“新宋体”
@@ -4548,6 +4550,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 假设：值与标签都相同的两行分不开，按行号认；同值的几行同时改名又插行，留在原行号或第一条同值的行；移过之后列表空过一次算关过，回来重选；全选后粘贴与原来相同的字，文字没变，仍留在移到的行
   - 已测（Mac arm64）：12 种情形一张表，`free` 与否各跑，每种都核回车送出的就是画成高亮的那一行；f375d120 的实现败，逐个去掉五处防护皆败，改后 forms 189 过，clippy、`cargo fmt --check` 过；本仓库的代码这轮没有再动
   - 审 r3 打回一处（`tasks/reviews/R30-ax-r3.md`），三轮用满未过：未解决的只是组件库一例测试会误通过；reviewer 判定产品无缺陷。修复、余下的待办与完成标准见 R30.101
+  - 照 `docs/standing.md` 的发布条前置勾为 `[x]`（2026-12-27，同 #271、#273 的做法；R30.91 审 r1 指出）：本条的修复已由 R30.101、R30.102 另行过审（`tasks/reviews/R30-ay-r2.md`、`tasks/reviews/R30-az-r3.md`），#276 已答复并关闭
 
 - [x] R30.101 R30.100 第 3 轮的修复：下拉框的测试只认这一次回车送出的值（#276，挡 0.1.23）
   - 改（组件库 `forms/tests/choices.rs` 的 `searched`）：回车前清掉先前点选留下的值
@@ -4625,7 +4628,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin；`cargo metadata --locked` 过，31 个包都在新提交
   - 审 r1 打回三处（`tasks/reviews/R30-be-r1.md`），皆属实，已改：补扫记录漏了被取消的 CodeQL 与 4c6c032f 的失败，本条的完成标准漏了 verify
   - 审 r2 通过（3a34c78d，`tasks/reviews/R30-be-r2.md`）；已推送，待 main 的 CI 与有内核的 verify
-  - 证据（2026-12-27 核销）：换 pin 之后的 d7c0e3d3 上，pr 运行 52005174329 的三端 verify 皆过（无内核），五端 `scripts/release-tests.sh`（带内核）皆退出码 0；有内核的机器上没有另跑整份 `scripts/verify.py`，它比上面两者多不出测试，标准照此算满足（lead 定）
+  - 有内核的机器上 `python3 scripts/verify.py` 通过（Mac arm64，d4d45223，内核 17764bde，2026-12-27T06:15:45Z 至 06:37:14Z，退出码 0）：3671 过、0 败、10 忽略，末行“verify: every check passed”；main 的 CI 见 R30.91；四端与 Linux arm64 的全量测试在 d7c0e3d3 上跑过，见 R30.90 与 R30.82
   - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，有内核的机器上 `python3 scripts/verify.py` 通过；四端的全量测试随发布的提交跑
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
@@ -4829,7 +4832,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - ELY-NSH-Components 的会话（78dfcafc）答：Modal 那台它没有任务，也没有要保存的，可停；默认来源的替换机 `ely-linux-x64` 由 Ely-GPUI-Components 的会话在开，本项目要开先和它对。提前停等用户点头
   - 用户 2026-12-25T23:50Z 点名两台 Modal 机器，要收尾、更新 `exorig`、换成默认机器：两台（共用的 Linux x86 与 `wrk-462fb80e`）已停，停前的快照都没有存成，环境当作没了；`exorig` 已是 0.1.10。今后不带 `--provider modal` 开机器
   - 用户 2026-12-26 看中 OVH SYS-2（Xeon D-2141I，8 核 16 线程，32 GB 起，每月 49 美元、安装费 49 美元）替换 Modal 那台 Linux，尚未下单；lead 荐 Debian 12。买好后在上面用 `scripts/machine-linux.sh` 重建，该脚本没有在这种机器上试过。用户 2026-12-26 定：Windows 继续用 ExoRig 的机器，Linux x86_64 换成用户正在买的机器
-  - 已取代（2026-12-27 核销：两台都已删除）：两台 ExoRig 到限（Windows 约 01:30Z，Linux 约 02:35Z）后由本项目恢复并核代理、C 盘与编译环境；核完告诉 Lody 会话 b30e7dde（Ely-GPUI-Components，等着登记运行器、查 Windows 桌面）与 78dfcafc（ELY-NSH-Components，克隆在两台上）。Windows 上由 b30e7dde 在 01:00Z 前新建普通账户并设自动登录，随恢复生效；临时机 `wrk-603e2823` 是它的，不删
+  - 已取代（2026-12-27 核销：发布改在自有服务器，不再恢复它们；Linux 那台（Modal）已停、环境当作没了，Windows 的两台已删除，见上下文）：两台 ExoRig 到限（Windows 约 01:30Z，Linux 约 02:35Z）后由本项目恢复并核代理、C 盘与编译环境；核完告诉 Lody 会话 b30e7dde（Ely-GPUI-Components，等着登记运行器、查 Windows 桌面）与 78dfcafc（ELY-NSH-Components，克隆在两台上）。Windows 上由 b30e7dde 在 01:00Z 前新建普通账户并设自动登录，随恢复生效；临时机 `wrk-603e2823` 是它的，不删
   - Windows 机 `C:\ely` 的权限（2026-12-25T19:57Z，组件库会话以新账户 `ely-desktop` 逐项试开）：1,051,088 项里 580,596 项能写，几乎全在 `ElyOffice\engines\lo-src` 与 `scratch-f401`；那些文件各自关了继承并写明 Users 可写，上层加的拒绝到不了。推断是 Cygwin 把 `C:\ely` 从 `C:\` 继承来的 Users 新建权折成了文件权限，未核实。定：`lo-src` 与 `scratch-f401` 上已加的拒绝由该会话按备份撤回并逐项核 SDDL；自动登录保持关闭，`ely-desktop` 名下不登记运行器
   - 上述撤回已做（该会话，用户本人同意，2026-12-25T21:07Z 至 21:09Z）：275 处的条目与顺序都同备份，只多出系统加的“自动继承”标记（`D:P` 成 `D:PAI`），继承仍关着；`C:\ely` 顶层、`bin`、`cargo`、`rustup`、`git-tools`、`npm`、`logs`、`C:\ProgramData\npm` 与 `C:\cygwin64` 的拒绝保留；Cygwin 以 SYSTEM 核过。记录在该机 `C:\ProgramData\ely-acl\`。lead 说完成之前该会话不再动权限
   - 自有服务器（2026-12-26，用户租的 OVH SYS-2，Proxmox VE，8 核 16 线程、32 GB）：Windows 11 与 Debian 12 两台虚拟机，各独占一块盘，只在内部网络上，经服务器出网。装机与迁移见 R30.111
@@ -4883,6 +4886,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 bu r2 打回一处（`tasks/reviews/R30-bu-r2.md`，2026-12-26T20:23Z），属实，第二次打回，问过 advisor 后改：R30.61 勾了而完成标准里的录屏对照没做。那是验证缺口，不是已知缺陷；修订标准并写明依据，同类的 R30.60 一起改，R30.46、R30.47 逐句核过，不用改
   - [!] 审 bu r3（末轮）打回两处（`tasks/reviews/R30-bu-r3.md`，2026-12-26T20:27Z），皆属实，都是验收记录写错，三轮已满；改后换编号 bv 从第 1 轮审：逐词依次出现引错了测试，改为让 `letters_come_one_after_another` 对字、词、段都跑；R30.61 的标准漏写未画的强调与曲线路径保持静止
   - 审 bv r1 打回一处（`tasks/reviews/R30-bv-r1.md`，2026-12-26T20:33Z），属实，已改：未画的强调效果静止时仍占住它的时长，记录误写成“不空等”
+  - 审 bv r2 PASS（d7c0e3d3；当时漏了入库，2026-12-27 补记 `tasks/reviews/R30-bv-r2.md`）
   - `ely-linux` 上演练 `ci.sh linux` 查出：该机的克隆没有标签，`scripts/release-gate.py` 的间隔检查因此不起作用；已从 GitHub 取齐。发布时照 standing 用新克隆，标签自带
   - 已办（2026-12-26T23:05Z，用户在新主会话里批准）：#271 留言（https://github.com/ELY-Open-Source/ElyOffice/issues/271#issuecomment-8105791016）并关闭；#273 留言（https://github.com/ELY-Open-Source/ElyOffice/issues/273#issuecomment-8105791542），未重开
   - Windows 内核已迁到 `ely-windows`（2026-12-26T23:20Z）：引擎包整包散列 f06f83cf 在该机核过，`lo-src` 341030 个文件连 `fonts`、97 个链接与源机相符，内核 b149cf81，251 个补丁皆在，`scripts/share-check.sh` 过；原来没建成的树改名 `engines/lo-src.failed`，未删
@@ -4915,6 +4919,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
   - CI（2026-12-27T06:00Z 查）：f030f575 的 pr（运行 52045424425）未过，只因 macos-15 任务没分到托管机器被取消，一步未跑，其余三个任务 success；其后 6dd69dc2 的 pr（运行 52061219028）与 CodeQL 皆 success，照 standing 第 3 步的例外核销
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
+  - 审 bx r1 打回八处（`tasks/reviews/R30-bx-r1.md`，2026-12-27T06:14Z），皆属实，已改：R30.109 补跑带内核的整份 verify；#276 的三条照先例勾选；补记 `tasks/reviews/R30-bv-r2.md`；验收表的审查统计、公式的依据、基准的说法、CI 与 verify 的证据、动画的余项，和旧机器的核销都已改正
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
 
