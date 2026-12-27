@@ -1,0 +1,311 @@
+From: Ely Office
+Subject: Calc: named tables, formula steps and sparklines, after review
+
+A renamed table keeps its index, so [Column] references follow the name
+instead of compiling its old one again; a table on protected cells keeps
+its name. The table list gives the column names references use: unique
+and never empty, the last ones included. A table named by itself takes
+no defined name's name.
+
+A formula step skips empty cells, for which no text stands, and the call
+around the part must also keep its value: ISREF(A1) is not ISREF(2).
+
+A sparkline address without a sheet is on the current one. Inserting
+over sparklines deletes them first, so undo brings them back. A new kind
+is refused where a sparkline of the group lies in a protected cell. The
+selected object says whether it is a chart.
+
+diff --git a/sc/source/core/tool/dbdata.cxx b/sc/source/core/tool/dbdata.cxx
+--- a/sc/source/core/tool/dbdata.cxx
++++ b/sc/source/core/tool/dbdata.cxx
+@@ -862,6 +862,9 @@ void ScDBData::RefreshTableColumnNames( ScDocument* pDoc )
+             else
+                 bHaveEmpty = true;
+         }
++        // Ely: the last columns' headers may be the empty ones.
++        if (nLastColFilled < nEndCol)
++            bHaveEmpty = true;
+     }
+ 
+     // Never leave us with empty names, try to remember previous name that
+diff --git a/sc/source/ui/unoobj/docuno.cxx b/sc/source/ui/unoobj/docuno.cxx
+index bff3fa4..6656d70 100644
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -1465,6 +1465,7 @@ void ScModelObj::getCommandValues(tools::JsonWriter& rJsonWriter, std::string_vi
+         ScDocument& rDoc = pDocShell->GetDocument();
+         if (ScDBCollection* pDBs = rDoc.GetDBCollection())
+         {
++            rDoc.RefreshDirtyTableColumnNames();
+             for (const auto& pDB : pDBs->getNamedDBs())
+             {
+                 ScRange aArea;
+@@ -1480,8 +1481,9 @@ void ScModelObj::getCommandValues(tools::JsonWriter& rJsonWriter, std::string_vi
+                 rJsonWriter.put("last_row", static_cast<sal_Int32>(aArea.aEnd.Row()));
+                 rJsonWriter.put("filter", pDB->HasAutoFilter());
+                 auto aHeaders = rJsonWriter.startArray("headers");
+-                for (SCCOL nCol = aArea.aStart.Col(); nCol <= aArea.aEnd.Col(); ++nCol)
+-                    rJsonWriter.putSimpleValue(rDoc.GetString(nCol, aArea.aStart.Row(), aArea.aStart.Tab()));
++                // As references name them: unique, never empty.
++                for (const OUString& rName : pDB->GetTableColumnNames())
++                    rJsonWriter.putSimpleValue(rName);
+             }
+         }
+         return;
+diff --git a/sc/source/ui/unoobj/elyformula.cxx b/sc/source/ui/unoobj/elyformula.cxx
+index 9b7b5c2..08d947c 100644
+--- a/sc/source/ui/unoobj/elyformula.cxx
++++ b/sc/source/ui/unoobj/elyformula.cxx
+@@ -217,6 +217,16 @@ struct Step
+ /// How many parts one step may try.
+ constexpr size_t STEP_TRIES = 16;
+ 
++/// The innermost call around rPart; null without one.
++const Part* lcl_Around(const std::vector<Part>& rParts, const Part& rPart)
++{
++    // Inner calls come first.
++    for (const Part& rCall : rParts)
++        if (rCall.bCall && rCall.nStart < rPart.nStart && rCall.nStop > rPart.nStop)
++            return &rCall;
++    return nullptr;
++}
++
+ /// The next part whose value leaves the result the same.
+ Step lcl_Step(ScDocument& rDoc, const ScAddress& rPos, const OUString& rFormula, bool bMatrix,
+               const Result& rWant, const Result& rCell)
+@@ -224,11 +234,15 @@ Step lcl_Step(ScDocument& rDoc, const ScAddress& rPos, const OUString& rFormula,
+     // RAND() and NOW() differ at each calculation: no steps.
+     if (bMatrix || rWant == rCell)
+     {
+-        std::vector<Part> aParts = lcl_Parts(rFormula, rDoc, rPos);
+-        if (aParts.size() > STEP_TRIES)
+-            aParts.resize(STEP_TRIES);
++        const std::vector<Part> aParts = lcl_Parts(rFormula, rDoc, rPos);
++        size_t nTries = 0;
+         for (const Part& rPart : aParts)
+         {
++            // No text stands for an empty cell.
++            if (!rPart.bCall && rDoc.GetCellType(rPart.aCell) == CELLTYPE_NONE)
++                continue;
++            if (++nTries > STEP_TRIES)
++                break;
+             if (rPart.nStart == 1 && rPart.nStop == rFormula.getLength())
+                 break;
+             const sal_Int32 nLength = rPart.nStop - rPart.nStart;
+@@ -237,6 +251,16 @@ Step lcl_Step(ScDocument& rDoc, const ScAddress& rPos, const OUString& rFormula,
+                                               bMatrix)
+                               : lcl_OfCell(rDoc, rPart.aCell);
+             const OUString aValue = aPart.literal();
++            // ISREF(A1) is not ISREF(2), whatever the whole gives.
++            if (const Part* pCall = lcl_Around(aParts, rPart))
++            {
++                const OUString aCall = "=" + rFormula.copy(pCall->nStart, pCall->nStop - pCall->nStart);
++                if (!(lcl_OfFormula(rDoc, rPos, aCall, bMatrix)
++                      == lcl_OfFormula(rDoc, rPos,
++                                       aCall.replaceAt(rPart.nStart - pCall->nStart + 1, nLength, aValue),
++                                       bMatrix)))
++                    continue;
++            }
+             if (lcl_OfFormula(rDoc, rPos, rFormula.replaceAt(rPart.nStart, nLength, aValue), bMatrix)
+                 == rWant)
+                 return { rPart.nStart, rPart.nStop, aValue, false };
+diff --git a/sc/source/ui/view/cellsh3.cxx b/sc/source/ui/view/cellsh3.cxx
+index 07b5548..b191f40 100644
+--- a/sc/source/ui/view/cellsh3.cxx
++++ b/sc/source/ui/view/cellsh3.cxx
+@@ -74,6 +74,10 @@
+ #include <editeng/colritem.hxx>
+ #include <editeng/wghtitem.hxx>
+ #include <Sparkline.hxx>
++#include <SparklineData.hxx>
++#include <SparklineList.hxx>
++#include <undobase.hxx>
++#include <hints.hxx>
+ #include <SparklineAttributes.hxx>
+ #include <SparklineGroup.hxx>
+ #include <o3tl/string_view.hxx>
+@@ -334,12 +338,90 @@ static bool lcl_ElyFreeTableName(ScDocument& rDoc, const OUString& rName)
+            && !(pNames && pNames->findByUpperName(aUpper));
+ }
+ 
+-/// Ely: one existing sheet's range, as `rText` names it.
+-static std::optional<ScRange> lcl_ElySheetRange(const ScDocument& rDoc, const OUString& rText)
++/// Ely: a table's new name; references name it by index.
++static void lcl_ElyNameTable(ScDocShell& rShell, const OUString& rOld, const OUString& rNew)
+ {
+-    ScRange aRange;
++    ScDBCollection::NamedDBs& rNamed = rShell.GetDocument().GetDBCollection()->getNamedDBs();
++    const auto it = rNamed.findByUpperName2(ScGlobal::getCharClass().uppercase(rOld));
++    if (it == rNamed.end())
++        return;
++    // A copy keeps the index, so no formula compiles again.
++    auto pTable = std::make_unique<ScDBData>(rNew, **it);
++    // XML columns stay mapped: the old table ends here.
++    for (const TableColumnModel& rModel : (*it)->GetTableColumnModel())
++        pTable->SetTableColumnModel(const_cast<TableColumnModel&>(rModel));
++    rNamed.erase(it);
++    rNamed.insert(std::move(pTable));
++    SfxGetpApp()->Broadcast(SfxHint(SfxHintId::ScDbAreasChanged));
++}
++
++namespace
++{
++/// Ely: a table's rename.
++class ScUndoElyTableName final : public ScSimpleUndo
++{
++    OUString maOld;
++    OUString maNew;
++
++public:
++    ScUndoElyTableName(ScDocShell& rShell, OUString aOld, OUString aNew)
++        : ScSimpleUndo(rShell)
++        , maOld(std::move(aOld))
++        , maNew(std::move(aNew))
++    {
++    }
++    void Undo() override
++    {
++        BeginUndo();
++        lcl_ElyNameTable(rDocShell, maNew, maOld);
++        EndUndo();
++    }
++    void Redo() override
++    {
++        BeginRedo();
++        lcl_ElyNameTable(rDocShell, maOld, maNew);
++        EndRedo();
++    }
++    void Repeat(SfxRepeatTarget&) override {}
++    bool CanRepeat(SfxRepeatTarget&) const override { return false; }
++    OUString GetComment() const override { return ScResId(STR_UNDO_DBDATA); }
++};
++}
++
++/// Ely: renames a table unless its cells are protected.
++static bool lcl_ElyRenameTable(ScDocShell& rShell, const OUString& rOld, const OUString& rNew)
++{
++    ScDocument& rDoc = rShell.GetDocument();
++    const ScDBData* pTable = rDoc.GetDBCollection()->getNamedDBs().findByUpperName(
++        ScGlobal::getCharClass().uppercase(rOld));
++    if (!pTable || !lcl_ElyFreeTableName(rDoc, rNew))
++        return false;
++    ScRange aArea;
++    pTable->GetArea(aArea);
++    if (!ScEditableTester::CreateAndTestRange(rDoc, aArea, sc::EditAction::Unknown).IsEditable())
++        return false;
++    ScDocShellModificator aModificator(rShell);
++    const OUString aOld = pTable->GetName();
++    lcl_ElyNameTable(rShell, aOld, rNew);
++    if (rDoc.IsUndoEnabled())
++        rShell.GetUndoManager()->AddUndoAction(
++            std::make_unique<ScUndoElyTableName>(rShell, aOld, rNew));
++    aModificator.SetDocumentModified();
++    return true;
++}
++
++/// Ely: a range as `rText` names it, nTab by default.
++static std::optional<ScRange> lcl_ElySheetRange(const ScDocument& rDoc, const OUString& rText, SCTAB nTab)
++{
++    ScRange aRange(0, 0, nTab);
+     const ScAddress::Details aDetails(rDoc.GetAddressConvention(), 0, 0);
+-    if (!(aRange.ParseAny(rText, rDoc, aDetails) & ScRefFlags::VALID)
++    const ScRefFlags nFlags = aRange.ParseAny(rText, rDoc, aDetails);
++    if (!(nFlags & ScRefFlags::TAB_3D))
++    {
++        aRange.aStart.SetTab(nTab);
++        aRange.aEnd.SetTab(nTab);
++    }
++    if (!(nFlags & ScRefFlags::VALID)
+         || aRange.aStart.Tab() != aRange.aEnd.Tab() || !rDoc.HasTable(aRange.aStart.Tab()))
+         return std::nullopt;
+     return aRange;
+@@ -351,12 +433,13 @@ static bool lcl_ElySparkline(ScTabViewShell& rView, std::u16string_view aVerb, c
+ {
+     ScDocShell& rShell = *rView.GetViewData().GetDocShell();
+     ScDocument& rDoc = rShell.GetDocument();
+-    const std::optional<ScRange> oPlace = lcl_ElySheetRange(rDoc, rPlace);
++    const SCTAB nTab = rView.GetViewData().CurrentTabForData();
++    const std::optional<ScRange> oPlace = lcl_ElySheetRange(rDoc, rPlace, nTab);
+     if (!oPlace || !ScEditableTester::CreateAndTestRange(rDoc, *oPlace, sc::EditAction::Unknown).IsEditable())
+         return false;
+     if (aVerb == u"delete")
+         return rShell.GetDocFunc().DeleteSparkline(oPlace->aStart);
+-    const std::optional<ScRange> oData = lcl_ElySheetRange(rDoc, rData);
++    const std::optional<ScRange> oData = lcl_ElySheetRange(rDoc, rData, nTab);
+     if (!oData || (aKind != u"line" && aKind != u"column" && aKind != u"stacked"))
+         return false;
+     const sc::SparklineType eType = aKind == u"column"    ? sc::SparklineType::Column
+@@ -366,8 +449,22 @@ static bool lcl_ElySparkline(ScTabViewShell& rView, std::u16string_view aVerb, c
+     {
+         sc::SparklineAttributes aAttributes;
+         aAttributes.setType(eType);
+-        return rShell.GetDocFunc().InsertSparklines(*oData, *oPlace,
+-                                                    std::make_shared<sc::SparklineGroup>(aAttributes));
++        const sal_Int32 nCols = oPlace->aEnd.Col() - oPlace->aStart.Col();
++        const sal_Int32 nRows = oPlace->aEnd.Row() - oPlace->aStart.Row();
++        if ((nCols && nRows)
++            || sc::calculateOrientation(nCols + nRows, *oData) == sc::RangeOrientation::Unknown)
++            return false;
++        // Undo brings back the sparklines these replace.
++        SfxUndoManager* pUndo = rShell.GetUndoManager();
++        pUndo->EnterListAction(ScResId(STR_UNDO_INSERT_SPARKLINE_GROUP), OUString(), 0,
++                               rView.GetViewShellId());
++        for (SCCOL nCol = oPlace->aStart.Col(); nCol <= oPlace->aEnd.Col(); ++nCol)
++            for (SCROW nRow = oPlace->aStart.Row(); nRow <= oPlace->aEnd.Row(); ++nRow)
++                rShell.GetDocFunc().DeleteSparkline(ScAddress(nCol, nRow, oPlace->aStart.Tab()));
++        const bool bInserted = rShell.GetDocFunc().InsertSparklines(
++            *oData, *oPlace, std::make_shared<sc::SparklineGroup>(aAttributes));
++        pUndo->LeaveListAction();
++        return bInserted;
+     }
+     const std::shared_ptr<sc::Sparkline> pSpark = rDoc.GetSparkline(oPlace->aStart);
+     // One sparkline draws one row or one column.
+@@ -375,6 +472,15 @@ static bool lcl_ElySparkline(ScTabViewShell& rView, std::u16string_view aVerb, c
+         || (oData->aStart.Col() != oData->aEnd.Col() && oData->aStart.Row() != oData->aEnd.Row()))
+         return false;
+     sc::SparklineAttributes aAttributes = pSpark->getSparklineGroup()->getAttributes();
++    // The kind is the whole group's, protected cells included.
++    if (aAttributes.getType() != eType)
++        for (const auto& pOther :
++             rDoc.GetSparklineList(oPlace->aStart.Tab())->getSparklinesFor(pSpark->getSparklineGroup()))
++        {
++            const ScRange aAt(pOther->getColumn(), pOther->getRow(), oPlace->aStart.Tab());
++            if (!ScEditableTester::CreateAndTestRange(rDoc, aAt, sc::EditAction::Unknown).IsEditable())
++                return false;
++        }
+     SfxUndoManager* pUndo = rShell.GetUndoManager();
+     pUndo->EnterListAction(ScResId(STR_UNDO_EDIT_SPARKLINE), OUString(), 0, rView.GetViewShellId());
+     bool bDone = rShell.GetDocFunc().ChangeSparkline(pSpark, oPlace->aStart.Tab(), ScRangeList(*oData));
+@@ -505,7 +611,7 @@ static bool lcl_ElyFormatAsTable(ScTabViewShell& rView, const OUString& rAddress
+     {
+         OUString aName(rName);
+         for (sal_Int32 n = 1; aName.isEmpty(); ++n)
+-            if (!rNamed.findByUpperName(ScGlobal::getCharClass().uppercase(u"Table" + OUString::number(n))))
++            if (lcl_ElyFreeTableName(rDoc, u"Table" + OUString::number(n)))
+                 aName = u"Table" + OUString::number(n);
+         if (!ScDBDocFunc(rShell).AddDBRange(aName, aTable))
+         {
+@@ -655,8 +761,8 @@ void ScCellShell::Execute( SfxRequest& rReq )
+                 const SfxStringItem* pName = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_1) : nullptr;
+                 const SfxStringItem* pNew = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_2) : nullptr;
+                 ScDocShell* pShell = GetViewData().GetDocShell();
+-                if (pName && pNew && pShell && lcl_ElyFreeTableName(pShell->GetDocument(), pNew->GetValue())
+-                    && ScDBDocFunc(*pShell).RenameDBRange(pName->GetValue(), pNew->GetValue()))
++                if (pName && pNew && pShell
++                    && lcl_ElyRenameTable(*pShell, pName->GetValue(), pNew->GetValue()))
+                     rReq.Done();
+                 else
+                     rReq.Ignore();
+diff --git a/svx/source/svdraw/svdmrkv.cxx b/svx/source/svdraw/svdmrkv.cxx
+index 4af1bb8..8f2197d 100644
+--- a/svx/source/svdraw/svdmrkv.cxx
++++ b/svx/source/svdraw/svdmrkv.cxx
+@@ -988,6 +988,8 @@ void SdrMarkView::SetMarkHandlesForLOKit(tools::Rectangle const & rRect, const S
+ 
+             aExtraInfo.append(", \"isMathObject\": " + OString::boolean(lcl_isStarMath(pO)));
+             aExtraInfo.append(", \"isDiagram\": " + OString::boolean(pO->isDiagram()));
++            const SdrOle2Obj* pOle = dynamic_cast<const SdrOle2Obj*>(pO);
++            aExtraInfo.append(", \"isChart\": " + OString::boolean(pOle && pOle->IsChart()));
+ 
+             if (mpMarkedObj && !pOtherShell)
+             {

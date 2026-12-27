@@ -2,7 +2,9 @@
 
 use ely_office::panel::Panel as _;
 use ely_office::prelude::*;
-use gpui::{Entity, IntoElement, Render, TestAppContext, VisualTestContext, Window};
+use gpui::{
+    Entity, IntoElement, ParentElement as _, Render, TestAppContext, VisualTestContext, Window,
+};
 
 use super::Props;
 use super::paragraph::FIRST_LINE;
@@ -187,4 +189,56 @@ fn picking_a_line_spacing_way_applies_it() {
     }
     settle(&cx, |app| spacing(app).as_deref() == Some("1,494"));
     settled(&cx, &docs);
+}
+
+/// A root that shows the left indent and spacing alone.
+struct Sides(Entity<Props>);
+
+impl Render for Sides {
+    fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        self.0.update(cx, |props, cx| {
+            gpui::div()
+                .child(props.direct_indent_field("left", "doc.props.indent_left", Some(11907), cx))
+                .child(props.custom_line_spacing(cx))
+                .child(props.spacing(false, cx))
+        })
+    }
+}
+
+/// Values past what the fields offer: leaving one keeps them.
+#[test]
+fn leaving_a_field_keeps_a_value_past_its_limits() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let wide = r#"fo:margin-left="21cm" fo:line-height="1200%" fo:margin-top="12cm""#;
+    let Some((docs, props)) = opened(&mut cx, dir.path(), wide) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let state = |app: &gpui::App, uno: &str| props.read(app).state(uno, app);
+    settle(&cx, |app| {
+        state(app, super::paragraph::PARA_INDENT).is_some_and(|s| s.starts_with("119"))
+            && state(app, ".uno:LineSpacing").as_deref() == Some("0,1200")
+            && state(app, super::paragraph::SPACING).is_some_and(|s| s.starts_with("12000"))
+    });
+    let (_, shown) = cx.add_window_view(|_, _| Sides(props.clone()));
+    shown.update(|window, _| window.activate_window());
+    shown.update(|window, cx| window.draw(cx).clear(cx));
+    // Through every stop and round again.
+    for _ in 0..12 {
+        visit_next(shown);
+    }
+    settled(&cx, &docs);
+    let clean = cx.update(|app| {
+        let tab = docs.read(app).active_tab().expect("the tab");
+        tab.view.read(app).edited()
+    });
+    assert_eq!(clean, 0, "no field wrote anything");
+}
+
+/// Moves on to the next stop and paints it.
+fn visit_next(shown: &mut VisualTestContext) {
+    shown.update(|window, cx| window.focus_next(cx));
+    shown.update(|window, cx| window.draw(cx).clear(cx));
+    shown.run_until_parked();
 }

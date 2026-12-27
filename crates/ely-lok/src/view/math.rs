@@ -8,7 +8,7 @@ use super::input::Input;
 /// The user opened the selected formula.
 pub struct FormulaOpened;
 
-/// A sheet's selected object was double-clicked.
+/// A sheet's selected chart was double-clicked.
 pub struct ChartOpened;
 
 impl EventEmitter<FormulaOpened> for LokView {}
@@ -21,6 +21,7 @@ const ESCAPE: i32 = 1281;
 #[derive(Default)]
 pub(super) struct Math {
     selected: bool,
+    chart: bool,
     in_place: bool,
     opened: u64,
     held: bool,
@@ -39,9 +40,9 @@ impl LokView {
         self.shows_formula() && self.twice_on_object(event)
     }
 
-    /// Whether a left press opens a sheet's selected object.
+    /// Whether a left press opens a sheet's selected chart.
     pub(super) fn opens_chart(&mut self, event: &MouseDownEvent) -> bool {
-        self.math.opening = self.doc.is_sheet() && self.twice_on_object(event);
+        self.math.opening = self.math.chart && self.doc.is_sheet() && self.twice_on_object(event);
         self.math.opening
     }
 
@@ -55,7 +56,8 @@ impl LokView {
         let Some((x, y, w, h)) = self.graphic else {
             return false;
         };
-        let (left, top) = self.tile_point(event.position);
+        // The frame is in print twips.
+        let (left, top) = self.doc_point(event.position);
         event.button == MouseButton::Left
             && event.click_count > 1
             && event.modifiers == Modifiers::none()
@@ -70,6 +72,7 @@ impl LokView {
         let asked = opened != self.math.opened;
         self.math = Math {
             selected,
+            chart: batch.chart,
             in_place,
             opened,
             held: batch.held,

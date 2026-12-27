@@ -551,7 +551,7 @@ fn new_chart_kinds_read_back_and_undo() {
 }
 
 /// The sparkline in `cell`.
-fn spark_in(worker: &mut Worker, doc: &Doc, cell: &str) -> Option<(String, String)> {
+pub(super) fn spark_in(worker: &mut Worker, doc: &Doc, cell: &str) -> Option<(String, String)> {
     worker.run(doc, "cell.goto", &[cell]).expect("the cell");
     let read = worker.values(doc, sheet::SPARKLINE).expect("reads");
     let spark = sheet::sparkline(&read).expect("parses")?;

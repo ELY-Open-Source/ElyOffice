@@ -599,4 +599,7 @@ fn style_shortcuts_115_borders_flow_and_used_styles_work() {
         props.read(app).state(".uno:StyleApply", app).as_deref() == Some("Default Paragraph Style")
             && used(app) == ["Standard"]
     });
+    // Undo is an edit like any other.
+    run(&mut cx, &props, "edit.undo", &[]);
+    settle(&cx, |app| used(app) == ["Heading 1"]);
 }

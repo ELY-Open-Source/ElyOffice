@@ -124,7 +124,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.insert.page_count", "ページ数"),
     ("doc.insert.page_of_count", "X / Y ページ"),
     ("doc.insert.symbol", "記号…"),
-    ("doc.insert.formatting_mark", "書式記号"),
+    ("doc.insert.formatting_mark", "特殊文字"),
     ("doc.insert.nbsp", "ノーブレークスペース"),
     ("doc.insert.nbhyphen", "ノーブレークハイフン"),
     ("doc.insert.soft_hyphen", "任意ハイフン"),

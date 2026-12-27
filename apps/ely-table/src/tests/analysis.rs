@@ -205,20 +205,32 @@ fn a_double_click_opens_the_selected_chart() {
             Some(Dialog::Chart { chart: Some(_), .. })
         )
     });
-    // With the chart gone it is the cell's own.
+    // With the chart gone it is the shape's own.
     update(&mut cx, &book, |book, _| book.dialog = None);
     run(&mut cx, &book, "edit.undo", &[]);
     settle(&cx, |app| view_of(app, &book).graphic().is_none());
+    run(&mut cx, &book, "draw.shape", &["rectangle", "true"]);
+    settle(&cx, |app| view_of(app, &book).graphic().is_some());
+    frames(&mut shown);
+    let at = shown.update(|_, app| {
+        let view = view_of(app, &book);
+        let (x, y, w, h) = view.graphic().expect("the shape is selected");
+        view.origin() + view.place((x + w / 2, y + h / 2))
+    });
     let opened = std::rc::Rc::new(std::cell::Cell::new(false));
     let saw = opened.clone();
     let view = cx.update(|app| book.read(app).active_tab().expect("a tab").view.clone());
     cx.update(|app| app.subscribe(&view, move |_, _: &ely_lok::ChartOpened, _| saw.set(true)))
         .detach();
     for count in [1, 2] {
-        shown.simulate_event(press(count));
-        shown.simulate_event(release(count));
+        let (mut down, mut up) = (press(count), release(count));
+        (down.position, up.position) = (at, at);
+        shown.simulate_event(down);
+        shown.simulate_event(up);
     }
-    assert!(!opened.get(), "nothing selected opens nothing");
+    // Its text is edited: the frame goes.
+    settle(&cx, |app| view_of(app, &book).graphic().is_none());
+    assert!(!opened.get(), "a shape opens no chart dialog");
 }
 
 /// The active tab's view.

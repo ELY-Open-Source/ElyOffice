@@ -88,15 +88,15 @@ pub fn valid_name(name: &str) -> bool {
     name.chars().all(|c| c.is_alphanumeric() || c == '_') && !cell_name(name)
 }
 
-/// The next unused `TableN`.
-pub fn next_name(tables: &[Table]) -> String {
+/// The next `TableN` no table and no workbook name has.
+pub fn next_name(tables: &[Table], names: &[super::Name]) -> String {
+    let global = names.iter().filter(|name| name.scope.is_empty());
+    let taken: Vec<&str> = (tables.iter().map(|table| table.name.as_str()))
+        .chain(global.map(|name| name.name.as_str()))
+        .collect();
     (1..)
         .map(|n| format!("Table{n}"))
-        .find(|name| {
-            !tables
-                .iter()
-                .any(|table| table.name.eq_ignore_ascii_case(name))
-        })
+        .find(|name| !taken.iter().any(|taken| taken.eq_ignore_ascii_case(name)))
         .unwrap_or_else(|| "Table1".into())
 }
 
@@ -173,7 +173,16 @@ mod tests {
             headers: vec!["Item".into(), "Amount".into()],
             filter: true,
         }];
-        assert_eq!(next_name(&found), "Table2");
+        assert_eq!(next_name(&found, &[]), "Table2");
+        let named = |name: &str, scope: &str| crate::sheet::Name {
+            name: name.into(),
+            scope: scope.into(),
+            formula: String::new(),
+            range: String::new(),
+            broken: false,
+        };
+        let names = [named("TABLE2", ""), named("Table3", "S")];
+        assert_eq!(next_name(&found, &names), "Table3");
         assert_eq!(found[0].span(), "S!A1:B3");
     }
 }

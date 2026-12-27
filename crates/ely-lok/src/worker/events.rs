@@ -47,6 +47,7 @@ fn pack_events(batch: Events) -> Vec<u8> {
         .u64(batch.object as u64)
         .u64(batch.cropping as u64)
         .u64(batch.formula as u64)
+        .u64(batch.chart as u64)
         .u64(batch.in_place as u64)
         .u64(batch.opened)
         .u64(batch.held as u64);

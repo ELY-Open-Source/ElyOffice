@@ -98,6 +98,13 @@ fn insert_actions_and_object_size_land() {
             crate::actions::Dialog::Section { over }
         });
         docs.insert_section(&over, cx);
+    });
+    // Its name is read first: a table would overtake.
+    let name = cx.update(|app| Docs::text(app, "doc.section.name", &[("n", "2")]));
+    settle(&cx, |app| {
+        props.read(app).state(".uno:PageStyleName", app).as_deref() == Some(&*name)
+    });
+    with_window(&mut cx, &docs, |docs, _, cx| {
         let over =
             crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table {
                 columns: 3.0,

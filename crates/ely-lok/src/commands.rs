@@ -36,6 +36,8 @@ pub enum Arg {
     Fixed(&'static str, &'static str, &'static str),
     /// A border edge and its validity bit; see [`edges::edge_json`].
     Edge(&'static str, i64),
+    /// A border edge as text; the command reads it itself.
+    Side(&'static str),
 }
 
 /// How the worker confirms the kernel did the command.
@@ -344,6 +346,10 @@ impl Command {
                 Arg::Points(name) => (name, "float"),
                 Arg::Int(name, kind, _, _) => (name, *kind),
                 Arg::Bool(name) => (name, "boolean"),
+                Arg::Side(name) => {
+                    edges::edge_json(name, value)?;
+                    (name, "string")
+                }
                 Arg::Line(..) | Arg::Fixed(..) => unreachable!("fixed args take no value"),
                 Arg::Edge(name, bit) => {
                     if *value != "keep" {

@@ -43,6 +43,9 @@ use gpui::{
 use crate::docs::Docs;
 pub use bar::Bar;
 
+/// How long edits rest before used styles are read.
+const EDITS_PAUSE: std::time::Duration = std::time::Duration::from_millis(800);
+
 /// The active document the panel edits.
 struct Shown {
     view: Entity<LokView>,
@@ -64,6 +67,9 @@ pub struct Props {
     unlisted: Option<String>,
     /// Re-read the styles once input lands.
     reload: bool,
+    /// The edits seen; the read of used styles after.
+    edited: u64,
+    counting: Option<gpui::Task<()>>,
     /// The family a new style goes to: "1" or "2".
     naming: Option<&'static str>,
     /// Which paragraph styles the style pickers show.
@@ -87,6 +93,8 @@ impl Props {
             fonts: Vec::new(),
             unlisted: None,
             reload: false,
+            edited: 0,
+            counting: None,
             naming: None,
             style_filter: styles::StyleFilter::Common,
             border_line: borders::Line::default(),
@@ -109,7 +117,10 @@ impl Props {
         let Some((view, doc)) = tab else {
             return;
         };
+        self.edited = view.read(cx).edited();
+        self.counting = None;
         let observe = cx.subscribe(view, |props, view, _: &Reported, cx| {
+            props.count_later(view.read(cx).edited(), cx);
             if props.reload && view.read(cx).settled() {
                 props.reload = false;
                 props.read_styles(cx);
@@ -243,6 +254,32 @@ impl Props {
     /// Re-reads the styles in use after one was applied.
     pub fn style_applied(&mut self) {
         self.reload |= self.style_filter == styles::StyleFilter::InUse;
+    }
+
+    /// Reads the styles in use again once edits pause.
+    fn count_later(&mut self, edited: u64, cx: &mut Context<Self>) {
+        if self.edited == edited {
+            return;
+        }
+        self.edited = edited;
+        if self.style_filter != styles::StyleFilter::InUse {
+            return;
+        }
+        // The read takes the whole body: typing must not wait.
+        self.counting = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(EDITS_PAUSE).await;
+            this.update(cx, |props, cx| {
+                let Some(shown) = &props.shown else {
+                    return;
+                };
+                if shown.view.read(cx).settled() {
+                    props.read_styles(cx);
+                } else {
+                    props.reload = true;
+                }
+            })
+            .ok();
+        }));
     }
 
     /// Sends one table command to the shown document.

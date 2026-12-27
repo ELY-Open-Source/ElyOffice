@@ -207,15 +207,15 @@ pub(super) const ROWS: &[Command] = &[
         ],
         Check::Undoable,
     ),
-    // Each edge: keep, none, or style:width:color; bits from boxitem.hxx.
+    // Each edge: keep, none, or style:width:color.
     command(
         "paragraph.border",
-        ".uno:BorderOuter",
+        ".uno:ElyParaBorder",
         &[
-            Arg::Edge("BorderOuter.LeftBorder", 0x04),
-            Arg::Edge("BorderOuter.RightBorder", 0x08),
-            Arg::Edge("BorderOuter.TopBorder", 0x01),
-            Arg::Edge("BorderOuter.BottomBorder", 0x02),
+            Arg::Side("Left"),
+            Arg::Side("Right"),
+            Arg::Side("Top"),
+            Arg::Side("Bottom"),
         ],
         Check::Undoable,
     ),

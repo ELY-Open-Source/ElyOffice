@@ -300,11 +300,126 @@ fn a_table_takes_a_name_and_can_be_renamed() {
         sheet::read_tables(&mut worker, &doc).expect("the tables")[0].name,
         "Costs"
     );
+    let formula = |worker: &mut Worker| {
+        worker.run(&doc, "cell.set", &["S!B2", "20"]).expect("new");
+        let (text, formula) = both(worker, &doc, "S!D2");
+        worker.run(&doc, "edit.undo", &[]).expect("back to 10");
+        assert_eq!(text, "45", "{formula} still follows the cells");
+        formula
+    };
+    assert_eq!(formula(&mut worker), "=SUM(Costs[Amount])");
     worker.run(&doc, "edit.undo", &[]).expect("undoes");
     assert_eq!(
         sheet::read_tables(&mut worker, &doc).expect("the tables")[0].name,
         "Sales"
     );
+    assert_eq!(formula(&mut worker), "=SUM(Sales[Amount])");
+}
+
+/// The shown text and the formula of `address`.
+fn both(worker: &mut Worker, doc: &Doc, address: &str) -> (String, String) {
+    let read = worker
+        .values(doc, &sheet::cell_at_query(address))
+        .expect("the cell");
+    let cell = sheet::cell_at(&read).expect("parses");
+    (cell.text, cell.input)
+}
+
+#[test]
+fn a_renamed_table_keeps_its_references_through_xlsx() {
+    if skip() {
+        return;
+    }
+    let (dir, mut worker, doc) = open_book(&book());
+    worker
+        .run(&doc, "table.style", &["A1:B3", STYLE, "", "Sales"])
+        .expect("formats");
+    worker
+        .run(&doc, "cell.set", &["S!D2", "=SUM(Sales[Amount])"])
+        .expect("the sum");
+    worker
+        .run(&doc, "table.rename", &["Sales", "Costs"])
+        .expect("renames");
+    let xlsx = dir.path().join("renamed.xlsx");
+    doc.save_as(&mut worker, &crate::file_url(&xlsx), "xlsx")
+        .expect("saves xlsx");
+    let again = worker.load(&crate::file_url(&xlsx)).expect("reloads");
+    let tables = sheet::read_tables(&mut worker, &again).expect("the tables");
+    assert_eq!(tables[0].name, "Costs");
+    assert_eq!(tables[0].headers, ["Item", "Amount"]);
+    worker
+        .run(&again, "cell.set", &["S!B2", "20"])
+        .expect("a new amount");
+    let (text, formula) = both(&mut worker, &again, "S!D2");
+    assert_eq!(text, "45", "{formula}");
+}
+
+#[test]
+fn a_doubled_or_empty_header_names_its_own_column() {
+    if skip() {
+        return;
+    }
+    let rows = sparse(&["Amount", "Amount", ""]);
+    let (_dir, mut worker, doc) = open_book(&sheet_of(&rows));
+    let numbers = r#"[["1","10","100"],["2","20","200"]]"#;
+    worker
+        .run(&doc, "range.set", &["S!A2:C3", numbers])
+        .expect("the numbers");
+    worker
+        .run(&doc, "table.style", &["A1:C3", STYLE, "", "Sales"])
+        .expect("formats");
+    let table = sheet::read_tables(&mut worker, &doc)
+        .expect("the tables")
+        .remove(0);
+    assert_eq!(table.headers.len(), 3, "{:?}", table.headers);
+    for (header, want) in table.headers.iter().zip(["3", "30", "300"]) {
+        let sum = format!("=SUM({})", sheet::reference(&table.name, header));
+        worker
+            .run(&doc, "cell.set", &["S!E2", &sum])
+            .expect("the sum");
+        assert_eq!(shown(&mut worker, &doc, "S!E2"), want, "{sum}");
+    }
+}
+
+#[test]
+fn a_table_named_by_itself_passes_defined_names_by() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&book());
+    worker
+        .run(&doc, "names.define", &["Table1", "$S.$B$2", ""])
+        .expect("a workbook name");
+    worker
+        .run(&doc, "table.style", &["A1:B3", STYLE, "", ""])
+        .expect("formats");
+    let tables = sheet::read_tables(&mut worker, &doc).expect("the tables");
+    assert_eq!(tables[0].name, "Table2");
+}
+
+#[test]
+fn a_table_on_protected_cells_keeps_its_name() {
+    if skip() {
+        return;
+    }
+    let two = book().replace(
+        "</office:spreadsheet>",
+        "<table:table table:name=\"T\"/></office:spreadsheet>",
+    );
+    let (_dir, mut worker, doc) = open_book(&two);
+    worker
+        .run(&doc, "table.style", &["A1:B3", STYLE, "", "Sales"])
+        .expect("formats");
+    worker
+        .run(&doc, "sheet.protect", &[&sheet::protect_json("pw", &[])])
+        .expect("protects");
+    worker.run(&doc, "cell.goto", &["T!A1"]).expect("leaves");
+    let refused = worker
+        .run(&doc, "table.rename", &["Sales", "Costs"])
+        .expect_err("its cells are protected");
+    assert!(crate::is_refused(&refused), "{refused}");
+    let tables = sheet::read_tables(&mut worker, &doc).expect("the tables");
+    assert_eq!(tables[0].name, "Sales");
 }
 
 /// The workbook saved as flat XML.

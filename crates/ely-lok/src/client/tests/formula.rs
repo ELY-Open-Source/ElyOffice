@@ -546,6 +546,14 @@ fn each_step_of_a_formula_keeps_its_result() {
         entered(&mut worker, &doc, "D1", formula);
         assert_eq!(steps(&mut worker, &doc, "D1"), want, "{formula}");
     }
+    // An empty cell has no text: ISBLANK(0) is another test.
+    entered(&mut worker, &doc, "A2", "7");
+    entered(&mut worker, &doc, "A3", "7");
+    entered(&mut worker, &doc, "D1", "=IF(ISBLANK(C1),A2,A3)");
+    let through = ["=IF(1,A2,A3)", "=IF(1,7,A3)", "=IF(1,7,7)", "=7"];
+    assert_eq!(steps(&mut worker, &doc, "D1"), through);
+    entered(&mut worker, &doc, "D1", "=IF(ISREF(A1),A2,A3)");
+    assert_eq!(steps(&mut worker, &doc, "D1"), through);
     // Another number each time: one step to the cell's own.
     let shown = entered(&mut worker, &doc, "D1", "=RAND()+A1");
     let last = steps(&mut worker, &doc, "D1");

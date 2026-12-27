@@ -62,6 +62,8 @@ pub struct Events {
     pub cropping: bool,
     /// The selected object is a formula.
     pub formula: bool,
+    /// The selected object is a chart.
+    pub chart: bool,
     /// The kernel edits the selected object in place.
     pub in_place: bool,
     /// Bumps when the user opens the selected formula.
@@ -195,7 +197,7 @@ fn graphic_in(batch: &mut Events, writer: bool, text: &str) {
         // Writer keeps the object selected and says no more.
         if !writer {
             (batch.object, batch.graphic) = (false, None);
-            (batch.cropping, batch.formula) = (false, false);
+            (batch.cropping, batch.formula, batch.chart) = (false, false, false);
         }
         return;
     }
@@ -214,6 +216,7 @@ fn graphic_in(batch: &mut Events, writer: bool, text: &str) {
         return;
     }
     batch.formula = frame.is_some() && text.contains("\"isMathObject\": true");
+    batch.chart = frame.is_some() && text.contains("\"isChart\": true");
     batch.in_place &= frame.is_some();
 }
 

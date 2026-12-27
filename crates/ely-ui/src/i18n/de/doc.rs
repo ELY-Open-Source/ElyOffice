@@ -130,7 +130,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("doc.insert.page_count", "Seitenanzahl"),
     ("doc.insert.page_of_count", "Seite X von Y"),
     ("doc.insert.symbol", "Sonderzeichen…"),
-    ("doc.insert.formatting_mark", "Formatierungszeichen"),
+    ("doc.insert.formatting_mark", "Trenn- und Leerzeichen"),
     ("doc.insert.nbsp", "Geschütztes Leerzeichen"),
     ("doc.insert.nbhyphen", "Geschützter Bindestrich"),
     ("doc.insert.soft_hyphen", "Bedingter Trennstrich"),

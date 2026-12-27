@@ -67,10 +67,13 @@ impl Book {
         let name = cx.new(|cx| TextInput::new(window, cx));
         self.ask_in(
             id,
-            sheet::read_tables,
+            |worker, doc| {
+                let names = sheet::names(&worker.values(doc, sheet::NAMES)?)?;
+                Ok(sheet::next_name(&sheet::read_tables(worker, doc)?, &names))
+            },
             move |book, read, _, cx| {
                 let next = match read {
-                    Ok(tables) => sheet::next_name(&tables),
+                    Ok(next) => next,
                     Err(error) => return book.engine_failed(&error.to_string(), cx),
                 };
                 name.update(cx, |name, cx| name.set_placeholder(next, cx));

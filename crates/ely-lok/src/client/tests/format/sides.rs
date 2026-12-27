@@ -81,3 +81,90 @@ fn one_side_set_leaves_each_paragraph_its_others() {
     holds(&xml, "fo:margin-top", 0.1, 0.0);
     holds(&xml, "fo:margin-bottom", 0.2, 0.3);
 }
+
+/// The saved line of `edge` on the paragraph reading `text`.
+fn line(xml: &str, text: &str, edge: &str) -> Option<String> {
+    let before = &xml[..xml.find(&format!(">{text}<")).expect("the paragraph")];
+    let style = before.rsplit("text:style-name=\"").next().expect("a style");
+    let style = style_of(xml, style.split('"').next().expect("its name"));
+    // Four equal sides save as one.
+    [format!("fo:border-{edge}=\""), "fo:border=\"".into()]
+        .iter()
+        .find_map(|name| style.split(name.as_str()).nth(1))
+        .and_then(|rest| rest.split('"').next())
+        .filter(|line| *line != "none")
+        .map(str::to_string)
+}
+
+#[test]
+fn one_border_line_leaves_each_paragraph_its_others() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(TWO);
+    let mut draw = |values: [&str; 4], file: &str| {
+        worker
+            .run(&doc, "paragraph.border", &values)
+            .unwrap_or_else(|error| panic!("{values:?}: {error}"));
+        saved(&dir, &mut worker, &doc, file)
+    };
+    // The cursor starts in Alpha.
+    let red = "0:35:16711680";
+    let xml = draw(["keep", "keep", red, "keep"], "top.fodt");
+    assert!(line(&xml, "Alpha", "top").is_some());
+    let xml = draw(["keep", "keep", "keep", "0:35:0"], "bottom.fodt");
+    let top = line(&xml, "Alpha", "top").expect("the top line stays");
+    assert!(top.contains("#ff0000"), "{top}");
+    let bottom = line(&xml, "Alpha", "bottom").expect("the bottom line lands");
+    assert!(bottom.contains("#000000"), "{bottom}");
+    assert_eq!(line(&xml, "Beta", "top"), None, "the other paragraph");
+    worker
+        .run(&doc, "edit.select_all", &[])
+        .expect("select all");
+    let mut draw = |values: [&str; 4], file: &str| {
+        worker
+            .run(&doc, "paragraph.border", &values)
+            .unwrap_or_else(|error| panic!("{values:?}: {error}"));
+        saved(&dir, &mut worker, &doc, file)
+    };
+    let xml = draw(["0:35:255", "keep", "keep", "keep"], "left.fodt");
+    for text in ["Alpha", "Beta"] {
+        assert!(line(&xml, text, "left").is_some(), "{text}");
+    }
+    assert!(line(&xml, "Alpha", "top").is_some(), "Alpha keeps its top");
+    assert_eq!(line(&xml, "Beta", "top"), None, "Beta gets no top");
+    let xml = draw(["none"; 4], "none.fodt");
+    for text in ["Alpha", "Beta"] {
+        for edge in ["left", "right", "top", "bottom"] {
+            assert_eq!(line(&xml, text, edge), None, "{text} {edge}");
+        }
+    }
+    worker.run(&doc, "edit.undo", &[]).expect("undo");
+    let xml = saved(&dir, &mut worker, &doc, "back.fodt");
+    assert!(line(&xml, "Beta", "left").is_some(), "one step back");
+    assert!(line(&xml, "Alpha", "bottom").is_some(), "one step back");
+}
+
+#[test]
+fn a_negative_left_indent_comes_back_after_hanging() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let out = TWO.replacen("fo:margin-left=\"1in\"", "fo:margin-left=\"-0.25in\"", 1);
+    let (dir, mut worker, doc) = open(&out);
+    for (twips, file, left, first) in [
+        ("720", "hang.fodt", 0.25, -0.5),
+        ("0", "flat.fodt", -0.25, 0.0),
+    ] {
+        worker
+            .run(&doc, "paragraph.indent_set", &["hanging", twips])
+            .expect("hanging");
+        let xml = saved(&dir, &mut worker, &doc, file);
+        for (name, want) in [("fo:margin-left", left), ("fo:text-indent", first)] {
+            let got = side(&xml, "Alpha", name);
+            assert!((got - want).abs() < 0.002, "{file} {name}: {got}");
+        }
+    }
+}

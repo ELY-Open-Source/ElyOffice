@@ -107,6 +107,7 @@ mod slide_text;
 mod slides;
 pub(crate) mod snapshot;
 mod spanned;
+mod sparklines;
 mod stop;
 mod stored_pictures;
 mod table_style;

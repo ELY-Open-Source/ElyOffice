@@ -1,0 +1,213 @@
+From: Ely Office
+Subject: Writer: a kit client draws one side of the paragraph's border
+
+BorderOuter takes a whole SvxBoxItem: it has no way to say that a side
+stays, so one new line drops the others, and four absent lines are no
+argument at all. .uno:ElyParaBorder takes Left, Right, Top and Bottom,
+each "keep", "none" or "style:width:color" in 1/100 mm. Each paragraph
+keeps its other lines and its distances; all are one undo step.
+
+"hanging" of .uno:ElyParaIndent also keeps a negative start: taking the
+hanging part back gives the left indent it began with.
+
+diff --git a/sfx2/source/control/unoctitm.cxx b/sfx2/source/control/unoctitm.cxx
+index c7812d6..a4b1b0b 100644
+--- a/sfx2/source/control/unoctitm.cxx
++++ b/sfx2/source/control/unoctitm.cxx
+@@ -1345,6 +1345,7 @@ const std::map<std::u16string_view, KitUnoCommand>& GetKitUnoCommandList()
+         { u"ParaSplit", { PayloadType::BooleanOrDisabledPayload, true } },
+         { u"BorderOuter", { PayloadType::BorderOuterPayload, true } },
+         { u"ElyFirstLineChars", { PayloadType::StringPayload, true } },
++        { u"ElyParaBorder", { PayloadType::EnabledPayload, true } },
+         { u"ElyParaIndent", { PayloadType::StringPayload, true } },
+         { u"ElyListLevels", { PayloadType::StringPayload, true } },
+         { u"ElyNumberFrom", { PayloadType::StringPayload, true } },
+diff --git a/sw/inc/cmdid.h b/sw/inc/cmdid.h
+index 862c38e..eda63b3 100644
+--- a/sw/inc/cmdid.h
++++ b/sw/inc/cmdid.h
+@@ -524,6 +524,8 @@ class SwUINumRuleItem;
+ #define FN_ELY_NUMBER_FORMAT                (FN_FORMAT2 + 131)
+ // Ely: one side of the indent or spacing, twips.
+ #define FN_ELY_PARA_INDENT                  (FN_FORMAT2 + 132)
++// Ely: the paragraph's border lines, side by side.
++#define FN_ELY_PARA_BORDER                  (FN_FORMAT2 + 133)
+ 
+ #define FN_TABLE_RELATIVE_WIDTH             (FN_FORMAT2 + 147)  /* UNO */
+ #define FN_TABLE_WIDTH                      (FN_FORMAT2 + 148)  /* UNO */
+diff --git a/sw/sdi/_textsh.sdi b/sw/sdi/_textsh.sdi
+index f0c479c..9960d6a 100644
+--- a/sw/sdi/_textsh.sdi
++++ b/sw/sdi/_textsh.sdi
+@@ -1350,6 +1350,12 @@ interface BaseText
+         StateMethod = GetAttrState ;
+         DisableFlags="SfxDisableFlags::SwOnProtectedCursor";
+     ]
++    FN_ELY_PARA_BORDER
++    [
++        ExecMethod = ExecParaAttr ;
++        StateMethod = NoState ;
++        DisableFlags="SfxDisableFlags::SwOnProtectedCursor";
++    ]
+     FN_ELY_PARA_INDENT
+     [
+         ExecMethod = ExecParaAttr ;
+diff --git a/sw/sdi/swriter.sdi b/sw/sdi/swriter.sdi
+index c27b6a3..54ff87a 100644
+--- a/sw/sdi/swriter.sdi
++++ b/sw/sdi/swriter.sdi
+@@ -5537,6 +5537,23 @@ SfxStringItem ElyFirstLineChars FN_ELY_FIRST_LINE_CHARS
+     GroupId = SfxGroupId::Format;
+ ]
+ 
++SfxVoidItem ElyParaBorder FN_ELY_PARA_BORDER
++(SfxStringItem Left FN_PARAM_1, SfxStringItem Right FN_PARAM_2, SfxStringItem Top FN_PARAM_3, SfxStringItem Bottom FN_PARAM_4)
++[
++    AutoUpdate = FALSE,
++    FastCall = FALSE,
++    ReadOnlyDoc = FALSE,
++    Toggle = FALSE,
++    Container = FALSE,
++    RecordAbsolute = FALSE,
++    RecordPerSet;
++
++    AccelConfig = FALSE,
++    MenuConfig = FALSE,
++    ToolBoxConfig = FALSE,
++    GroupId = SfxGroupId::Format;
++]
++
+ SfxStringItem ElyParaIndent FN_ELY_PARA_INDENT
+ (SfxStringItem Side FN_PARAM_1, SfxInt32Item Value FN_PARAM_2)
+ [
+diff --git a/sw/source/uibase/shells/txtattr.cxx b/sw/source/uibase/shells/txtattr.cxx
+index 3bc93bb..8c17526 100644
+--- a/sw/source/uibase/shells/txtattr.cxx
++++ b/sw/source/uibase/shells/txtattr.cxx
+@@ -27,6 +27,9 @@
+ #include <sfx2/bindings.hxx>
+ #include <sfx2/request.hxx>
+ #include <sfx2/viewfrm.hxx>
++#include <com/sun/star/table/BorderLine2.hpp>
++#include <editeng/borderline.hxx>
++#include <editeng/boxitem.hxx>
+ #include <editeng/autodiritem.hxx>
+ #include <editeng/fhgtitem.hxx>
+ #include <editeng/adjustitem.hxx>
+@@ -56,6 +59,7 @@
+ #include <ndtxt.hxx>
+ #include <pam.hxx>
+ #include <fmtcol.hxx>
++#include <o3tl/string_view.hxx>
+ 
+ #include <cmdid.h>
+ #include <globals.h>
+@@ -326,6 +330,20 @@ void SwTextShell::ExecCharAttrArgs(SfxRequest &rReq)
+     }
+ }
+ 
++/// Ely: every paragraph the selections touch.
++static std::vector<SwTextNode*> lcl_ElyParagraphs(SwWrtShell& rShell)
++{
++    std::vector<SwTextNode*> aNodes;
++    for (SwPaM& rPaM : rShell.GetCursor()->GetRingContainer())
++    {
++        const SwNodeOffset nEnd = rPaM.End()->GetNodeIndex();
++        for (SwNodeOffset n = rPaM.Start()->GetNodeIndex(); n <= nEnd; ++n)
++            if (SwTextNode* pNode = rShell.GetDoc()->GetNodes()[n]->GetTextNode())
++                aNodes.push_back(pNode);
++    }
++    return aNodes;
++}
++
+ void SwTextShell::ExecParaAttr(SfxRequest &rReq)
+ {
+     SvxAdjust eAdjst;
+@@ -469,6 +487,58 @@ SET_LINESPACE:
+             rReq.Done();
+             return;
+         }
++        case FN_ELY_PARA_BORDER:
++        {
++            // Ely: "keep", "none" or "style:width:color" for each side.
++            static constexpr std::pair<TypedWhichId<SfxStringItem>, SvxBoxItemLine> aSides[]
++                = { { TypedWhichId<SfxStringItem>(FN_PARAM_1), SvxBoxItemLine::LEFT },
++                    { TypedWhichId<SfxStringItem>(FN_PARAM_2), SvxBoxItemLine::RIGHT },
++                    { TypedWhichId<SfxStringItem>(FN_PARAM_3), SvxBoxItemLine::TOP },
++                    { TypedWhichId<SfxStringItem>(FN_PARAM_4), SvxBoxItemLine::BOTTOM } };
++            std::vector<std::pair<SvxBoxItemLine, std::optional<editeng::SvxBorderLine>>> aLines;
++            for (const auto& [nId, eLine] : aSides)
++            {
++                const SfxStringItem* pSide = rReq.GetArg<SfxStringItem>(nId);
++                if (!pSide)
++                    return;
++                const OUString& rText = pSide->GetValue();
++                if (rText == u"keep"_ustr)
++                    continue;
++                std::optional<editeng::SvxBorderLine> oLine;
++                if (rText != u"none"_ustr)
++                {
++                    sal_Int32 nAt = 0;
++                    css::table::BorderLine2 aWant;
++                    aWant.LineStyle = o3tl::toInt32(o3tl::getToken(rText, 0, ':', nAt));
++                    aWant.LineWidth = nAt < 0 ? 0 : o3tl::toInt32(o3tl::getToken(rText, 0, ':', nAt));
++                    aWant.Color = nAt < 0 ? 0 : o3tl::toInt32(o3tl::getToken(rText, 0, ':', nAt));
++                    aWant.OuterLineWidth = aWant.LineWidth;
++                    oLine.emplace();
++                    if (!SvxBoxItem::LineToSvxLine(aWant, *oLine, true))
++                        return;
++                }
++                aLines.emplace_back(eLine, oLine);
++            }
++            SwWrtShell& rShell = GetShell();
++            const std::vector<SwTextNode*> aNodes = lcl_ElyParagraphs(rShell);
++            rShell.StartAllAction();
++            rShell.StartUndo(SwUndoId::INSATTR);
++            for (SwTextNode* pNode : aNodes)
++            {
++                SwPaM aPaM(*pNode);
++                SfxItemSet aSet(SfxItemSet::makeFixedSfxItemSet<RES_BOX, RES_BOX>(GetPool()));
++                rShell.GetPaMAttr(&aPaM, aSet);
++                SvxBoxItem aBox(aSet.Get(RES_BOX));
++                for (const auto& [eLine, oLine] : aLines)
++                    aBox.SetLine(oLine ? &*oLine : nullptr, eLine);
++                aSet.Put(aBox);
++                rShell.SetAttrSet(aSet, SetAttrMode::DEFAULT, &aPaM);
++            }
++            rShell.EndUndo(SwUndoId::INSATTR);
++            rShell.EndAllAction();
++            rReq.Done();
++            return;
++        }
+         case FN_ELY_PARA_INDENT:
+         {
+             const SfxStringItem* pSide = rReq.GetArg<SfxStringItem>(FN_PARAM_1);
+@@ -499,14 +569,7 @@ SET_LINESPACE:
+             {
+                 // Ely: every paragraph keeps its own other values.
+                 SwWrtShell& rShell = GetShell();
+-                std::vector<SwTextNode*> aNodes;
+-                for (SwPaM& rPaM : rShell.GetCursor()->GetRingContainer())
+-                {
+-                    const SwNodeOffset nEnd = rPaM.End()->GetNodeIndex();
+-                    for (SwNodeOffset n = rPaM.Start()->GetNodeIndex(); n <= nEnd; ++n)
+-                        if (SwTextNode* pNode = rShell.GetDoc()->GetNodes()[n]->GetTextNode())
+-                            aNodes.push_back(pNode);
+-                }
++                const std::vector<SwTextNode*> aNodes = lcl_ElyParagraphs(rShell);
+                 const sal_Int32 nWanted = std::max<sal_Int32>(nTwips, 0);
+                 rShell.StartAllAction();
+                 rShell.StartUndo(SwUndoId::INSATTR);
+@@ -521,10 +584,8 @@ SET_LINESPACE:
+                         const sal_Int32 nLeft = aSides.Get(RES_MARGIN_TEXTLEFT).ResolveTextLeft({});
+                         const sal_Int32 nFirst
+                             = aSides.Get(RES_MARGIN_FIRSTLINE).ResolveTextFirstLineOffset({});
+-                        // The left indent without its hanging part.
+-                        sal_Int32 nBase = nLeft + std::min<sal_Int32>(nFirst, 0);
+-                        if (nLeft >= 0)
+-                            nBase = std::max<sal_Int32>(nBase, 0);
++                        // Where a hanging first line starts; negative stays.
++                        const sal_Int32 nBase = nLeft + std::min<sal_Int32>(nFirst, 0);
+                         SvxTextLeftMarginItem aLeft(RES_MARGIN_TEXTLEFT);
+                         aLeft.SetTextLeft(SvxIndentValue::twips(nBase + nWanted));
+                         SvxFirstLineIndentItem aFirst(RES_MARGIN_FIRSTLINE);

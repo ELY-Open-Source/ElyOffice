@@ -134,8 +134,12 @@ impl Book {
         let Some(id) = self.core.active() else {
             return self.warn_key("command.blocked.no_document", cx);
         };
+        self.page_in(id, cx);
+    }
+
+    fn page_in(&mut self, id: u64, cx: &mut Context<Self>) {
         if !self.settled(id, cx) {
-            return self.when_settled(id, |book, _, cx| book.ask_page(cx));
+            return self.when_settled(id, move |book, _, cx| book.page_in(id, cx));
         }
         self.ask_in(
             id,

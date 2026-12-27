@@ -105,6 +105,11 @@ fn rounded(value: f64, places: usize) -> f64 {
     (value * scale).round() / scale
 }
 
+/// The limits, widened to hold the document's own value.
+fn holding((min, max): (f64, f64), value: f64) -> (f64, f64) {
+    (min.min(value), max.max(value))
+}
+
 fn twips_of_cm(cm: f64) -> i32 {
     (cm * TWIPS_PER_CM).round() as i32
 }
@@ -370,6 +375,7 @@ impl Props {
             LineMode::AtLeast | LineMode::Exact => (1.0, 200.0, 1.0, 1),
         };
         let shown = live.map(|(mode, value)| line_spacing_args(mode, rounded(value, precision)));
+        let (min, max) = holding((min, max), rounded(value, precision));
         let field = NumberInput::new("doc-props-line-value", value)
             .label(Docs::text(cx, "doc.props.line_custom", &[]))
             .range(min, max)
@@ -399,7 +405,7 @@ impl Props {
     }
 
     /// Direct left, right or first-line indent in centimeters.
-    fn direct_indent_field(
+    pub(super) fn direct_indent_field(
         &self,
         side: &'static str,
         label_key: &str,
@@ -407,10 +413,11 @@ impl Props {
         cx: &Context<Self>,
     ) -> AnyElement {
         let cm = twips.map_or(0.0, |v| f64::from(v) / TWIPS_PER_CM);
+        let (min, max) = holding((-20.0, 20.0), rounded(cm, 2));
         let this = cx.entity();
         let field = NumberInput::new(SharedString::from(format!("doc-props-indent-{side}")), cm)
             .label(Docs::text(cx, label_key, &[]))
-            .range(-20.0, 20.0)
+            .range(min, max)
             .step(0.25)
             .precision(2)
             .size(ControlSize::Sm)
@@ -531,7 +538,7 @@ impl Props {
     }
 
     /// Space above or below, in points; editable when mixed.
-    fn spacing(&self, below: bool, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn spacing(&self, below: bool, cx: &Context<Self>) -> AnyElement {
         let mixed = self.state(SPACING, cx).as_deref() == Some(ely_lok::MIXED);
         let (upper, lower) = match self.pair(SPACING, cx) {
             Some(pair) => pair,
@@ -543,9 +550,11 @@ impl Props {
             true => ("doc-props-below", "doc.props.below", lower),
             false => ("doc-props-above", "doc.props.above", upper),
         };
-        let field = NumberInput::new(id, f64::from(mine) * 72.0 / 2540.0)
+        let points = f64::from(mine) * 72.0 / 2540.0;
+        let (min, max) = holding((0.0, 283.0), rounded(points, 1));
+        let field = NumberInput::new(id, points)
             .label(Docs::text(cx, label, &[]))
-            .range(0.0, 283.0)
+            .range(min, max)
             .step(1.0)
             .precision(1)
             .size(ControlSize::Sm)

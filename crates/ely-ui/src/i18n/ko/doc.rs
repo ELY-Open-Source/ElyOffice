@@ -127,7 +127,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.insert.page_count", "페이지 수"),
     ("doc.insert.page_of_count", "X / Y 페이지"),
     ("doc.insert.symbol", "기호…"),
-    ("doc.insert.formatting_mark", "서식 기호"),
+    ("doc.insert.formatting_mark", "특수 문자"),
     ("doc.insert.nbsp", "줄 바꿈 없는 공백"),
     ("doc.insert.nbhyphen", "줄 바꿈 없는 하이픈"),
     ("doc.insert.soft_hyphen", "선택적 하이픈"),

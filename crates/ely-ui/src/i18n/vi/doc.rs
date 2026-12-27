@@ -127,7 +127,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.insert.page_count", "Tổng số trang"),
     ("doc.insert.page_of_count", "Trang X / Y"),
     ("doc.insert.symbol", "Ký hiệu…"),
-    ("doc.insert.formatting_mark", "Dấu định dạng"),
+    ("doc.insert.formatting_mark", "Ký tự đặc biệt"),
     ("doc.insert.nbsp", "Khoảng trắng không ngắt"),
     ("doc.insert.nbhyphen", "Gạch nối không ngắt"),
     ("doc.insert.soft_hyphen", "Gạch nối tùy chọn"),

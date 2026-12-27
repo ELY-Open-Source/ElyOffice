@@ -316,8 +316,12 @@ impl Book {
             let text = Book::text(cx, "command.blocked.no_document", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
+        self.wizard_in(id, cx);
+    }
+
+    fn wizard_in(&mut self, id: u64, cx: &mut Context<Self>) {
         if !self.settled(id, cx) {
-            return self.when_settled(id, move |book, _, cx| book.ask_wizard(cx));
+            return self.when_settled(id, move |book, _, cx| book.wizard_in(id, cx));
         }
         self.ask_in(
             id,
@@ -351,11 +355,22 @@ impl Book {
 
     /// Loads one function into the open wizard.
     pub(crate) fn choose_function(&mut self, name: &str, cx: &mut Context<Self>) {
-        let Some(Dialog::Wizard { tab, .. }) = &self.dialog else {
+        let Some(Dialog::Wizard {
+            tab,
+            chosen,
+            detail,
+            args,
+            ..
+        }) = &mut self.dialog
+        else {
             return;
         };
         let tab = *tab;
         let name = name.to_string();
+        *chosen = name.clone();
+        *detail = None;
+        args.clear();
+        cx.notify();
         self.ask_in(
             tab,
             {
@@ -374,14 +389,17 @@ impl Book {
                     .iter()
                     .map(|_| cx.new(|cx| TextInput::new(window, cx)))
                     .collect();
+                // Another choice or wizard may have come since.
                 if let Some(Dialog::Wizard {
+                    tab: at,
                     chosen,
-                    detail: slot,
+                    detail: slot @ None,
                     args: fields,
                     ..
                 }) = &mut book.dialog
+                    && *at == tab
+                    && *chosen == name
                 {
-                    *chosen = detail.name.clone();
                     *slot = Some(detail);
                     *fields = args;
                 }
@@ -416,8 +434,12 @@ impl Book {
             let text = Book::text(cx, "command.blocked.no_document", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
+        self.evaluate_in(id, cx);
+    }
+
+    fn evaluate_in(&mut self, id: u64, cx: &mut Context<Self>) {
         if !self.settled(id, cx) {
-            return self.when_settled(id, move |book, _, cx| book.ask_evaluate(cx));
+            return self.when_settled(id, move |book, _, cx| book.evaluate_in(id, cx));
         }
         self.ask_in(
             id,
@@ -466,6 +488,7 @@ impl Book {
         let read = read.clone();
         let address = address.clone();
         let formula = step.formula.clone();
+        let asked = (read.clone(), address.clone(), formula.clone());
         self.ask_in(
             tab,
             move |worker, doc| {
@@ -478,6 +501,16 @@ impl Book {
                 )?)?))
             },
             move |book, read, _, cx| {
+                // Another evaluation may have opened since.
+                let due = matches!(
+                    &book.dialog,
+                    Some(Dialog::Evaluate { tab: at, read, address, step })
+                        if *at == tab
+                            && (read, address, &step.formula) == (&asked.0, &asked.1, &asked.2)
+                );
+                if !due {
+                    return log::info!("table: a formula step came too late");
+                }
                 let step = match read {
                     Ok(Some(step)) => step,
                     Ok(None) => {

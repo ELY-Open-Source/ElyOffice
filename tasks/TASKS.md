@@ -5089,6 +5089,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - “使用中”的样式只在选了该筛选时读正文，读失败即报错，不再当作空
     - “使用中”原来把正文里的样式名又转了一次，“正文”等内部名与英文界面名不同的样式不出现；改为直接用
     - 1.15 倍行距与分页开关去掉给旧内核的回退：内核与应用编号必须一致，用不上
+  - 第 1 轮审查打回 5 处（`tasks/reviews/R31-c-r1.md`），改在补丁 0269 与应用里，协议升到 18：
+    - 样式键：已随 R31.36 绑到文档画布，测试改为真按键
+    - 段落边框：新命令 `.uno:ElyParaBorder` 逐段逐边取“保留”“无”或新线，其余边与间距不动，整个选区一步撤销；`one_border_line_leaves_each_paragraph_its_others`
+    - 负左缩进：开关悬挂后退回原值；`a_negative_left_indent_comes_back_after_hanging`
+    - 超出输入框范围的原值：范围放宽到容得下它，离开输入框不改写；`leaving_a_field_keeps_a_value_past_its_limits`
+    - “使用中”的样式：撤销等改动停下 0.8 秒后重读，只在选了该筛选时读
 - [ ] R31.33 外部 PR #289（OmarGonD，2026-12-26T20:19Z，head 8547fc86，+1074 −21）：ElyTable 命名表格，保留筛选与结构化引用。补丁一份，原编 0260
   - 读过 diff（8547fc86），补丁可用，编为 0266。合并时要改：
     - 删掉给旧内核的回退 `tables_by_formula`：它在用户文档的末尾单元格写公式再撤销，且内核与应用编号必须一致，用不上；读表失败要报错，不当作 `Table1`
@@ -5098,6 +5104,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 合并时又查出：列名以 `'` 结尾（如 `5'`）时，内核把结尾的 `]` 误当转义，公式得 `Err:507`；`compiler.cxx` 改为数引号的奇偶，并进 0266
     - 新测试四条：`a_name_no_table_can_take_changes_no_cell`、`a_reference_to_a_header_with_brackets_computes`（旧内核上败）、`a_taken_table_name_is_refused_with_a_toast`、`names_and_references_follow_excel` 加例；ElyTable 整套 196 过、0 败
     - 顺手：`find.rs` 去掉第 1 批多出的一处 `expect`（`panics.py` 报出），行为不变，随本批送审
+  - 第 1 轮审查打回 4 处，改在补丁 0270：
+    - 改名沿用表格的内部编号，`[列名]` 引用随新名字，XLSX 往返后仍算得出；XML 映射的列也带过去（这一点没有测试）；`a_renamed_table_keeps_its_references_through_xlsx`
+    - 重复与空的列标题：列名取内核引用用的那份，唯一且不空。上游在末尾几列标题为空时漏补名字，一并修；`a_doubled_or_empty_header_names_its_own_column`
+    - 自动取名避开已定义名称，内核与应用同一判法；`a_table_named_by_itself_passes_defined_names_by`
+    - 受保护工作表上的表格不能从别的工作表改名；`a_table_on_protected_cells_keeps_its_name`
 - [ ] R31.34 外部 PR #294（OmarGonD，2026-12-26T21:47Z，head ebdd1547，+1419 −3）：ElyTable 函数向导与公式逐步求值。补丁一份，原编 0260；与 main 冲突
   - 读过 diff（ebdd1547），函数列表与向导可用，补丁编为 0267（接在 0266 之后重生成，两份都改 `supportsCommand`）。合并时要改：
     - 逐步求值会给错的中间值：引用一律先换成文字，`ROW(A1)`、`COUNTIF(A1:A3,">1")`、`SUBTOTAL` 会变成报错；区域里的空单元格写成 0，`AVERAGE` 就算错；`LET` 里的变量被单独拿去算得 `#NAME?`；返回引用的 `OFFSET`、`INDIRECT` 被压成一个值。改法：换完一步后重算整条，与单元格的结果不同就不取这一步，改取外一层的调用，直到整条；末步直接取单元格自己的结果（数组公式、`RAND`、`NOW` 也对）。试的次数设上限
@@ -5107,6 +5118,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已合入（本机，未审）：求值重写在补丁 0267 的 `elyformula.cxx`，每换一处就重算整条，结果与单元格相同才换，一步至多试 16 处，末步取单元格自己的结果；函数列表可滚动看全部；`table.formula.needs_kernel` 与 SKIP 兜底去掉，读失败照实报错
     - 测试：`each_step_of_a_formula_keeps_its_result`、`the_part_to_evaluate_is_named_before_it_is`、`the_wizard_lists_sum_and_let`、`let_calculates_and_lambda_does_not`、`the_formula_and_table_dialogs_draw`（四个新对话框各画一遍）；本机新内核上 ElyTable 整套 199 过、0 败、2 忽略，`ely-lok` 的公式、工作表与命令 107 过、0 败；clippy 零告警
     - 其后只改短了补丁与测试里的注释，内核随 0268 一起再编
+  - 第 1 轮审查打回 3 处：
+    - 错误的中间值：空单元格不换成文字，换一处时连它外面那层调用的值也要不变（补丁 0270）；`each_step_of_a_formula_keeps_its_result` 加例
+    - 等输入落地时切换标签：向导、求值只回到原来那个工作簿；“页面设置”“保护工作表”有同样的毛病，一并改；`a_dialog_asked_for_never_opens_on_another_workbook`
+    - 迟到的求值与函数详情：对不上当前对话框即丢弃；`a_late_step_leaves_a_newer_evaluation_alone`
 - [ ] R31.35 外部 PR #293（OmarGonD，2026-12-26T21:47Z，head bc5d382d，+1298 −16）：ElyTable 更多图表种类、迷你图与数据透视图。补丁一份，原编 0260；与 main 冲突
   - 读过 diff（bc5d382d），做法可用，补丁编为 0268。合并时要改：
     - 会改坏已有图表：改标题、图例也会重写“堆积”“百分比”，百分比堆积柱形、堆积面积图因此变样；只在种类真变了时才写
@@ -5119,6 +5134,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 上游内核另有两处撤销的毛病，一并修进 0268：撤销“删除迷你图”后数据区域是空的；插入撤销再重做后，重做的“修改”落在旧对象上。`sparklines_insert_change_and_delete` 走满整条撤销链，第一处在旧内核上败
     - 测：`ely-lok` 的分析与命令 22 过，ElyTable 202 过，`ely-office` 103 过，`ely-ui` 182 过，皆 0 败；整个工作区 clippy 零告警
     - 没做的：`ely-lok` 整套没在这份内核上跑，随第 2 批的全量测试一起跑
+  - 第 1 轮审查打回 5 处，改在补丁 0270 与 `view/math.rs`：
+    - 不带工作表名的地址落在当前工作表；`an_address_without_a_sheet_is_on_the_current_one`
+    - 覆盖已有迷你图先删后插，撤销即恢复原图；`undoing_one_put_over_others_brings_them_back`
+    - 同组有受保护的单元格时不许改类型；`a_group_with_a_protected_cell_keeps_its_kind`
+    - 双击：内核回报所选对象是不是图表，不是即不拦截；命中改用打印 twips，与选框同一单位；双击测试加形状一例
 
 第 3 批：ElyDoc 的菜单与工具栏：
 - [ ] R31.36 外部 PR #281（OmarGonD，2026-12-26T15:46Z，head 616942c3，+406 −37）：格式标记、开始工具栏、编辑、视图与审阅操作、Word 样式快捷键。格式标记与样式键同 #278 重复，编辑菜单与 #296 重复；去向见 R31.28
