@@ -1,0 +1,22 @@
+From: Ely Office
+Subject: editeng: a tile shows no marks for zero-width characters
+
+EditEngine paints U+200B and U+2060 as a gray box, U+200B with a small
+slash, whenever fields are marked, which is its default. Calc paints a
+cell through EditEngine when the cell has several looks or a word the
+spelling check marks, so a cell whose text ends in a zero-width space
+showed gray bars in Ely, and in no other program (#277). Under
+LibreOfficeKit the characters paint nothing. Fields keep their shading.
+
+--- a/editeng/source/editeng/impedit3.cxx
++++ b/editeng/source/editeng/impedit3.cxx
+@@ -3661,7 +3661,8 @@
+                                      * (U+200B ZERO WIDTH SPACE and U+2060 WORD
+                                      * JOINER) it is assumed to be not relevant
+                                      * for MarkUrlFields(). */
+-                                    if (maStatus.MarkNonUrlFields())
++                                    // Ely: tiles show no editing marks.
++                                    if (maStatus.MarkNonUrlFields() && !comphelper::LibreOfficeKit::isActive())
+                                     {
+                                         sal_Int32 nTmpIdx;
+                                         const sal_Int32 nTmpEnd = nTextStart + rTextPortion.GetLen();

@@ -116,6 +116,7 @@ mod unasked;
 mod widths;
 mod word;
 mod workbook;
+mod zero_width;
 mod zip;
 
 /// The pinned LibreOffice commit the build must report.
