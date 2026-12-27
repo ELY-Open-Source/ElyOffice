@@ -107,6 +107,13 @@ pub(super) const ROWS: &[Command] = &[
         &[],
         Check::Finished,
     ),
+    // Enters a cell being typed; elsewhere it does nothing.
+    command(
+        "edit.enter_typed",
+        ".uno:ElyEnterTyped",
+        &[],
+        Check::Finished,
+    ),
     command("format.grow", ".uno:Grow", &[], Check::Result),
     command("format.shrink", ".uno:Shrink", &[], Check::Result),
     command(

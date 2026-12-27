@@ -1,0 +1,319 @@
+From: Ely Office
+Subject: Calc: undone moves, merged cells on protected sheets, typed cells
+
+Undoing a move of cells gives sparklines outside them the ranges they
+read before. The move keeps its own record of those: the whole record
+that other undo steps keep would also put names and print ranges back.
+
+Rows and columns refused on a protected sheet leave merged cells there
+merged. They were parted whether locked or not, but joined again only
+if they could be edited.
+
+.uno:ElyEnterTyped enters the cell being typed and does nothing else,
+so what follows cannot cancel it.
+
+diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
+index 61205fb..8ba5b4c 100644
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -5597,6 +5597,20 @@ static void doc_postUnoCommand(LibreOfficeKitDocument* pThis, const char* pComma
+         return;
+     }
+ 
++    if (gImpl && aCommand == ".uno:ElyEnterTyped")
++    {
++        // Only Calc has the slot; it enters typed text only.
++        SfxDispatcher* pDispatcher = pViewShell->GetViewFrame().GetDispatcher();
++        const SfxSlot* pEnter = SfxSlotPool::GetSlotPool(&pViewShell->GetViewFrame()).GetUnoSlot(u"AcceptFormula"_ustr);
++        if (pDispatcher && pEnter && doc_getDocumentType(pThis) == LOK_DOCTYPE_SPREADSHEET)
++            pDispatcher->Execute(pEnter->GetSlotId(), SfxCallMode::SYNCHRON);
++        tools::JsonWriter aJson;
++        aJson.put("commandName", pCommand);
++        aJson.put("success", true);
++        pDocument->mpCallbackFlushHandlers[nView]->queue(LOK_CALLBACK_UNO_COMMAND_RESULT, aJson.finishAndGetAsOString());
++        return;
++    }
++
+     // handle potential interaction
+     if (gImpl && aCommand == ".uno:Save")
+     {
+diff --git a/sc/source/ui/docshell/docfunc.cxx b/sc/source/ui/docshell/docfunc.cxx
+index b8d9268..cecfa93 100644
+--- a/sc/source/ui/docshell/docfunc.cxx
++++ b/sc/source/ui/docshell/docfunc.cxx
+@@ -2249,7 +2249,8 @@ bool ScDocFunc::InsertCells( const ScRange& rRange, const ScMarkData* pTabMark,
+                     aRange.aStart.Col(), aRange.aStart.Row(),
+                     aRange.aEnd.Col(), aRange.aEnd.Row() );
+                 aMergeOption.maTabs.insert(aRange.aStart.Tab());
+-                MergeCells(aMergeOption, false, true, true);
++                // Parted above, locked or not: joined again the same way.
++                MergeCells(aMergeOption, false, true, true, false, false);
+             }
+             qIncreaseRange.pop_back();
+         }
+@@ -2305,7 +2306,7 @@ bool ScDocFunc::InsertCells( const ScRange& rRange, const ScMarkData* pTabMark,
+                     aRange.aEnd.Col(), aRange.aEnd.Row() );
+                 aMergeOption.maTabs.insert(aRange.aStart.Tab());
+                 // Put back as it was: no step to record.
+-                MergeCells(aMergeOption, false, false, true);
++                MergeCells(aMergeOption, false, false, true, false, false);
+                 qIncreaseRange.pop_back();
+             }
+ 
+@@ -2843,7 +2844,7 @@ bool ScDocFunc::DeleteCells( const ScRange& rRange, const ScMarkData* pTabMark,
+         if( !rDoc.HasAttrib( aRange, HasAttrFlags::Overlapped | HasAttrFlags::Merged ) )
+         {
+             ScCellMergeOption aMergeOption(aRange);
+-            MergeCells( aMergeOption, false, true, true );
++            MergeCells( aMergeOption, false, true, true, false, false );
+         }
+         qDecreaseRange.pop_back();
+     }
+@@ -3078,6 +3079,7 @@ bool ScDocFunc::MoveBlock( const ScRange& rSource, const ScAddress& rDestPos,
+     //  do it
+ 
+     ScDocumentUniquePtr pUndoDoc;
++    std::unique_ptr<ScSparklineRanges> pSparklines;
+ 
+     if (bRecord)
+     {
+@@ -3090,6 +3092,7 @@ bool ScDocFunc::MoveBlock( const ScRange& rSource, const ScAddress& rDestPos,
+ 
+         if (bCut)
+         {
++            pSparklines = std::make_unique<ScSparklineRanges>(rDoc);
+             rDoc.CopyToDocument( nStartCol, nStartRow, nStartTab, nEndCol, nEndRow, nEndTab,
+                                     nUndoFlags, false, *pUndoDoc );
+         }
+@@ -3176,7 +3179,8 @@ bool ScDocFunc::MoveBlock( const ScRange& rSource, const ScAddress& rDestPos,
+ 
+         rDocShell.GetUndoManager()->AddUndoAction(
+             std::make_unique<ScUndoDragDrop>(
+-                rDocShell, aUndoRange, aDestPos, bCut, std::move(pUndoDoc), bScenariosAdded));
++                rDocShell, aUndoRange, aDestPos, bCut, std::move(pUndoDoc), bScenariosAdded,
++                std::move(pSparklines)));
+     }
+ 
+     SCCOL nDestPaintEndCol = nDestEndCol;
+@@ -5067,7 +5071,7 @@ bool ScDocFunc::FillAuto( ScRange& rRange, const ScMarkData* pTabMark, FillDir e
+     return true;
+ }
+ 
+-bool ScDocFunc::MergeCells( const ScCellMergeOption& rOption, bool bContents, bool bRecord, bool bApi, bool bEmptyMergedCells /*=false*/ )
++bool ScDocFunc::MergeCells( const ScCellMergeOption& rOption, bool bContents, bool bRecord, bool bApi, bool bEmptyMergedCells /*=false*/, bool bCheckEditable /*=true*/ )
+ {
+     ScDocShellModificator aModificator( rDocShell );
+ 
+@@ -5094,7 +5098,7 @@ bool ScDocFunc::MergeCells( const ScCellMergeOption& rOption, bool bContents, bo
+     {
+ 
+         ScEditableTester aTester = ScEditableTester::CreateAndTestBlock(rDoc, rTab, nStartCol, nStartRow, nEndCol, nEndRow);
+-        if (!aTester.IsEditable())
++        if (bCheckEditable && !aTester.IsEditable())
+         {
+             if (!bApi)
+                 rDocShell.ErrorMessage(aTester.GetMessageId());
+diff --git a/sc/source/ui/inc/docfunc.hxx b/sc/source/ui/inc/docfunc.hxx
+index 9e925e9..3c6e92b 100644
+--- a/sc/source/ui/inc/docfunc.hxx
++++ b/sc/source/ui/inc/docfunc.hxx
+@@ -215,7 +215,8 @@ public:
+ 
+     SC_DLLPUBLIC bool
+                     MergeCells( const ScCellMergeOption& rOption, bool bContents,
+-                                        bool bRecord, bool bApi, bool bEmptyMergedCells = false );
++                                        bool bRecord, bool bApi, bool bEmptyMergedCells = false,
++                                        bool bCheckEditable = true );
+     bool            UnmergeCells( const ScRange& rRange, bool bRecord, ScUndoRemoveMerge* pUndoRemoveMerge );
+     SC_DLLPUBLIC bool
+                     UnmergeCells( const ScCellMergeOption& rOption, bool bRecord, ScUndoRemoveMerge* pUndoRemoveMerge );
+diff --git a/sc/source/ui/inc/refundo.hxx b/sc/source/ui/inc/refundo.hxx
+index 51be2a5..9b1c575 100644
+--- a/sc/source/ui/inc/refundo.hxx
++++ b/sc/source/ui/inc/refundo.hxx
+@@ -37,6 +37,23 @@ class ScAreaLinkSaveCollection;
+ class ScUnoRefList;
+ namespace sc { class Sparkline; }
+ 
++/// What every sparkline read, to give back by place.
++class ScSparklineRanges
++{
++    struct Entry
++    {
++        std::weak_ptr<sc::Sparkline> pSparkline;
++        ScAddress aPos;
++        ScRangeList aRanges;
++    };
++    std::vector<Entry> maEntries;
++
++public:
++    explicit ScSparklineRanges(ScDocument& rDoc);
++    void DeleteUnchanged();
++    void DoUndo(ScDocument& rDoc) const;
++};
++
+ class SC_DLLPUBLIC ScRefUndoData
+ {
+ private:
+@@ -48,14 +65,7 @@ private:
+     std::unique_ptr<ScChartListenerCollection>  pChartListenerCollection;
+     std::unique_ptr<ScAreaLinkSaveCollection>   pAreaLinks;
+     std::unique_ptr<ScUnoRefList> pUnoRefs;
+-    /// Where a sparkline was and the cells it read.
+-    struct SparklineData
+-    {
+-        std::weak_ptr<sc::Sparkline> pSparkline;
+-        ScAddress aPos;
+-        ScRangeList aRanges;
+-    };
+-    std::vector<SparklineData> maSparklines;
++    ScSparklineRanges maSparklines;
+ 
+ public:
+                 ScRefUndoData(ScDocument& rDoc );
+diff --git a/sc/source/ui/inc/undoblk.hxx b/sc/source/ui/inc/undoblk.hxx
+index eee8e49..417e0d0 100644
+--- a/sc/source/ui/inc/undoblk.hxx
++++ b/sc/source/ui/inc/undoblk.hxx
+@@ -28,6 +28,7 @@
+ #include <memory>
+ 
+ class ScDocShell;
++class ScSparklineRanges;
+ class ScOutlineTable;
+ class SvxSearchItem;
+ class SdrUndoAction;
+@@ -217,7 +218,8 @@ public:
+                     ScUndoDragDrop( ScDocShell& rNewDocShell,
+                                     const ScRange& rRange, const ScAddress& aNewDestPos, bool bNewCut,
+                                     ScDocumentUniquePtr pUndoDocument,
+-                                    bool bScenario );
++                                    bool bScenario,
++                                    std::unique_ptr<ScSparklineRanges> pSparklines );
+     virtual         ~ScUndoDragDrop() override;
+ 
+     virtual void    Undo() override;
+@@ -230,6 +232,8 @@ public:
+ private:
+     sal_uInt16 mnPaintExtFlags;
+     ScRangeList maPaintRanges;
++    /// Only for a move: what sparklines read before it.
++    std::unique_ptr<ScSparklineRanges> mpSparklines;
+ 
+     ScRange         aSrcRange;
+     ScRange         aDestRange;
+diff --git a/sc/source/ui/undo/refundo.cxx b/sc/source/ui/undo/refundo.cxx
+index 1ddb8f2..c673bfb 100644
+--- a/sc/source/ui/undo/refundo.cxx
++++ b/sc/source/ui/undo/refundo.cxx
+@@ -32,8 +32,40 @@
+ #include <Sparkline.hxx>
+ #include <SparklineList.hxx>
+ 
++ScSparklineRanges::ScSparklineRanges(ScDocument& rDoc)
++{
++    for (SCTAB nTab = 0; nTab < rDoc.GetTableCount(); ++nTab)
++    {
++        sc::SparklineList* pList = rDoc.GetSparklineList(nTab);
++        if (!pList)
++            continue;
++        for (auto const& pGroup : pList->getSparklineGroups())
++            for (auto const& pSparkline : pList->getSparklinesFor(pGroup))
++                maEntries.push_back({ pSparkline,
++                    ScAddress(pSparkline->getColumn(), pSparkline->getRow(), nTab),
++                    pSparkline->getInputRange() });
++    }
++}
++
++void ScSparklineRanges::DeleteUnchanged()
++{
++    std::erase_if(maEntries, [](auto const& rOne) {
++        const auto pSparkline = rOne.pSparkline.lock();
++        return pSparkline && pSparkline->getInputRange() == rOne.aRanges;
++    });
++}
++
++void ScSparklineRanges::DoUndo(ScDocument& rDoc) const
++{
++    // By place: another undo may have made it anew.
++    for (auto const& rOne : maEntries)
++        if (const auto pSparkline = rDoc.GetSparkline(rOne.aPos))
++            pSparkline->setInputRange(rOne.aRanges);
++}
++
+ ScRefUndoData::ScRefUndoData( ScDocument& rDoc ) :
+-    pPrintRanges(rDoc.CreatePrintRangeSaver())
++    pPrintRanges(rDoc.CreatePrintRangeSaver()),
++    maSparklines(rDoc)
+ {
+     const ScDBCollection* pOldDBColl = rDoc.GetDBCollection();
+     if (pOldDBColl && !pOldDBColl->empty())
+@@ -59,18 +91,6 @@ ScRefUndoData::ScRefUndoData( ScDocument& rDoc ) :
+ 
+     pAreaLinks = ScAreaLinkSaveCollection::CreateFromDoc(rDoc);     // returns NULL if empty
+ 
+-    for (SCTAB nTab = 0; nTab < rDoc.GetTableCount(); ++nTab)
+-    {
+-        sc::SparklineList* pList = rDoc.GetSparklineList(nTab);
+-        if (!pList)
+-            continue;
+-        for (auto const& pGroup : pList->getSparklineGroups())
+-            for (auto const& pSparkline : pList->getSparklinesFor(pGroup))
+-                maSparklines.push_back({ pSparkline,
+-                    ScAddress(pSparkline->getColumn(), pSparkline->getRow(), nTab),
+-                    pSparkline->getInputRange() });
+-    }
+-
+     rDoc.BeginUnoRefUndo();
+ }
+ 
+@@ -136,10 +156,7 @@ void ScRefUndoData::DeleteUnchanged( ScDocument& rDoc )
+             pAreaLinks.reset();
+     }
+ 
+-    std::erase_if(maSparklines, [](auto const& rOne) {
+-        const auto pSparkline = rOne.pSparkline.lock();
+-        return pSparkline && pSparkline->getInputRange() == rOne.aRanges;
+-    });
++    maSparklines.DeleteUnchanged();
+ 
+     if ( rDoc.HasUnoRefUndo() )
+     {
+@@ -188,10 +205,7 @@ void ScRefUndoData::DoUndo( ScDocument& rDoc, bool bUndoRefFirst )
+     if (pAreaLinks)
+         pAreaLinks->Restore( rDoc );
+ 
+-    // By place: another undo may have made it anew.
+-    for (auto const& rOne : maSparklines)
+-        if (const auto pSparkline = rDoc.GetSparkline(rOne.aPos))
+-            pSparkline->setInputRange(rOne.aRanges);
++    maSparklines.DoUndo(rDoc);
+ 
+     if ( pUnoRefs )
+         pUnoRefs->Undo( rDoc );
+diff --git a/sc/source/ui/undo/undoblk.cxx b/sc/source/ui/undo/undoblk.cxx
+index 4af6859..4ff08fe 100644
+--- a/sc/source/ui/undo/undoblk.cxx
++++ b/sc/source/ui/undo/undoblk.cxx
+@@ -1208,9 +1208,11 @@ bool ScUndoPaste::CanRepeat(SfxRepeatTarget& rTarget) const
+ 
+ ScUndoDragDrop::ScUndoDragDrop( ScDocShell& rNewDocShell,
+                     const ScRange& rRange, const ScAddress& aNewDestPos, bool bNewCut,
+-                    ScDocumentUniquePtr pUndoDocument, bool bScenario ) :
++                    ScDocumentUniquePtr pUndoDocument, bool bScenario,
++                    std::unique_ptr<ScSparklineRanges> pSparklines ) :
+     ScMoveUndo( rNewDocShell, std::move(pUndoDocument), nullptr ),
+     mnPaintExtFlags( 0 ),
++    mpSparklines( std::move(pSparklines) ),
+     aSrcRange( rRange ),
+     bCut( bNewCut ),
+     bKeepScenarioFlags( bScenario )
+@@ -1417,6 +1419,8 @@ void ScUndoDragDrop::Undo()
+ 
+         DoUndo(aDestRange);
+         DoUndo(aSrcRange);
++        if (mpSparklines)
++            mpSparklines->DoUndo(rDoc);
+ 
+         rDoc.BroadcastCells(aSrcRange, SfxHintId::ScDataChanged, false);
+     }

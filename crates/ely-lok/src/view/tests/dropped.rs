@@ -193,15 +193,18 @@ fn a_dropped_picture_never_paints_with_the_brush() {
 fn a_picture_dropped_while_a_cell_is_typed_keeps_the_text() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let picture = [path_of(png(dir.path(), "blue.png", [0, 0, 255, 255]))];
-    let Some((flat, _)) = dropped_with(
-        "typed.fods",
-        crate::client::tests::input::FODS,
-        (3000, 3000),
-        &picture,
-        Some("kept"),
-    ) else {
-        return eprintln!("SKIP: no pinned LOK build");
-    };
-    assert_eq!(flat.matches("<draw:image").count(), 1);
-    assert!(flat.contains("<text:p>kept</text:p>"), "the cell has it");
+    // On another cell, then on the one being typed.
+    for at in [(3000, 3000), (100, 100)] {
+        let Some((flat, _)) = dropped_with(
+            "typed.fods",
+            crate::client::tests::input::FODS,
+            at,
+            &picture,
+            Some("kept"),
+        ) else {
+            return eprintln!("SKIP: no pinned LOK build");
+        };
+        assert_eq!(flat.matches("<draw:image").count(), 1, "{at:?}");
+        assert!(flat.contains("<text:p>kept</text:p>"), "{at:?}: it is lost");
+    }
 }

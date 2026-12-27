@@ -3,7 +3,8 @@
 use super::analysis::{skip, spark_in, steps};
 use super::rules::row;
 use super::sheet::open_book;
-use crate::sheet;
+use super::{HANG, poll_until};
+use crate::{Events, Mouse, sheet};
 
 /// Sheets S and T, two columns of numbers each.
 fn book() -> String {
@@ -379,4 +380,99 @@ fn a_refused_row_leaves_merged_cells_and_redo() {
         saved.contains("number-rows-spanned=\"2\""),
         "A1:A2 is one cell"
     );
+}
+
+/// Cells dragged from inside their selection are moved.
+#[test]
+fn undoing_a_drag_gives_sparklines_their_cells_back() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&book());
+    worker
+        .run(&doc, "sparkline", &["insert", "E2", "A1:A3", "line"])
+        .expect("inserts");
+    let old = spark_in(&mut worker, &doc, "E2").expect("it is there");
+    let before = steps(&mut worker, &doc);
+    worker.run(&doc, "cell.goto", &["A1:A3"]).expect("A1:A3");
+    // Past the threshold inside A1, then to C1.
+    for (kind, x) in [
+        (0, 200),
+        (2, 500),
+        (2, 700),
+        (2, 3000),
+        (2, 3100),
+        (1, 3100),
+    ] {
+        let event = Mouse {
+            kind,
+            x,
+            y: 100,
+            count: 1,
+            buttons: 1,
+            modifiers: 0,
+        };
+        worker.post_mouse(&doc, event).expect("the event posts");
+    }
+    let mut now = before;
+    poll_until(&mut worker, &doc, &Events::default(), HANG, |_| true);
+    let end = std::time::Instant::now() + HANG;
+    while now == before && std::time::Instant::now() < end {
+        now = steps(&mut worker, &doc);
+    }
+    assert_eq!(now, before + 1, "the cells moved, as one step");
+    let moved = spark_in(&mut worker, &doc, "E2").expect("it stays");
+    assert!(moved.1.contains('C'), "it follows them: {moved:?}");
+    for _ in 0..2 {
+        worker.run(&doc, "edit.undo", &[]).expect("undoes");
+        assert_eq!(spark_in(&mut worker, &doc, "E2").as_ref(), Some(&old));
+        worker.run(&doc, "edit.redo", &[]).expect("redoes");
+        assert_eq!(spark_in(&mut worker, &doc, "E2").as_ref(), Some(&moved));
+    }
+}
+
+/// The merged cells are locked, yet rows may be added.
+#[test]
+fn rows_on_a_protected_sheet_leave_merged_cells() {
+    if skip() {
+        return;
+    }
+    let allow = ["selectLocked", "selectUnlocked", "insertRows"].map(String::from);
+    let protect = sheet::protect_json("pw", &allow);
+    for full in [true, false] {
+        let (dir, mut worker, doc) = open_book(&book());
+        worker.run(&doc, "cell.goto", &["A1:A3"]).expect("A1:A3");
+        worker.run(&doc, "cells.merge", &["false"]).expect("merges");
+        if full {
+            worker
+                .run(&doc, "sparkline", &["insert", "E1048576", "A4:B4", "line"])
+                .expect("inserts");
+        }
+        // The kernel offers new rows only from unlocked cells.
+        worker.run(&doc, "cell.goto", &["B2"]).expect("B2");
+        worker.run(&doc, "cells.lock", &["false"]).expect("unlocks");
+        worker
+            .run(&doc, "sheet.protect", &[&protect])
+            .expect("protects");
+        worker.run(&doc, "cell.goto", &["B2"]).expect("B2");
+        let added = worker.run(&doc, "rows.insert_above", &[]);
+        assert_eq!(added.is_err(), full, "{added:?}");
+        let mut merged = |rows: u32| {
+            let path = dir.path().join(format!("kept{rows}.fods"));
+            doc.save_as(&mut worker, &crate::file_url(&path), "fods")
+                .expect("saves");
+            let saved = std::fs::read_to_string(path).expect("reads");
+            let want = format!("number-rows-spanned=\"{rows}\"");
+            assert!(saved.contains(&want), "full {full}: not {rows} rows");
+        };
+        merged(if full { 3 } else { 4 });
+        if !full {
+            worker.run(&doc, "edit.undo", &[]).expect("undoes");
+            let path = dir.path().join("undone.fods");
+            doc.save_as(&mut worker, &crate::file_url(&path), "fods")
+                .expect("saves");
+            let saved = std::fs::read_to_string(path).expect("reads");
+            assert!(saved.contains("number-rows-spanned=\"3\""), "undone");
+        }
+    }
 }

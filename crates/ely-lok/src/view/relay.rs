@@ -83,6 +83,10 @@ impl LokView {
         log::info!("lok: {} dropped pictures go in", pictures.len());
         window.focus(&self.focus, cx);
         self.put_brush_down();
+        // The Escape below would drop what a cell is typed.
+        if let Err(error) = self.run("edit.enter_typed", &[]) {
+            log::error!("lok: what is typed was not entered: {error}");
+        }
         // A click puts the cursor where they fell.
         let at = window.mouse_position();
         for kind in [0, 1] {
