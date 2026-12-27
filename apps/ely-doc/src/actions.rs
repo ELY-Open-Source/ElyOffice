@@ -59,6 +59,14 @@ pub enum Dialog {
         field: Entity<TextInput>,
         over: Over,
     },
+    Watermark {
+        field: Entity<TextInput>,
+        font: gpui::SharedString,
+        angle: i32,
+        transparency: i32,
+        color: u32,
+        over: Over,
+    },
     /// Asked over tab `tab`; another tab in front drops it.
     Link {
         tab: u64,
@@ -126,6 +134,7 @@ impl Dialog {
             | Dialog::Symbols { over }
             | Dialog::Ask { over, .. }
             | Dialog::Formula { over, .. }
+            | Dialog::Watermark { over, .. }
             | Dialog::Reference { over, .. } => Some(over),
             _ => None,
         }
@@ -142,6 +151,7 @@ impl Dialog {
             | Dialog::Symbols { over }
             | Dialog::Ask { over, .. }
             | Dialog::Formula { over, .. }
+            | Dialog::Watermark { over, .. }
             | Dialog::Reference { over, .. } => Some((over.tab, &over.view)),
             Dialog::Templates
             | Dialog::DeleteComments { .. }
@@ -226,6 +236,26 @@ impl Docs {
                     cx,
                 )
             }
+            Dialog::Watermark {
+                field,
+                font,
+                angle,
+                transparency,
+                color,
+                over,
+            } => crate::refs::watermark_dialog(
+                this,
+                crate::refs::WatermarkFields {
+                    field,
+                    font,
+                    angle: *angle,
+                    transparency: *transparency,
+                    color: *color,
+                    over,
+                },
+                dismiss,
+                cx,
+            ),
             Dialog::Link { text, url, .. } => {
                 crate::refs::link_dialog(this, (text, url), dismiss, cx)
             }

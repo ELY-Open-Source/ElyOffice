@@ -20,7 +20,6 @@ pub fn ask_dialog(
         Ask::Bookmark(_) => ("doc.bookmark.title", "doc.bookmark.name"),
         Ask::Caption(_) => ("doc.caption.title", "doc.caption.text"),
         Ask::Comment => ("doc.comment.title", "doc.comment.text"),
-        Ask::Watermark => ("doc.watermark.title", "doc.watermark.text"),
         Ask::Number => ("doc.number.title", "doc.number.value"),
     };
     let submit = match ask {
@@ -32,7 +31,6 @@ pub fn ask_dialog(
         "doc.bookmark.taken",
         "doc.caption.empty",
         "doc.comment.empty",
-        "doc.watermark.empty",
         "doc.number.invalid",
     ]
     .into_iter()
@@ -79,7 +77,6 @@ pub(super) fn refuse(ask: &Ask, value: &str) -> Result<(), &'static str> {
         Ask::Bookmark(_) => "doc.bookmark.empty",
         Ask::Caption(_) => "doc.caption.empty",
         Ask::Comment => "doc.comment.empty",
-        Ask::Watermark => "doc.watermark.empty",
         Ask::Number => "doc.number.invalid",
     })
 }

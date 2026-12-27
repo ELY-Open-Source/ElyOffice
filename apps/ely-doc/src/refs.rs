@@ -17,6 +17,7 @@ use crate::docs::Docs;
 pub use ask::ask_dialog;
 use ely_office::prelude::*;
 pub use formula::formula_dialog;
+pub use watermark::{WatermarkFields, watermark_dialog};
 
 actions!(
     doc,
@@ -36,12 +37,6 @@ actions!(
     ]
 );
 
-/// The kernel dialog's own watermark look.
-const WATERMARK_FONT: &str = "Liberation Sans";
-const WATERMARK_COLOR: &str = "12632256";
-const WATERMARK_ANGLE: &str = "45";
-const WATERMARK_TRANSPARENCY: &str = "50";
-
 /// What a one-line prompt asks for.
 #[derive(Clone)]
 pub enum Ask {
@@ -49,7 +44,6 @@ pub enum Ask {
     /// The caption's category, by program name.
     Caption(&'static str),
     Comment,
-    Watermark,
     /// The number a list item shows (#147).
     Number,
 }
@@ -287,7 +281,7 @@ impl Docs {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.ask(Ask::Watermark, "", window, cx);
+        self.ask_watermark(window, cx);
     }
 
     pub fn on_remove_watermark(
@@ -296,18 +290,14 @@ impl Docs {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.watermark("", cx);
-    }
-
-    /// An empty `text` removes the watermark.
-    fn watermark(&mut self, text: &str, cx: &mut Context<Self>) {
-        let look = [
-            WATERMARK_FONT,
-            WATERMARK_ANGLE,
-            WATERMARK_TRANSPARENCY,
-            WATERMARK_COLOR,
-        ];
-        self.run_active("page.watermark", &[&[text][..], &look[..]].concat(), cx);
+        self.apply_watermark(
+            "",
+            watermark::DEFAULT_FONT,
+            watermark::DEFAULT_ANGLE,
+            watermark::DEFAULT_TRANSPARENCY,
+            watermark::DEFAULT_COLOR,
+            cx,
+        );
     }
 
     /// Sends the hyperlink dialog.
@@ -400,7 +390,6 @@ impl Docs {
         match ask {
             Ask::Bookmark(_) => self.run_active("bookmark.insert", &[text], cx),
             Ask::Caption(category) => self.run_active("caption.insert", &[category, text], cx),
-            Ask::Watermark => self.watermark(text, cx),
             Ask::Number => self.run_active("list.number_from", &[text], cx),
             Ask::Comment => {
                 self.show_side(crate::docs::Side::Review, cx);
@@ -519,3 +508,4 @@ mod ask;
 mod formula;
 #[cfg(test)]
 mod tests;
+mod watermark;

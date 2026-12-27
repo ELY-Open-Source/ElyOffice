@@ -6,7 +6,7 @@ use gpui::TestAppContext;
 use crate::actions::Dialog;
 use crate::docs::Docs;
 use crate::objects::{InsertEllipse, InsertRectangle, InsertTextBox, InsertTriangle};
-use crate::refs::{Ask, RemoveWatermark};
+use crate::refs::{InsertWatermark, RemoveWatermark};
 use crate::symbols::InsertSymbol;
 use crate::tests::words::rooted;
 use crate::tests::{blank, docs, settled, text_of, type_into, with_window, written};
@@ -173,13 +173,25 @@ fn a_watermark_goes_into_the_page_and_comes_out() {
         text_of(cx, &docs, &path)
     };
     with_window(&mut cx, &docs, |docs, window, cx| {
-        docs.ask(Ask::Watermark, "", window, cx);
-        docs.answer(
-            &Ask::Watermark,
-            "DRAFT",
-            &crate::status::asked::front_of(docs, cx),
-            cx,
-        )
+        docs.on_watermark(&InsertWatermark, window, cx);
+        let opened = match &mut docs.dialog {
+            Some(crate::actions::Dialog::Watermark {
+                field,
+                angle,
+                transparency,
+                color,
+                over,
+                ..
+            }) => {
+                field.update(cx, |input, cx| input.set_text("DRAFT", cx));
+                *angle = 0;
+                *transparency = 35;
+                *color = 0xDC_2626;
+                over.opened
+            }
+            _ => panic!("the watermark dialog is open"),
+        };
+        docs.send_watermark(opened, cx);
     });
     let marked = saved(&mut cx, "marked");
     assert!(
@@ -187,8 +199,12 @@ fn a_watermark_goes_into_the_page_and_comes_out() {
         "the mark"
     );
     assert!(
-        marked.contains("draw:fill-color=\"#c0c0c0\""),
-        "the mark is silver"
+        marked.contains("draw:fill-color=\"#dc2626\""),
+        "the chosen color lands"
+    );
+    assert!(
+        marked.contains("draw:opacity=\"65%\""),
+        "35% transparency gives 65% opacity"
     );
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_remove_watermark(&RemoveWatermark, window, cx)
