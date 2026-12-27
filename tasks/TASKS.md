@@ -4908,7 +4908,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Linux arm64 的包已到 Mac（2026-12-27T04:46Z，各件散列核过），`publish.yml` 运行 52058676957 签名上传中；其间有两件传得很慢，deb 十六分钟后自己传完
   - 已办（2026-12-27T05:23Z 查）：Linux arm64 由 `publish.yml` 运行 52058676957 签名上传，五端 66 件资产皆 uploaded，26 份清单验签通过，版本、平台、摘要皆符；发布说明（中英）已贴，v0.1.23 已设为最新，`releases/latest` 为 v0.1.23
   - 已办：`nix/release.json` 指 0.1.23 的 x86_64 AppImage，散列与 GitHub 的摘要相同
-  - 待办：部署官网（`site/` 下 `pnpm run deploy`，更新日志列到 0.1.23，下载区加 Linux ARM64）：2026-12-27 被自动检查拦下，等用户点名同意；`/release.json` 不靠部署，已是 0.1.23
+  - 已办（2026-12-27T05:30Z 查，用户在本会话点名同意）：官网自 d21dee28 `pnpm run deploy`（Cloudflare 版本 653b1d7d）；https://office.elygpui.com/changelog 列到 0.1.23，`/release.json` 为 0.1.23 并含 Linux arm64 的 AppImage，下载区的脚本带 Linux ARM64
   - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
