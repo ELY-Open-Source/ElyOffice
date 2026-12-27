@@ -4962,6 +4962,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待办：有内核的机器上跑整份 `scripts/verify.py`；送审；过后留言 #218、关闭 #218
   - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
   - 审 R31-a 第 2 轮通过（`tasks/reviews/R31-a-r2.md`，43a94c72）；整份 `scripts/verify.py` 还没跑
+  - 在跑：Mac arm64 的内核已补到 0261（e21f7c19，`share-check.sh` 过，2026-12-27T09:52Z），在 b87fed84 上跑整份 `scripts/verify.py`。Intel 那棵等 PR 的内核补丁合成一批再编。Mac 上的长任务要用 `screen -dmS` 起，`nohup` 的会随 SSH 断开被结束
 - [ ] R31.8 新议题 #285（tanlei888，2026-12-26T19:29Z）：读文档包的部件时只核长度，不核已读到的 CRC，损坏的部件会当成好的交出去
   - 查（2026-12-27）：属实，`crates/ely-office/src/files/zip.rs` 的读取不比 CRC。报告者的分支上有修复，作材料看，不直接并
   - 改（2026-12-27）：解出后比 CRC，不符即报 `office.error.damaged`。内核正常打开时同样核 CRC（`XUnbufferedStream.cxx`，修复模式除外），故不会让原来能开的文件打不开。新测试 `a_part_of_the_right_length_with_other_bytes_is_damage` 在旧代码上败、改后过；`files::` 30 条过。`files/tests.rs` 手造的包原来 CRC 写 0，改为写真的（报告者的分支没有改到它，直接并会败）
@@ -4998,6 +4999,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 换自动登录前要先定的（advisor）：`ely` 的 Interactive 计划任务在 `runner` 登录后没有桌面可用。假设：内核由 `ely` 在会话 0 里编；要开窗口的全量测试与发布构建改在 `runner` 的桌面里、它自己的检出里跑，`ELY_SHARE` 只读指向 `C:\ely\ElyOffice`；换后先以 `runner` 跑通一次 `release-tests.sh` 才算完成
   - 退路：`ely` 的密码只存在 LSA 机密里，换自动登录即被覆盖，要改回只能重置它的密码
   - fork 的 PR：组织与 24 个仓库的审批都是 `all_external_contributors`，外部贡献者的每次运行都要人批准；运行器组对公开仓库开放，故批准前须看该 PR 有没有改 `.github/workflows`
+  - 已办（2026-12-27T09:44Z）：`runner` 账户（只在 Users 组）自动登录并重启一次，`ely-windows-x64` 已登记、在线，随该账户登录由计划任务 `ely-runner` 启动；它的工具链、检出与运行器都在 `C:\ely-runner`。密码在那台上随机生成，只在 LSA 机密里。另设两条系统策略，免得新账户首次登录停在隐私页：`DisablePrivacyExperience`=1、`EnableFirstLogonAnimation`=0
+  - 权限：全量扫 88 万项后把 `lo-src.failed` 与 Cygwin 的 11 处改回继承，原权限备份在那台的 `C:\ely-setup\acl`；以 `runner` 实测 25 处（检出、内核树、Cygwin、cargo 等）都写不进
+  - 内核重编改由计划任务 `ely-kernel`（账户 `ely`，不需要登录桌面）跑 `C:\ely\kernel-run.sh`：09:41Z 实跑退出码 0，内核 e51def68
+  - 在跑：`runner` 的桌面里、它自己的检出 b87fed84 上整份 `scripts/release-tests.sh`，日志 `C:\ely-runner\logs\gate-<提交>.log`；退出码 0 后才算迁移可用
 - [ ] R31.15 接 R30.110 与 R30.90 的装机脚本余项：三份脚本末轮打回的修复换新编号送审；统一三个项目的 huacnlee/cargo（现有 0.103.0-5 与 -6），装机脚本不再把较新的换旧
 - [ ] R31.16 基准：0.1.23 沿用 0.1.22 的记录，机器已全换，arm64 从没量过，`ely-linux` 是软件渲染。定下在哪台量、何时量，不然 0.1.24 的门仍不比较
 - [ ] R31.17 在装好的 0.1.23 上逐个应用走一遍；看 #275 的“打开方式”图标；arm64 包在另一台 arm64 桌面上装一次（没有那样的机器即写明）
