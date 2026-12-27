@@ -4619,11 +4619,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 组件库 0201e1c8 的 CI 绿（运行 51769420687，第 3 次）：前两次只有 macOS 的 gate 与 msrv 因没分到机器被取消，没有测试失败，计时测试没有超时；三个系统的 gate 都有结果
   - 完成标准：reviewer 过审，推送后组件库 main 的 CI 为绿，三个系统的 gate 都有结果；绿若得自重跑，写明是第几次
 
-- [ ] R30.109 组件库 main 在 0201e1c8（pin 为 b9ea75c1）：换 pin（冻结补扫）
+- [x] R30.109 组件库 main 在 0201e1c8（pin 为 b9ea75c1）：换 pin（冻结补扫）
   - 其间三个提交是 R30.107、R30.108 审过的：`Combobox` 的测试移到单独的文件，另加记录；产品代码无变化。组件库该提交的 CI 绿（运行 51769420687，第 3 次）
   - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin；`cargo metadata --locked` 过，31 个包都在新提交
   - 审 r1 打回三处（`tasks/reviews/R30-be-r1.md`），皆属实，已改：补扫记录漏了被取消的 CodeQL 与 4c6c032f 的失败，本条的完成标准漏了 verify
   - 审 r2 通过（3a34c78d，`tasks/reviews/R30-be-r2.md`）；已推送，待 main 的 CI 与有内核的 verify
+  - 证据（2026-12-27 核销）：换 pin 之后的 d7c0e3d3 上，pr 运行 52005174329 的三端 verify 皆过（无内核），五端 `scripts/release-tests.sh`（带内核）皆退出码 0；有内核的机器上没有另跑整份 `scripts/verify.py`，它比上面两者多不出测试，标准照此算满足（lead 定）
   - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，有内核的机器上 `python3 scripts/verify.py` 通过；四端的全量测试随发布的提交跑
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
@@ -4650,14 +4651,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 - [ ] R30.92 （下一节做，不挡 0.1.23）Linux 没设“文档”目录（没有 `~/.config/user-dirs.dirs`）时，新文档不能保存、导出：`ely_office::folder` 回 None，应用报 `error.no_documents` 即止；ElyMail 的导入导出在同样情形下用用户目录。R30.81 的测试查出
 
-- [ ] R30.82 Linux arm64 的机器雷电芽衣（16 核，31 GB）：恢复 f0090111 删去的 aarch64 分支（六个文件，17 行增、2 行删），加该端的发布与更新清单，改 AGENTS.md、README、`docs/standing.md`、`docs/decisions.md` 里“不出 arm64”的话
+- [x] R30.82 Linux arm64 的机器雷电芽衣（16 核，31 GB）：恢复 f0090111 删去的 aarch64 分支（六个文件，17 行增、2 行删），加该端的发布与更新清单，改 AGENTS.md、README、`docs/standing.md`、`docs/decisions.md` 里“不出 arm64”的话
   - 进行中：Lody 会话 294f6aea，02:36Z 起从头建内核、全量编译、出包、全量测试，提交 daadef83 加恢复的六个文件
   - 已测（2026-12-24T21:52Z，6aa05aba 加该改动）：引擎、七个应用与四种包建成，1 小时 18 分，最高 GLIBC_2.28，`scripts/share-check.sh` 过；带引擎的全量测试未跑
   - 又测（daadef83，2026-12-25T02:37Z 至 04:36Z）：内核从头建 38 分 31 秒，工作区编译 5 分 51 秒，四种包建成且 glibc 核过；全量测试 3597 过、1 败、13 忽略，败的一条因没有衬线中文字体；vendor 只败 `fdpass_systemd`，见 R30.95。环境须设 `XDG_RUNTIME_DIR`、`LANG=C.UTF-8`、“文档”目录并清掉 `GIT_*`；16 路并行链接时曾因内存用尽被杀
   - 990fbfe7 的内核重编成（2026-12-25T05:19Z，增量 111 秒）：`scripts/share-check.sh` 过，内核 d6f668dd，厂商名只一行且相符；已装 Noto CJK。
   - 全量测试通过（d233d58f 加恢复的六个文件，2026-12-25T05:32Z 至 05:49Z，约 17 分）：`scripts/release-tests.sh` 退出码 0，工作区 3598 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d6f668dd；`CARGO_BUILD_JOBS=8` 时内存最低余 9.9 GiB
   - 构建分支已恢复入库（2026-12-25）：Dockerfile、`bundle.sh`、`package.sh`、`depends.tsv`、`build-openssl.sh`、`fetch-git-lfs.sh`；`tests/scripts/linux-pins.sh` 核两种架构的 8 个下载，它原在 `package.sh` 里找早已移到 `bundle.sh` 的 `--runtime-file`，一并改正。只恢复构建，发布与更新清单未加，“不出 arm64”的决定不动
-  - 装机脚本 `scripts/machine-arm.sh`（已移除）（用户 2026-12-25 要）：待办：在该机上用另一份新克隆跑到底，记提交、用时、退出码。该机不是空机器，已装的工具不会重装，记录里写明
+  - 装机脚本 `scripts/machine-arm.sh`（已移除），改名 `scripts/machine-debian.sh`（用户 2026-12-25 要）：已办（2026-12-27 核销，见下面门过一行）：在该机上用另一份新克隆跑到底，记提交、用时、退出码。该机不是空机器，已装的工具不会重装，记录里写明
   - 审 r1（`tasks/reviews/R30-bg-r1.md`）里属本脚本的三处已改：已有 dockerd 而够不着即停下说明，自己起的用自己的 pid 文件，只停这一个；Node 低于 `scripts/doctor.sh` 的下限或没有 npm 即装；huacnlee/cargo 核到提交号，不符即换。Node 与 cargo 的判据在 WSL Ubuntu 上逐个版本试过；Docker 那段没有跑过
   - 审 r2（`tasks/reviews/R30-bg-r2.md`）里属本脚本的三处已改：同机只许一份在跑，两份不再共用 dockerd；rustup 只认 `~/.cargo/bin` 里的，不动系统包装的；PATH 上先找到的 Node 仍旧即停下并写出路径。WSL Ubuntu 上对照：旧版三种情形或放行或在 `mv` 失败，新版都对
   - `[!]` 装机脚本三轮审查未过（末轮 `tasks/reviews/R30-bg-r3.md`，2026-12-25T21:50Z）：属本脚本的两处属实，修复与重审见 R30.90 的待办，不送第 4 轮
@@ -4675,7 +4676,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 门过（雷电芽衣，d7c0e3d3，2026-12-27T00:39:21Z 至 01:38:15Z，`scripts/machine-debian.sh` 退出码 0，`CARGO_BUILD_JOBS=8`）：全量测试 5090 过、0 败、16 忽略（工作区 3727 过、vendor 1363 过）；内核 ce9fcd6d，251 个补丁皆在，`scripts/share-check.sh` 过；四种包建成，338 个 ELF 至多要 GLIBC_2.28。日志里两处 SKIP：像素核对只在 macOS 跑；该机没有 systemd
   - 该脚本把该机共用的 huacnlee/cargo 从 0.103.0-6 换成 Dockerfile 钉的 15a936ea（0.103.0-5）：判据只认钉的提交，比它新的也换。另两个项目的会话也用这台机器。余项：与 R30.90 的“统一 huacnlee/cargo”一起在下一节做
   - 正式发布构建成（雷电芽衣，标签的新克隆 `~/ely-release/v0.1.23`，2026-12-27T01:40:57Z 至 02:25:28Z，退出码 0，5090 过、0 败、16 忽略，338 个 ELF 至多要 GLIBC_2.28）：`ci.sh: linux built from d7c0e3d386acd5d6e67de276f945e932625544c5, SHA256SUMS 3c1f252a14888bb85840796f9171a4a45b52310adffad5e67a329469a70abbda`
-  - 待办：把雷电芽衣的包送到 Mac 的 `~/ely-ci/incoming/v0.1.23/linux-arm64/`，触发 `publish.yml -f os=linux-arm64`；官网在发布设为最新后部署
+  - 已办（2026-12-27 核销：`publish.yml` 运行 52058676957 success，官网已部署，见 R30.90）：把雷电芽衣的包送到 Mac 的 `~/ely-ci/incoming/v0.1.23/linux-arm64/`，触发 `publish.yml -f os=linux-arm64`；官网在发布设为最新后部署
 - [!] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
   - 假设：机器已有 Git for Windows、Python 3.12 与 Node，ExoRig 的 Windows 镜像自带，脚本只核不装
@@ -4787,7 +4788,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 用户 2026-12-26 要先停编译与修复、先做环境；R30.60、R30.61、R30.46 等环境做完再接着做
   - 完成标准：两台各有一次 `scripts/release-tests.sh` 退出码 0；`pr.yml` 在两台上为 success；两个会话已通知；审查 PASS
 
-- [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
+- [x] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；Windows、Linux x86_64、Linux arm64 三端在各自的机器上编译并过全量测试、由 Mac 的 worker 签名上传；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份
   - 共享引擎重建到 0248（2026-12-21T01:01Z 毕，四处构建皆 EXIT 0，`scripts/share-check.sh` 皆过，240 个补丁皆在）：Omarchy 内核 2db76da8，Mac arm64 c017bd91，Mac Intel 851d6d4f，7884 841b094b；冻结前再有新内核补丁则须重建
@@ -4801,17 +4802,17 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 设为最新后跑 `packaging/nix.sh v0.1.23` 并提交 `nix/release.json`（R30.45）
   - 更新说明须写：装有 Fandol、思源、朱雀仿宋、霞鹜文楷等字体的机器上，缺中文字体的文档换行会变（R30.29）
   - Omarchy 的盘（Linux 发布在此构建）余 8.5 GB：删去 R27.125 已用完的两棵测试树 `engines/r27125/clean`、`engines/r27125/stock`（该机，未入库；改动皆出自补丁序列，无进程与链接用它，日志与脚本留着），余 14 GB，`share-check.sh` 仍过；其余占用（组件库的 cargo 目标、Docker 构建缓存 19 GB）属别的项目，未动
-  - 待办：发布机 7884 不稳，挡 Windows 端。2026-12-24（纽约）：R30.67 的 verify 日志停在 02:24，其后 SSH 一连即断；用户处理后 12:21 连上（系统日志记本日两次非正常关机后的启动，12:10 为末次），检出里残留的 R30.67 改动已还原并快进到 6aa05aba，旧任务与目录已删；在其上重跑全量 verify，编译中 CPU 100%、可用内存 16.8 GB，12:29:42 后再度失联。两次都在满载时，原因未知，无转储。唯一的 `windows-build` 运行器在它上面，已离线；7877 拒绝连接
+  - 已取代（2026-12-27 核销：发布改在自有服务器，7884 不再用于发布）：发布机 7884 不稳，挡 Windows 端。2026-12-24（纽约）：R30.67 的 verify 日志停在 02:24，其后 SSH 一连即断；用户处理后 12:21 连上（系统日志记本日两次非正常关机后的启动，12:10 为末次），检出里残留的 R30.67 改动已还原并快进到 6aa05aba，旧任务与目录已删；在其上重跑全量 verify，编译中 CPU 100%、可用内存 16.8 GB，12:29:42 后再度失联。两次都在满载时，原因未知，无转储。唯一的 `windows-build` 运行器在它上面，已离线；7877 拒绝连接
   - 7884 第三次失联（2026-12-24，纽约）：用户重启后 13:02 启动，13:13:56 起全量 verify（编译与测试各限 4 个线程），13:15:01 的末次负载为 CPU 36%、可用内存 18.9 GB，13:17:29 起 SSH 又一连即断。降了负载仍断，虚拟机内的内存没有用尽。它与 Omarchy 都是 KVM 虚拟机；系统日志三次皆为非正常关机后的启动，无蓝屏代码、无转储，来宾里查不出原因。用户从 LazyCat 贴出的状态：跑虚拟机的容器 `cloudlazycatappwinvm2-backend-1` 已退出（error state），即虚拟机进程自己没了，不是 Windows 死机；贴出的日志只有虚拟 TPM 的读写，止于 13:13:00，没有退出原因。首要怀疑是宿主内存不足而被系统结束（未证实），待用户取容器的退出码、OOMKilled 与宿主内核日志。02:01 与 02:14 Omarchy 的内核报虚拟声卡、显示设备超时，与第一次失联相近；后两次没有
   - 补（2026-12-24 14:05，纽约）：第三次的末次负载其实是 13:17:10（刚进测试步，CPU 41%，可用内存 18.8 GB）。其后 13:38 启动过一次又非正常断电，那段时间没有在它上面跑东西；13:47 再启动，可连，运行器在线。同时 Omarchy（同一台 LazyCat 上的虚拟机）变成一连即断，`omarchy-amd64` 运行器离线。7884 分到 24 GB 内存，Omarchy 约 10 GB；疑宿主内存不够两台同用（未证实），已问用户整机内存与 Omarchy 是否由用户关掉。用户只有 LazyCat 的界面，跑不了宿主命令
   - 查（2026-12-24 15:00，纽约）：原因仍未知。7884 于 13:47:15 启动，Omarchy 的日志在 13:47:40 突然中断，没有关机记录，也没有内存或内核错误；由用户重启，14:36:47 起来。曾疑两台合计超出宿主内存（用户先答 32 GB，后更正为 48 GB）：7884 分到 24 GB、Omarchy 约 10 GB，合计 34 GB 没有超出 48 GB，此说不成立，除非宿主上另有大户（未见宿主数据）。其间试过在 Windows 里限内存（`bcdedit` 的 `truncatememory`），14:45 冷启动后没有生效，已撤掉。用户定 Omarchy 照开；在 7884 上以同样限额（4 线程）重跑全量 verify，每 5 秒记负载，断线时即查 Omarchy
-  - 2026-12-24 15:20（纽约）：该次 verify 跑到测试步约 20 分钟、无失败时中断，末次负载 15:15:52（CPU 41%，空闲内存 19.2 GB）；用户当时在卸载重装这台 Windows，故不算一次断线，结果作废。新机定为 6 核、16 GB（原 8 核、24 GB），待办：用户装好并开 SSH 后，先满载试跑看断不断，再装工具链、取代码、建内核（补丁到 0255）、注册 `windows-build` 运行器、配 `ely-ci` 检出，补 R30.67、R30.68 的 Windows 全量 verify；Windows 基准换了核数，与 0.1.22 比时要写明。原计划清理的计划任务与 `r3090v` 目录随旧系统没了
+  - 2026-12-24 15:20（纽约）：该次 verify 跑到测试步约 20 分钟、无失败时中断，末次负载 15:15:52（CPU 41%，空闲内存 19.2 GB）；用户当时在卸载重装这台 Windows，故不算一次断线，结果作废。新机定为 6 核、16 GB（原 8 核、24 GB），已取代（2026-12-27 核销，同上条）：用户装好并开 SSH 后，先满载试跑看断不断，再装工具链、取代码、建内核（补丁到 0255）、注册 `windows-build` 运行器、配 `ely-ci` 检出，补 R30.67、R30.68 的 Windows 全量 verify；Windows 基准换了核数，与 0.1.22 比时要写明。原计划清理的计划任务与 `r3090v` 目录随旧系统没了
   - 首要怀疑（2026-12-24 15:30，纽约，用户查到，未证实）：LazyCat 上的 magpie 吃光内存。用户贴的内存页记 claude 41 GB、magpie 23 GB，两数之和超出整机 48 GB，但不知是否重复计算、是否为实际驻留；magpie 自列的各部分合计不到 1 GB，其余约 22 GB 没有归属。若宿主内存不足，系统结束虚拟机容器与三次断线的现象相符，但没有断线当时的宿主内存数据或结束记录。新机换了核数、内存与系统，满载试跑只能说明新机稳不稳，不能证实旧机断线的原因。magpie 是本项目各 Worker 的模型网关，重启它会断开所有会话
   - 用户 2026-12-24 定（取代上面 7884 与 Omarchy 的待办；其中构建机一项又由用户 2026-12-25 的决定取代，见 R30.96；时段由用户 2026-12-25 取消，24 小时都可以；冻结照旧）：Windows 在台式机、Linux 在同机 WSL `Ubuntu-26.04`（huacnlee/cargo，AlmaLinux 8 容器）构建；周五 12:00 冻结，冻结后即接着做余项与发布
   - 台式机的内核：`scripts/share-check.sh` 过（2026-12-24 18:24，纽约；247 个补丁皆在，内核 e42b73ce），本机满载时用了 4156 秒，已由 R30.74 改快
   - 已由 R30.96 取代：WSL Ubuntu 建引擎与台式机跑全量 verify 都不再做；R30.67、R30.68、R30.71 欠的 Windows 结果由 ExoRig Windows 的全量测试补（R30.80）
   - 审 r1 至 r3 皆打回（`tasks/reviews/R30-ag-r1.md`、`R30-ag-r2.md`、`R30-ag-r3.md`），三轮用满：问题都出在临时登记的 GitHub 运行器，已弃，改为 `scripts/release-here.sh`（已移除） 直接跑 `ci.sh`，另立 R30.72 复审
-  - 待办：发布前的全量测试在发布用的机器上、经发布的同一种会话跑（Windows 在自有服务器的 `ely-windows`、Linux x86_64 在 `ely-linux`，皆经 SSH；Linux arm64 在雷电芽衣经其 Lody 会话；Mac 经自托管 worker），先查出环境问题
+  - 已办（2026-12-27 核销：五端都在 d7c0e3d3 上过，见下与 R30.82）：发布前的全量测试在发布用的机器上、经发布的同一种会话跑（Windows 在自有服务器的 `ely-windows`、Linux x86_64 在 `ely-linux`，皆经 SSH；Linux arm64 在雷电芽衣经其 Lody 会话；Mac 经自托管 worker），先查出环境问题
   - 基准未量（2026-12-25T10:24Z 查）：台式机上另一个项目在编译（CPU 79%），此时量出的数不可信；0.1.22 是 238 个内核补丁，现为 247 个，要比得先在它自己的树里另建 0.1.22 的内核。待台式机空闲再量
   - 取消（基准由用户 2026-12-26 定不跑，装后首开是 lead 照此理解）：0.1.23 的基准与装后首开记录在哪里量，随 R30.96 定（云机器没有显卡）；换了机器即与 0.1.22 不可比，写明；重启后首开不再量（用户 2026-12-24 定，0.1.23 起永久），门与 `tests/perf/firsts.py` 里已去掉
   - 7884 的运行器起不来是另一件事，已修：虚拟机时钟快五小时，GitHub 拒发令牌；设 `RealTimeIsUniversal`=1 后运行器曾上线，随第三次失联又离线
@@ -4827,14 +4828,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - ELY-NSH-Components 的会话（78dfcafc）答：Modal 那台它没有任务，也没有要保存的，可停；默认来源的替换机 `ely-linux-x64` 由 Ely-GPUI-Components 的会话在开，本项目要开先和它对。提前停等用户点头
   - 用户 2026-12-25T23:50Z 点名两台 Modal 机器，要收尾、更新 `exorig`、换成默认机器：两台（共用的 Linux x86 与 `wrk-462fb80e`）已停，停前的快照都没有存成，环境当作没了；`exorig` 已是 0.1.10。今后不带 `--provider modal` 开机器
   - 用户 2026-12-26 看中 OVH SYS-2（Xeon D-2141I，8 核 16 线程，32 GB 起，每月 49 美元、安装费 49 美元）替换 Modal 那台 Linux，尚未下单；lead 荐 Debian 12。买好后在上面用 `scripts/machine-linux.sh` 重建，该脚本没有在这种机器上试过。用户 2026-12-26 定：Windows 继续用 ExoRig 的机器，Linux x86_64 换成用户正在买的机器
-  - 待办（2026-12-25 晚）：两台 ExoRig 到限（Windows 约 01:30Z，Linux 约 02:35Z）后由本项目恢复并核代理、C 盘与编译环境；核完告诉 Lody 会话 b30e7dde（Ely-GPUI-Components，等着登记运行器、查 Windows 桌面）与 78dfcafc（ELY-NSH-Components，克隆在两台上）。Windows 上由 b30e7dde 在 01:00Z 前新建普通账户并设自动登录，随恢复生效；临时机 `wrk-603e2823` 是它的，不删
+  - 已取代（2026-12-27 核销：两台都已删除）：两台 ExoRig 到限（Windows 约 01:30Z，Linux 约 02:35Z）后由本项目恢复并核代理、C 盘与编译环境；核完告诉 Lody 会话 b30e7dde（Ely-GPUI-Components，等着登记运行器、查 Windows 桌面）与 78dfcafc（ELY-NSH-Components，克隆在两台上）。Windows 上由 b30e7dde 在 01:00Z 前新建普通账户并设自动登录，随恢复生效；临时机 `wrk-603e2823` 是它的，不删
   - Windows 机 `C:\ely` 的权限（2026-12-25T19:57Z，组件库会话以新账户 `ely-desktop` 逐项试开）：1,051,088 项里 580,596 项能写，几乎全在 `ElyOffice\engines\lo-src` 与 `scratch-f401`；那些文件各自关了继承并写明 Users 可写，上层加的拒绝到不了。推断是 Cygwin 把 `C:\ely` 从 `C:\` 继承来的 Users 新建权折成了文件权限，未核实。定：`lo-src` 与 `scratch-f401` 上已加的拒绝由该会话按备份撤回并逐项核 SDDL；自动登录保持关闭，`ely-desktop` 名下不登记运行器
   - 上述撤回已做（该会话，用户本人同意，2026-12-25T21:07Z 至 21:09Z）：275 处的条目与顺序都同备份，只多出系统加的“自动继承”标记（`D:P` 成 `D:PAI`），继承仍关着；`C:\ely` 顶层、`bin`、`cargo`、`rustup`、`git-tools`、`npm`、`logs`、`C:\ProgramData\npm` 与 `C:\cygwin64` 的拒绝保留；Cygwin 以 SYSTEM 核过。记录在该机 `C:\ProgramData\ely-acl\`。lead 说完成之前该会话不再动权限
   - 自有服务器（2026-12-26，用户租的 OVH SYS-2，Proxmox VE，8 核 16 线程、32 GB）：Windows 11 与 Debian 12 两台虚拟机，各独占一块盘，只在内部网络上，经服务器出网。装机与迁移见 R30.111
-  - 待办（该机恢复并核完之后，由 lead 做）：先导出权限，删 `C:\ely\scratch-f401`（核引擎包时解开的副本，已核过，原件在 Mac）；先在小目录上试出去掉 Users 写权的办法，确认新编出的文件也不再带，且 make 不因此重编，再用到 `lo-src` 与 `engines\fonts`；过 `scripts/share-check.sh` 后请该会话再整查一遍，查清才开自动登录
-  - 待办：Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
-  - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
-  - 待办：4c6c032f 的 pr（运行 51809511135）只败在 macOS 任务没分到机器，一步未跑；等 main 之后的提交上 pr 为 success，按 standing 第 3 步的例外核销
+  - 已取代（2026-12-27 核销：该机已删除，自有服务器的目录权限见 R30.111）：先导出权限，删 `C:\ely\scratch-f401`（核引擎包时解开的副本，已核过，原件在 Mac）；先在小目录上试出去掉 Users 写权的办法，确认新编出的文件也不再带，且 make 不因此重编，再用到 `lo-src` 与 `engines\fonts`；过 `scripts/share-check.sh` 后请该会话再整查一遍，查清才开自动登录
+  - 已取代（2026-12-27 核销：该机已删除）：Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
+  - 已办（2026-12-27 核销：先发 Linux，运行 52038065729，后发 Windows，运行 52045225364，皆 success）：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
+  - 已办（2026-12-27 核销：其后 d7c0e3d3 的 pr 运行 52005174329 为 success）：4c6c032f 的 pr（运行 51809511135）只败在 macOS 任务没分到机器，一步未跑；等 main 之后的提交上 pr 为 success，按 standing 第 3 步的例外核销
   - 冻结后核四棵共享引擎树（2026-12-25T17:04Z 至 17:06Z，247 个补丁皆在），`scripts/share-check.sh` 退出码皆 0：Mac arm64 内核 d500aafe，Mac Intel d02f2f4c，ExoRig Windows 77e770f0，ExoRig Linux f3a096f1
   - 2026-12-25：版本改 0.1.23（`Cargo.toml`、`Cargo.lock` 只改本仓库的包、`docs/compatibility.md`）；更新日志 `site/changelog/0.1.23.md`（中英各 20 条，writer 撰，日期定 2026-12-25）；发布记录 `docs/releases/0.1.23.md`；`release-gate.py 0.1.23` 过；更新日志交 reviewer 核事实
   - 审 r1 打回九处（`tasks/reviews/R30-bf-r1.md`），皆属实，已改：`[!]` 行数 160；更新日志改 5 条、补 2 条（Windows 应用内更新后不重开、Linux 没有 autogroup 时常驻引擎起不来），文案取自 writer，中英各 22 条；#271 的余项 R30.46、R30.47 改为挡本版
@@ -4851,7 +4852,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 0258 审 r1 打回三处（`tasks/reviews/R30-bk-r1.md`），对照源码皆属实：删掉刚改写的公式时对象已脱离文档，仍发自己的 `false`；对象缓存全进程共用，A 的状态发给了正显示的 B；测试漏了实际复现过的“重开、改写、再列出”。改为只发给最外层文档自己的视图，脱离文档的对象不发；加三条测试，正在 Mac arm64 上与没有 0258、第一版 0258 对照
   - 上条已测（Mac arm64，2026-12-25T22:55Z 毕）：没有 0258 时公式那组败 3 条、`ely-doc` 的公式测试败 1 条；第一版 0258 败 2 条（删除后报 `false`，干净的 B 收到 `true`）；新版 18 条全过。新版的 `ely-lok` 全部 591 过、1 败，败的是测试自己的断言（要求状态没变也再报一次），改后单跑那组全过；`ely-doc` 全部 265 过、0 败；clippy 过。没有测：另外三端，ElyTable、ElyShow 里的内嵌对象，剪切与剪贴板
   - 上条的测试（Mac arm64，只重编 starmath 与 Writer 模块，2026-12-25T20:39Z）：`tests::formulas` 13 过、`ely-doc` 名含 remote 的 26 过，0 败，clippy 过；三处修复逐处去掉，各有一条变败。在应用里键入太深的公式仍会让引擎退出（原有问题，另记在 R30.47）
-  - 待办（不挡发布，见 `docs/decisions.md` 2026-12-25）：三份装机脚本末轮打回六处的修复，换新审查编号送审。根因是中断后重跑走错分支。`scripts/build-libreoffice.sh`：打补丁前先删 `ely-kernel-id`，建完才写回，中断后 `scripts/share-check.sh` 即败（发布用的树同样受益）；`.git` 没有提交时重取源码。`machine-linux.sh`：引擎各段与内核不再有跳过条件；克隆检出到一半可续（自查所得，不在六处里）。`machine-windows.sh`：内核每次都跑；Cygwin 核到后面要用的程序；vcpkg 钉到提交，不符即重取。`machine-arm.sh`：Node 改取 nodejs.org 的定版包并核散列，不再以 root 跑下载来的脚本；pnpm 定版
+  - [!] 三轮已满，余项在下一节立条（2026-12-27 核销，见下面审 r3 一行）：三份装机脚本末轮打回六处的修复，换新审查编号送审。根因是中断后重跑走错分支。`scripts/build-libreoffice.sh`：打补丁前先删 `ely-kernel-id`，建完才写回，中断后 `scripts/share-check.sh` 即败（发布用的树同样受益）；`.git` 没有提交时重取源码。`machine-linux.sh`：引擎各段与内核不再有跳过条件；克隆检出到一半可续（自查所得，不在六处里）。`machine-windows.sh`：内核每次都跑；Cygwin 核到后面要用的程序；vcpkg 钉到提交，不符即重取。`machine-arm.sh`：Node 改取 nodejs.org 的定版包并核散列，不再以 root 跑下载来的脚本；pnpm 定版
   - 上条已测（本机 Git Bash，抽出各段，上游以本地仓库代替，14 种情形）：旧版在取源码失败后重跑、检出到一半（内核与 Linux 克隆各一）、构建中断后编号仍在、vcpkg 半截克隆、vcpkg 在别的提交六处出错，新版 14 项都对。没有测：缺 `libmupdf-third.a` 时重跑（须在 Linux 机上）、Node 与 pnpm 的安装分支、整份脚本；三份脚本从头跑通的记录都是改之前的提交
   - 上条审 r1 打回（`tasks/reviews/R30-bj-r1.md`，2026-12-25T22:01Z，与 R30.110 的第 2 轮合审，四处皆属实），问过 advisor 后改。定的边界：某段核对不过，就整段删掉重做，或报错并写出要删什么，不承诺修好任意损坏。取内核源码与 Linux 克隆：没有提交即删 `.git` 重来（连同留下的 `index.lock`），判据用 `--git-dir`，不再向上认到外层仓库；已配置过的内核树没有提交时只报错，不动它；没配置过的树重取词典。自查另改：`scripts/fetch-references.sh` 的 MuPDF 子模块取不到时写出要删的目录
   - 上条已测（本机 Git Bash，台架加到 23 项）：ff5fa086 败 7 项，新版全对。缺 `libmupdf-third.a` 时重跑已在 Linux 临时机上证实补回（`wrk-462fb80e`，ff5fa086，2026-12-25T21:58Z，该机 `ely2/revision` 先手工改成新提交）
@@ -4862,7 +4863,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 止损（advisor 同意）：下一轮是末轮，不过就把余项记成发布后的条目，0.1.23 之前不再为脚本开新一轮。假设：Linux x86 换成 Proxmox 上的 Debian 虚拟机后，有 root 与 Docker，用哪份脚本等能登录后再定；`machine-linux.sh` 的 gVisor 专用部分不再加工
   - 审 r3（末轮）打回两处（`tasks/reviews/R30-bj-r3.md`，2026-12-26T02:19Z），对照源码皆说得通，没有实测；三轮已满，照上条止损，这条待办按 `[!]` 算，不挡 0.1.23。余项发布后立条：`machine-windows.sh` 删 `C:\cygwin64` 之前再核一次归属；没配置过的内核树以内容而非缺失判断是否取全（截断时现在会败在 `scripts/apply-lo-patches.sh`，不会悄悄编错）。ad93ed44 比已推送的版本只少错，随 R30.60 过审后一起推送
   - 已办（2026-12-26；`[!]` 行数重数为 162，距 0.1.22 满 7 天，间隔一行照门的规则删去）：R30.46、R30.47、R30.60、R30.61 做完后，更新日志加 #271 的条目、改 #273 的条目，发布记录的 #271 与 #273 一行改写、发布记录的补丁范围与天数随改、更新日志的日期改为推标签那天；R30.47 要新内核补丁，四棵共享引擎树须重建并重过 `scripts/share-check.sh`
-  - 待办（基准由用户 2026-12-26 取消，首开照此理解一并取消，`baseline.py --check 0.1.23` 三端已过）：最后的提交在各端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上（原四端已在 d7c0e3d3 上过，见下；Linux arm64 是标签后加的，它的门在同一提交上跑，结果记在 R30.82，过了才做它的发布构建）
+  - 已办（2026-12-27 核销：五端都过，标签指 d7c0e3d3；基准由用户 2026-12-26 取消，首开照此理解一并取消，`baseline.py --check 0.1.23` 三端已过）：最后的提交在各端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上（原四端已在 d7c0e3d3 上过，见下；Linux arm64 是标签后加的，它的门在同一提交上跑，结果记在 R30.82，过了才做它的发布构建）
   - Mac 两棵共享引擎树已到补丁 0259（81d5c73d，2026-12-26T18:02Z 与 18:04Z）：`scripts/build-libreoffice.sh` 与 `scripts/share-check.sh` 退出码皆 0，内核 arm64 17764bde、Intel d4242087；两端全量测试以 f0e0e54b 于 18:05Z 起跑，先 arm64 后 Intel。Windows（ExoRig）18:07Z 起重编，都还没有结果
   - Windows（ExoRig）的共享引擎树也到补丁 0259（81d5c73d，2026-12-26T18:07:02Z 至 18:27:24Z，20 分 22 秒）：`scripts/build-libreoffice.sh`、`scripts/share-check.sh`、`apply-lo-patches.sh --check` 退出码皆 0，内核 b149cf81。四端内核都已是 0259（Linux a09dba82，见 R30.111）
   - Mac arm64 全量（f0e0e54b，2026-12-26T18:05:33Z 至 18:24:14Z，退出码 0）：4983 过、0 败、10 忽略。其后公式的代码又改过，不作发布证据；最终提交上四端都要重跑
@@ -4911,6 +4912,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办（2026-12-27T05:30Z 查，用户在本会话点名同意）：官网自 d21dee28 `pnpm run deploy`（Cloudflare 版本 653b1d7d）；https://office.elygpui.com/changelog 列到 0.1.23，`/release.json` 为 0.1.23 并含 Linux arm64 的 AppImage，下载区的脚本带 Linux ARM64
   - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
+  - CI（2026-12-27T06:00Z 查）：f030f575 的 pr（运行 52045424425）未过，只因 macos-15 任务没分到托管机器被取消，一步未跑，其余三个任务 success；其后 6dd69dc2 的 pr（运行 52061219028）与 CodeQL 皆 success，照 standing 第 3 步的例外核销
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
