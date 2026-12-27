@@ -1,14 +1,32 @@
 //! The panel's text group and its kernel hookup.
 
-use ely_gpui_component::{data_display::PropertyGroup, primitives::IconName};
-use ely_office::panel::{Panel, button, color_state, font_box, palette, row, size_box, toggle};
-use gpui::{App, Context, InteractiveElement, ParentElement, SharedString, Window, div};
+use ely_gpui_component::{
+    data_display::PropertyGroup,
+    forms::{Choice, Select},
+    primitives::IconName,
+    theme::ControlSize,
+};
+use ely_office::panel::{
+    Panel, button, color_state, font_box, palette, row, send, size_box, toggle,
+};
+use gpui::{
+    App, Context, InteractiveElement, IntoElement, ParentElement, SharedString, Window, div,
+};
 
 use super::Props;
 use crate::docs::Docs;
 
 /// The swatch's label without a color.
 const AUTOMATIC: &str = "office.props.automatic";
+
+/// Character spacing presets in 1/100 mm.
+const CHAR_SPACING: [(&str, &str); 5] = [
+    ("-106", "doc.props.spacing_very_tight"),
+    ("-53", "doc.props.spacing_tight"),
+    ("0", "doc.props.spacing_normal"),
+    ("106", "doc.props.spacing_loose"),
+    ("212", "doc.props.spacing_very_loose"),
+];
 
 impl Panel for Props {
     fn state(&self, uno: &str, cx: &App) -> Option<SharedString> {
@@ -75,7 +93,45 @@ impl Props {
                 cx,
             ),
         ]);
+        let shadow_label = Docs::text(cx, "doc.props.shadow", &[]);
+        let outline_label = Docs::text(cx, "doc.props.text_outline", &[]);
+        let more_effects = row([
+            button(
+                self,
+                "format.double_underline",
+                "doc.props.double_underline",
+                why,
+                cx,
+            ),
+            button(self, "format.overline", "doc.props.overline", why, cx),
+            toggle(
+                self,
+                "format.shadow",
+                (None, shadow_label.as_ref()),
+                ("doc.props.shadow", why),
+                cx,
+            ),
+            toggle(
+                self,
+                "format.outline",
+                (None, outline_label.as_ref()),
+                ("doc.props.text_outline", why),
+                cx,
+            ),
+        ]);
         let this = cx.entity();
+        let spacing = {
+            let this = this.clone();
+            let choices = CHAR_SPACING
+                .iter()
+                .map(|(value, key)| Choice::new(*value, Docs::text(cx, key, &[])));
+            Select::new("doc-props-char-spacing", choices)
+                .label(Docs::text(cx, "doc.props.char_spacing", &[]))
+                .size(ControlSize::Sm)
+                .placeholder(Docs::text(cx, "doc.props.spacing_normal", &[]))
+                .on_change(move |value, _, cx| send(&this, "format.spacing", &[value.as_ref()], cx))
+                .into_any_element()
+        };
         let color = color_state(self, ".uno:FontColor", cx);
         let highlight = color_state(self, ".uno:CharBackColor", cx);
         let name = Docs::text(cx, "doc.props.font", &[]);
@@ -96,6 +152,8 @@ impl Props {
                     .debug_selector(|| "doc-props-text".into())
                     .child(effects),
             )
+            .row(tip("doc.props.text_effects"), more_effects)
+            .row(tip("doc.props.char_spacing"), spacing)
             .row(
                 tip("doc.props.color"),
                 palette(&this, "format.color", (color, AUTOMATIC), None, cx),
@@ -138,6 +196,7 @@ impl Props {
                         why,
                         cx,
                     ),
+                    button(self, "format.case_toggle", "doc.props.case_toggle", why, cx),
                 ]),
             )
     }

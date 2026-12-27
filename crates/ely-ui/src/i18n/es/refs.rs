@@ -93,6 +93,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.comment.text", "Comentario"),
     ("doc.comment.empty", "Escriba el comentario."),
     ("doc.review.track", "Registrar cambios"),
+    ("doc.review.spell_online", "Revisar ortografía al escribir"),
     ("doc.review.accept_all", "Aceptar todos"),
     ("doc.review.reject_all", "Rechazar todos"),
     ("doc.review.delete_comments", "Eliminar los comentarios…"),

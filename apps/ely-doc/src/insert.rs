@@ -75,6 +75,7 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
         .on_action(cx.listener(Docs::on_watermark))
         .on_action(cx.listener(Docs::on_remove_watermark))
         .on_action(cx.listener(Docs::on_track))
+        .on_action(cx.listener(Docs::on_spell_online))
         .on_action(cx.listener(Docs::on_accept_all))
         .on_action(cx.listener(Docs::on_reject_all))
         .on_action(cx.listener(Docs::on_delete_comments))

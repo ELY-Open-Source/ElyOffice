@@ -10,7 +10,22 @@ pub(super) const ROWS: &[Command] = &[
     command("format.bold", ".uno:Bold", &[], Check::Result),
     command("format.italic", ".uno:Italic", &[], Check::Result),
     command("format.underline", ".uno:Underline", &[], Check::Result),
+    command(
+        "format.double_underline",
+        ".uno:UnderlineDouble",
+        &[],
+        Check::Result,
+    ),
+    command("format.overline", ".uno:Overline", &[], Check::Result),
     command("format.strikeout", ".uno:Strikeout", &[], Check::Result),
+    command("format.shadow", ".uno:Shadowed", &[], Check::Result),
+    command("format.outline", ".uno:OutlineFont", &[], Check::Result),
+    command(
+        "format.spacing",
+        ".uno:Spacing",
+        &[Arg::Int("Spacing", "short", -200, 1000)],
+        Check::Undoable,
+    ),
     command(
         "format.font",
         ".uno:CharFontName",
@@ -99,6 +114,12 @@ pub(super) const ROWS: &[Command] = &[
     command(
         "format.case_sentence",
         ".uno:ChangeCaseToSentenceCase",
+        &[],
+        Check::Result,
+    ),
+    command(
+        "format.case_toggle",
+        ".uno:ChangeCaseToToggleCase",
         &[],
         Check::Result,
     ),

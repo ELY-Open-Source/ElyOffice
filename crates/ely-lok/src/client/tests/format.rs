@@ -582,3 +582,72 @@ fn a_watermark_is_added_and_removed() {
     let clean = saved(&dir, &mut worker, &doc, "clean.fodt");
     assert!(!clean.contains("PowerPlusWaterMarkObject"), "the mark goes");
 }
+
+#[test]
+fn typography_effects_spacing_toggle_case_and_spell_online_work() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    worker
+        .run(&doc, "edit.select_all", &[])
+        .expect("select all");
+    for cmd in [
+        "format.double_underline",
+        "format.overline",
+        "format.shadow",
+        "format.outline",
+        "format.case_toggle",
+        "spell.online",
+    ] {
+        worker.run(&doc, cmd, &[]).expect(cmd);
+    }
+    worker
+        .run(&doc, "format.spacing", &["106"])
+        .expect("loose spacing");
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, ".uno:Shadowed") == Some("true")
+            && state(seen, ".uno:OutlineFont") == Some("true")
+            && state(seen, ".uno:SpellOnline").is_some()
+    });
+    assert_eq!(state(&seen, ".uno:Shadowed"), Some("true"));
+    assert_eq!(state(&seen, ".uno:OutlineFont"), Some("true"));
+    let text = saved(&dir, &mut worker, &doc, "typo.fodt");
+    assert!(
+        text.contains("style:text-underline-type=\"double\""),
+        "double underline lands"
+    );
+    assert!(
+        text.contains("style:text-overline-style="),
+        "overline lands"
+    );
+    assert!(text.contains("fo:text-shadow="), "shadow lands");
+    assert!(
+        text.contains("style:text-outline=\"true\""),
+        "outline lands"
+    );
+    assert!(
+        text.contains("fo:letter-spacing="),
+        "character spacing lands"
+    );
+    let docx = dir.path().join("typo.docx");
+    doc.save_as(&mut worker, &crate::file_url(&docx), "docx")
+        .expect("saves docx");
+    let again = worker.load(&crate::file_url(&docx)).expect("loads docx");
+    let round = saved(&dir, &mut worker, &again, "round.fodt");
+    assert!(
+        round.contains("style:text-underline-type=\"double\""),
+        "double underline survives docx"
+    );
+    assert!(round.contains("fo:text-shadow="), "shadow survives docx");
+    assert!(
+        round.contains("style:text-outline=\"true\""),
+        "outline survives docx"
+    );
+    assert!(
+        round.contains("fo:letter-spacing="),
+        "character spacing survives docx"
+    );
+}

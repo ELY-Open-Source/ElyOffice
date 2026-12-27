@@ -90,6 +90,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.comment.text", "コメント"),
     ("doc.comment.empty", "コメントを入力してください。"),
     ("doc.review.track", "変更の追跡"),
+    ("doc.review.spell_online", "入力時にスペルチェック"),
     ("doc.review.accept_all", "すべて受け入れる"),
     ("doc.review.reject_all", "すべて却下"),
     ("doc.review.delete_comments", "すべてのコメントを削除…"),

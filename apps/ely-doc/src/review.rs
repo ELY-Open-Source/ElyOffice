@@ -32,7 +32,8 @@ actions!(
         AcceptAll,
         RejectAll,
         ShowReview,
-        DeleteComments
+        DeleteComments,
+        ToggleSpellCheck
     ]
 );
 
@@ -48,6 +49,8 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("doc.review.reject_all"), RejectAll),
         MenuItem::action(label("doc.review.delete_comments"), DeleteComments),
         MenuItem::separator(),
+        MenuItem::action(label("doc.review.spell_online"), ToggleSpellCheck),
+        MenuItem::separator(),
         MenuItem::action(label("doc.compare.open"), crate::compare::CompareWith),
     ])
 }
@@ -55,6 +58,15 @@ pub fn menu(cx: &App) -> Menu {
 impl Docs {
     pub fn on_track(&mut self, _: &TrackChanges, _: &mut Window, cx: &mut Context<Self>) {
         self.run_active("track.toggle", &[], cx);
+    }
+
+    pub fn on_spell_online(
+        &mut self,
+        _: &ToggleSpellCheck,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("spell.online", &[], cx);
     }
 
     pub fn on_accept_all(&mut self, _: &AcceptAll, _: &mut Window, cx: &mut Context<Self>) {

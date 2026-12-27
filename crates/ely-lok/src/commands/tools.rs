@@ -80,6 +80,7 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("Type")],
         Check::Finished,
     ),
+    command("spell.online", ".uno:SpellOnline", &[], Check::Result),
     command(
         "view.theme",
         ".uno:ChangeTheme",

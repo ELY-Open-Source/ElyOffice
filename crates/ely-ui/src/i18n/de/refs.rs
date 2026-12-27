@@ -96,6 +96,10 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("doc.comment.text", "Kommentar"),
     ("doc.comment.empty", "Schreiben Sie den Kommentar."),
     ("doc.review.track", "Änderungen aufzeichnen"),
+    (
+        "doc.review.spell_online",
+        "Rechtschreibung während der Eingabe prüfen",
+    ),
     ("doc.review.accept_all", "Alle annehmen"),
     ("doc.review.reject_all", "Alle verwerfen"),
     ("doc.review.delete_comments", "Alle Kommentare löschen…"),

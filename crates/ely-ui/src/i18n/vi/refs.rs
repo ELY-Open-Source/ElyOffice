@@ -84,6 +84,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.comment.text", "Bình luận"),
     ("doc.comment.empty", "Hãy viết bình luận."),
     ("doc.review.track", "Theo dõi thay đổi"),
+    ("doc.review.spell_online", "Kiểm tra chính tả khi gõ"),
     ("doc.review.accept_all", "Chấp nhận tất cả"),
     ("doc.review.reject_all", "Từ chối tất cả"),
     ("doc.review.delete_comments", "Xóa tất cả bình luận…"),

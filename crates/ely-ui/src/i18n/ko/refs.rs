@@ -81,6 +81,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.comment.text", "메모"),
     ("doc.comment.empty", "메모를 쓰십시오."),
     ("doc.review.track", "변경 내용 추적"),
+    ("doc.review.spell_online", "입력할 때 맞춤법 검사"),
     ("doc.review.accept_all", "모두 수락"),
     ("doc.review.reject_all", "모두 거부"),
     ("doc.review.delete_comments", "모든 메모 삭제…"),
