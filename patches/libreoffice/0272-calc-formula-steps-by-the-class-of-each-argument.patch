@@ -1,0 +1,263 @@
+From: Ely Office
+Subject: Calc: formula steps by the class of each argument
+
+Comparing values cannot tell a reference or an array from one value: two
+of them may give the same number or the same error. Whether a part may be
+calculated alone is asked of the class the kernel gives the argument it
+stands in. Nothing in an array's argument is taken, nor a cell or a call
+that gives a reference where one is wanted. What calls the kernel does
+not know hold stays with them.
+
+diff --git a/sc/source/ui/unoobj/elyformula.cxx b/sc/source/ui/unoobj/elyformula.cxx
+index cc38411..9445162 100644
+--- a/sc/source/ui/unoobj/elyformula.cxx
++++ b/sc/source/ui/unoobj/elyformula.cxx
+@@ -4,19 +4,24 @@
+  */
+ 
+ #include <address.hxx>
++#include <compiler.hxx>
+ #include <document.hxx>
+ #include <funcdesc.hxx>
+ #include <global.hxx>
++#include <parclass.hxx>
+ #include <simpleformulacalc.hxx>
+ 
+ #include <formula/errorcodes.hxx>
+ #include <formula/funcvarargs.h>
++#include <formula/token.hxx>
+ #include <formulacell.hxx>
+-#include <o3tl/string_view.hxx>
+ #include <rtl/math.hxx>
+ #include <sfx2/lokhelper.hxx>
+ #include <tokenarray.hxx>
+ #include <tools/json_writer.hxx>
++#include <unotools/charclass.hxx>
++
++#include <com/sun/star/sheet/FormulaLanguage.hpp>
+ 
+ #include <algorithm>
+ #include <map>
+@@ -36,11 +41,11 @@ struct Result
+ 
+     bool operator==(const Result& rOther) const
+     {
+-        if (nError != rOther.nError)
++        if (nError != rOther.nError || bMatrix != rOther.bMatrix)
+             return false;
+         if (nError != FormulaError::NONE)
+             return true;
+-        if (bMatrix != rOther.bMatrix || bValue != rOther.bValue)
++        if (bValue != rOther.bValue)
+             return false;
+         // A step writes fifteen digits.
+         return bValue ? rtl::math::approxEqual(fValue, rOther.fValue) : aText == rOther.aText;
+@@ -78,8 +83,10 @@ Result lcl_OfFormula(ScDocument& rDoc, const ScAddress& rPos, const OUString& rF
+ {
+     ScSimpleFormulaCalculator aCalc(rDoc, rPos, rFormula, bMatrix);
+     Result aResult;
+-    aResult.nError = aCalc.GetErrCode();
+     aResult.bMatrix = aCalc.IsMatrix();
++    // An array's error is its first cell's alone.
++    if (!aResult.bMatrix)
++        aResult.nError = aCalc.GetErrCode();
+     aResult.bValue = aCalc.IsValue();
+     if (aResult.bValue)
+         aResult.fValue = aCalc.GetValue();
+@@ -94,9 +101,94 @@ struct Part
+     sal_Int32 nStart;
+     sal_Int32 nStop;
+     bool bCall;
++    /// Its value stands for it where it is.
++    bool bFree;
+     ScAddress aCell;
+ };
+ 
++/// An open bracket; nStart is -1 without a call.
++struct Open
++{
++    sal_Int32 nStart;
++    OpCode eOp;
++    sal_uInt16 nParam;
++    /// Nothing inside is calculated alone.
++    bool bHeld;
++};
++
++formula::ParamClass lcl_Class(OpCode eOp, sal_uInt16 nParam)
++{
++    const formula::FormulaByteToken aToken(eOp);
++    return ScParameterClassification::GetParameterType(&aToken, nParam);
++}
++
++/// Whether the argument now open calculates as one.
++bool lcl_Holds(const Open& rOpen)
++{
++    if (rOpen.bHeld || rOpen.nStart < 0)
++        return rOpen.bHeld;
++    // LET's names mean nothing outside it.
++    if (rOpen.eOp == ocNone || rOpen.eOp == ocLet)
++        return true;
++    const formula::ParamClass eClass = lcl_Class(rOpen.eOp, rOpen.nParam);
++    return eClass == formula::ForceArray || eClass == formula::ReferenceOrForceArray
++           || eClass == formula::Bounds;
++}
++
++/// Whether a call may give a reference, not a value.
++bool lcl_GivesReference(OpCode eOp)
++{
++    switch (eOp)
++    {
++        case ocNone:
++        case ocLet:
++        case ocIf:
++        case ocIfError:
++        case ocIfNA:
++        case ocIfs_MS:
++        case ocSwitch_MS:
++        case ocChoose:
++        case ocIndex:
++            return true;
++        default:
++            return lcl_Class(eOp, SAL_MAX_UINT16) == formula::Reference;
++    }
++}
++
++/// Whether a value may stand for the text there.
++bool lcl_Free(const OUString& rText, const std::vector<Open>& rOpen, sal_Int32 nStart, sal_Int32 nStop,
++              bool bReference)
++{
++    if (!rOpen.empty() && lcl_Holds(rOpen.back()))
++        return false;
++    // Plain brackets change nothing: (A1) is A1.
++    size_t nPlain = 0;
++    while (nPlain < rOpen.size() && rOpen[rOpen.size() - 1 - nPlain].nStart < 0)
++        ++nPlain;
++    size_t nSkip = nPlain;
++    sal_Int32 nLeft = nStart - 1;
++    while (nLeft > 0 && (rText[nLeft] == ' ' || (rText[nLeft] == '(' && nSkip > 0)))
++        nSkip -= rText[nLeft--] == '(' ? 1 : 0;
++    nSkip = nPlain;
++    sal_Int32 nRight = nStop;
++    while (nRight < rText.getLength() && (rText[nRight] == ' ' || (rText[nRight] == ')' && nSkip > 0)))
++        nSkip -= rText[nRight++] == ')' ? 1 : 0;
++    const sal_Unicode cRight = nRight < rText.getLength() ? rText[nRight] : 0;
++    // An end of a range is a reference.
++    if (cRight == ':' || cRight == '!' || cRight == '~')
++        return false;
++    if (!bReference || nPlain == rOpen.size())
++        return true;
++    const Open& rCall = rOpen[rOpen.size() - 1 - nPlain];
++    const formula::ParamClass eClass = lcl_Class(rCall.eOp, rCall.nParam);
++    if (eClass == formula::Value || eClass == formula::Array)
++        return true;
++    // An operator takes the value: SUM(A1+1), not SUM(A1).
++    constexpr std::u16string_view aOperators = u"+-*/^&=<>";
++    return aOperators.find(rText[nLeft]) != std::u16string_view::npos
++           || (cRight && (cRight == '%' || aOperators.find(cRight) != std::u16string_view::npos));
++}
++
+ /// Where the quoted run at nAt ends, doubled quotes included.
+ sal_Int32 lcl_QuoteEnd(const OUString& rText, sal_Int32 nAt)
+ {
+@@ -156,8 +248,13 @@ std::vector<Part> lcl_Parts(const OUString& rText, ScDocument& rDoc, const ScAdd
+ {
+     const ScAddress::Details aDetails(rDoc.GetAddressConvention(), rPos);
+     std::vector<Part> aParts;
+-    // Where each open bracket's call starts; -1 without one.
+-    std::vector<sal_Int32> aOpen;
++    ScCompiler aCompiler(rDoc, rPos);
++    const auto xNames = aCompiler.GetOpCodeMap(css::sheet::FormulaLanguage::NATIVE);
++    const sal_Unicode cSep = ScCompiler::GetNativeSymbolChar(ocSep);
++    std::vector<Open> aOpen;
++    const auto fHeld = [&aOpen] { return !aOpen.empty() && lcl_Holds(aOpen.back()); };
++    // An array's commas part no arguments.
++    sal_Int32 nBraces = 0;
+     const sal_Int32 nEnd = rText.getLength();
+     sal_Int32 nAt = 0;
+     while (nAt < nEnd)
+@@ -171,13 +268,21 @@ std::vector<Part> lcl_Parts(const OUString& rText, ScDocument& rDoc, const ScAdd
+         if (lcl_Breaks(c))
+         {
+             ++nAt;
+-            if (c == '(')
+-                aOpen.push_back(-1);
++            if (c == '{' || c == '}')
++                nBraces += c == '{' ? 1 : -1;
++            else if (c == '(')
++                aOpen.push_back({ -1, ocNone, 0, fHeld() });
++            else if (c == cSep && nBraces == 0 && !aOpen.empty())
++                ++aOpen.back().nParam;
+             else if (c == ')' && !aOpen.empty())
+             {
+-                if (aOpen.back() >= 0)
+-                    aParts.push_back({ aOpen.back(), nAt, true, ScAddress() });
++                const Open aCall = aOpen.back();
+                 aOpen.pop_back();
++                if (aCall.nStart >= 0)
++                    aParts.push_back({ aCall.nStart, nAt, true,
++                                       lcl_Free(rText, aOpen, aCall.nStart, nAt,
++                                                lcl_GivesReference(aCall.eOp)),
++                                       ScAddress() });
+             }
+             continue;
+         }
+@@ -189,7 +294,10 @@ std::vector<Part> lcl_Parts(const OUString& rText, ScDocument& rDoc, const ScAdd
+         // LOG10( is a call, not a cell.
+         if (nNext < nEnd && rText[nNext] == '(')
+         {
+-            aOpen.push_back(nStart);
++            const auto it = xNames->getHashMap().find(
++                ScGlobal::getCharClass().uppercase(rText.copy(nStart, nAt - nStart)));
++            const OpCode eOp = it == xNames->getHashMap().end() ? ocNone : it->second;
++            aOpen.push_back({ nStart, eOp, 0, fHeld() });
+             nAt = nNext + 1;
+             continue;
+         }
+@@ -203,7 +311,7 @@ std::vector<Part> lcl_Parts(const OUString& rText, ScDocument& rDoc, const ScAdd
+         if (!(nFlags & ScRefFlags::TAB_3D))
+             aCell.SetTab(rPos.Tab());
+         if (rDoc.HasTable(aCell.Tab()))
+-            aParts.push_back({ nStart, nAt, false, aCell });
++            aParts.push_back({ nStart, nAt, false, lcl_Free(rText, aOpen, nStart, nAt, true), aCell });
+     }
+     return aParts;
+ }
+@@ -220,14 +328,6 @@ struct Step
+ /// How many parts one step may try.
+ constexpr size_t STEP_TRIES = 16;
+ 
+-/// Whether rCall binds names that mean nothing outside it.
+-bool lcl_Binds(const OUString& rFormula, const Part& rCall)
+-{
+-    const std::u16string_view aCall = rFormula.subView(rCall.nStart, rCall.nStop - rCall.nStart);
+-    const std::u16string_view aName = o3tl::trim(aCall.substr(0, aCall.find(u'(')));
+-    return o3tl::equalsIgnoreAsciiCase(aName, u"LET") || o3tl::equalsIgnoreAsciiCase(aName, u"LAMBDA");
+-}
+-
+ /// What the calls of one step give before it.
+ class Calls
+ {
+@@ -282,11 +382,7 @@ Step lcl_Step(ScDocument& rDoc, const ScAddress& rPos, const OUString& rFormula,
+         size_t nTries = 0;
+         for (const Part& rPart : aParts)
+         {
+-            // A name LET binds has no value outside it.
+-            if (std::any_of(aParts.begin(), aParts.end(), [&](const Part& rCall) {
+-                    return rCall.bCall && rCall.nStart < rPart.nStart && rCall.nStop > rPart.nStop
+-                           && lcl_Binds(rFormula, rCall);
+-                }))
++            if (!rPart.bFree)
+                 continue;
+             // No text stands for an empty cell.
+             if (!rPart.bCall && rDoc.GetCellType(rPart.aCell) == CELLTYPE_NONE)
+@@ -300,10 +396,6 @@ Step lcl_Step(ScDocument& rDoc, const ScAddress& rPos, const OUString& rFormula,
+                 = rPart.bCall ? lcl_OfFormula(rDoc, rPos, "=" + rFormula.copy(rPart.nStart, nLength),
+                                               bMatrix)
+                               : lcl_OfCell(rDoc, rPart.aCell);
+-            // LEN(A1:A3) is one length alone, three inside SUMPRODUCT.
+-            if (rPart.bCall && !bMatrix
+-                && !(aPart == lcl_OfFormula(rDoc, rPos, "=" + rFormula.copy(rPart.nStart, nLength), true)))
+-                continue;
+             const OUString aValue = aPart.literal();
+             // ISREF(A1) is not ISREF(2), whatever the whole gives.
+             if (!aCalls.keep(aParts, rPart, aValue))

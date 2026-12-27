@@ -1,0 +1,218 @@
+From: Ely Office
+Subject: Calc: sparklines move with their rows and columns
+
+A sparkline kept the row and column it was made at, and exports, undo and
+its group's checks read those. Deleted rows left it where it was, as did
+cells shifted sideways. The cells it reads now follow too, and undo
+brings back those a deletion took.
+
+diff --git a/sc/inc/Sparkline.hxx b/sc/inc/Sparkline.hxx
+index 236c4dc..0770fbb 100644
+--- a/sc/inc/Sparkline.hxx
++++ b/sc/inc/Sparkline.hxx
+@@ -53,6 +53,13 @@ public:
+     SCCOL getColumn() const { return m_nColumn; }
+ 
+     SCROW getRow() const { return m_nRow; }
++
++    /// Rows and columns move under it.
++    void setPosition(SCCOL nColumn, SCROW nRow)
++    {
++        m_nColumn = nColumn;
++        m_nRow = nRow;
++    }
+ };
+ 
+ } // end sc
+diff --git a/sc/inc/column.hxx b/sc/inc/column.hxx
+index 5179f95..e1b62c6 100644
+--- a/sc/inc/column.hxx
++++ b/sc/inc/column.hxx
+@@ -673,6 +673,9 @@ public:
+     void CreateSparklineCell(SCROW nRow, std::shared_ptr<sc::Sparkline> const& pSparkline);
+     void DeleteSparklineCells(sc::ColumnBlockPosition& rBlockPos, SCROW nRow1, SCROW nRow2);
+     bool DeleteSparkline(SCROW nRow);
++    /// Tells each sparkline the cell that holds it.
++    void PlaceSparklines();
++    void DeleteSparklineRows(SCROW nRow1, SCROW nRow2);
+     bool IsSparklinesEmptyBlock(SCROW nStartRow, SCROW nEndRow) const;
+     void CopyCellSparklinesToDocument(SCROW nRow1, SCROW nRow2, ScColumn& rDestCol, SCROW nRowOffsetDest = 0) const;
+     void DuplicateSparklines(SCROW nStartRow, size_t nDataSize, ScColumn& rDestCol,
+diff --git a/sc/source/core/data/column.cxx b/sc/source/core/data/column.cxx
+index 687694c..99c59d3 100644
+--- a/sc/source/core/data/column.cxx
++++ b/sc/source/core/data/column.cxx
+@@ -699,6 +699,7 @@ void ScColumn::InsertRow( SCROW nStartRow, SCSIZE nSize )
+ 
+     maSparklines.insert_empty(nStartRow, nSize);
+     maSparklines.resize(GetDoc().GetSheetLimits().GetMaxRowCount());
++    PlaceSparklines();
+ 
+     maBroadcasters.insert_empty(nStartRow, nSize);
+     maBroadcasters.resize(GetDoc().GetMaxRowCount());
+@@ -1824,6 +1825,8 @@ void ScColumn::SwapCol(ScColumn& rCol)
+     maCellTextAttrs.swap(rCol.maCellTextAttrs);
+     maCellNotes.swap(rCol.maCellNotes);
+     maSparklines.swap(rCol.maSparklines);
++    PlaceSparklines();
++    rCol.PlaceSparklines();
+ 
+     // Swap all CellStoreEvent mdds event_func related.
+     maCells.event_handler().swap(rCol.maCells.event_handler());
+@@ -1902,6 +1905,9 @@ void ScColumn::MoveTo(SCROW nStartRow, SCROW nEndRow, ScColumn& rCol)
+     maCellNotes.transfer(nStartRow, nEndRow, rCol.maCellNotes, nStartRow);
+     UpdateNoteCaptions(0, GetDoc().MaxRow());
+ 
++    maSparklines.transfer(nStartRow, nEndRow, rCol.maSparklines, nStartRow);
++    rCol.PlaceSparklines();
++
+     // Re-group transferred formula cells.
+     aPos = rCol.maCells.position(nStartRow);
+     sc::SharedFormulaUtil::joinFormulaCellAbove(aPos);
+diff --git a/sc/source/core/data/column2.cxx b/sc/source/core/data/column2.cxx
+index dc09a00..5a56077 100644
+--- a/sc/source/core/data/column2.cxx
++++ b/sc/source/core/data/column2.cxx
+@@ -2097,6 +2097,22 @@ bool ScColumn::DeleteSparkline(SCROW nRow)
+     return true;
+ }
+ 
++void ScColumn::PlaceSparklines()
++{
++    auto aPlace = [this](size_t nRow, const sc::SparklineCell* pCell)
++    { pCell->getSparkline()->setPosition(nCol, nRow); };
++    sc::ParseSparkline(maSparklines.begin(), maSparklines, 0, GetDoc().MaxRow(), aPlace);
++}
++
++void ScColumn::DeleteSparklineRows(SCROW nRow1, SCROW nRow2)
++{
++    DeletingSparklinesHandler aFunction(GetDoc(), nTab);
++    sc::ParseSparkline(maSparklines.begin(), maSparklines, nRow1, nRow2, aFunction);
++    maSparklines.erase(nRow1, nRow2);
++    maSparklines.resize(GetDoc().GetSheetLimits().GetMaxRowCount());
++    PlaceSparklines();
++}
++
+ bool ScColumn::IsSparklinesEmptyBlock(SCROW nStartRow, SCROW nEndRow) const
+ {
+     std::pair<sc::SparklineStoreType::const_iterator,size_t> aPos = maSparklines.position(nStartRow);
+diff --git a/sc/source/core/data/column3.cxx b/sc/source/core/data/column3.cxx
+index 60f025c..138c9dc 100644
+--- a/sc/source/core/data/column3.cxx
++++ b/sc/source/core/data/column3.cxx
+@@ -283,6 +283,8 @@ void ScColumn::DeleteRow( SCROW nStartRow, SCSIZE nSize, std::vector<ScAddress>*
+     maCellNotes.erase(nStartRow, nEndRow);
+     maCellNotes.resize(GetDoc().GetMaxRowCount());
+ 
++    DeleteSparklineRows(nStartRow, nEndRow);
++
+     // See if we have any cells that would get deleted or shifted by deletion.
+     sc::CellStoreType::position_type aPos = maCells.position(nStartRow);
+     sc::CellStoreType::iterator itCell = aPos.first;
+diff --git a/sc/source/core/data/table1.cxx b/sc/source/core/data/table1.cxx
+index e453bc4..28ebef1 100644
+--- a/sc/source/core/data/table1.cxx
++++ b/sc/source/core/data/table1.cxx
+@@ -1904,6 +1904,17 @@ void ScTable::UpdateReference(
+         // When deleting row(s), delete same row from the default attribute
+         if (nDy < 0)
+             aDefaultColData.DeleteRow(nRow1+nDy, -nDy);
++
++        // Sparklines read the cells they read before.
++        for (auto const& pGroup : maSparklineList.getSparklineGroups())
++        {
++            for (auto const& pSparkline : maSparklineList.getSparklinesFor(pGroup))
++            {
++                ScRangeList aRanges(pSparkline->getInputRange());
++                if (aRanges.UpdateReference(eUpdateRefMode, rDocument, rCxt.maRange, nDx, nDy, nDz))
++                    pSparkline->setInputRange(aRanges);
++            }
++        }
+     }
+ 
+     if ( bIncludeDraw )
+diff --git a/sc/source/ui/inc/refundo.hxx b/sc/source/ui/inc/refundo.hxx
+index 9b67872..36249c0 100644
+--- a/sc/source/ui/inc/refundo.hxx
++++ b/sc/source/ui/inc/refundo.hxx
+@@ -20,6 +20,10 @@
+ #pragma once
+ 
+ #include <memory>
++#include <utility>
++#include <vector>
++
++#include <rangelst.hxx>
+ #include <scdllapi.h>
+ 
+ class ScDocument;
+@@ -31,6 +35,7 @@ class ScDetOpList;
+ class ScChartListenerCollection;
+ class ScAreaLinkSaveCollection;
+ class ScUnoRefList;
++namespace sc { class Sparkline; }
+ 
+ class SC_DLLPUBLIC ScRefUndoData
+ {
+@@ -43,6 +48,8 @@ private:
+     std::unique_ptr<ScChartListenerCollection>  pChartListenerCollection;
+     std::unique_ptr<ScAreaLinkSaveCollection>   pAreaLinks;
+     std::unique_ptr<ScUnoRefList> pUnoRefs;
++    /// The cells each sparkline read.
++    std::vector<std::pair<std::weak_ptr<sc::Sparkline>, ScRangeList>> maSparklines;
+ 
+ public:
+                 ScRefUndoData(ScDocument& rDoc );
+diff --git a/sc/source/ui/undo/refundo.cxx b/sc/source/ui/undo/refundo.cxx
+index 356d691..21679e5 100644
+--- a/sc/source/ui/undo/refundo.cxx
++++ b/sc/source/ui/undo/refundo.cxx
+@@ -29,6 +29,8 @@
+ #include <unoreflist.hxx>
+ #include <scopetools.hxx>
+ #include <refupdatecontext.hxx>
++#include <Sparkline.hxx>
++#include <SparklineList.hxx>
+ 
+ ScRefUndoData::ScRefUndoData( ScDocument& rDoc ) :
+     pPrintRanges(rDoc.CreatePrintRangeSaver())
+@@ -57,6 +59,16 @@ ScRefUndoData::ScRefUndoData( ScDocument& rDoc ) :
+ 
+     pAreaLinks = ScAreaLinkSaveCollection::CreateFromDoc(rDoc);     // returns NULL if empty
+ 
++    for (SCTAB nTab = 0; nTab < rDoc.GetTableCount(); ++nTab)
++    {
++        sc::SparklineList* pList = rDoc.GetSparklineList(nTab);
++        if (!pList)
++            continue;
++        for (auto const& pGroup : pList->getSparklineGroups())
++            for (auto const& pSparkline : pList->getSparklinesFor(pGroup))
++                maSparklines.emplace_back(pSparkline, pSparkline->getInputRange());
++    }
++
+     rDoc.BeginUnoRefUndo();
+ }
+ 
+@@ -122,6 +134,11 @@ void ScRefUndoData::DeleteUnchanged( ScDocument& rDoc )
+             pAreaLinks.reset();
+     }
+ 
++    std::erase_if(maSparklines, [](auto const& rOne) {
++        const auto pSparkline = rOne.first.lock();
++        return !pSparkline || pSparkline->getInputRange() == rOne.second;
++    });
++
+     if ( rDoc.HasUnoRefUndo() )
+     {
+         pUnoRefs = rDoc.EndUnoRefUndo();
+@@ -169,6 +186,10 @@ void ScRefUndoData::DoUndo( ScDocument& rDoc, bool bUndoRefFirst )
+     if (pAreaLinks)
+         pAreaLinks->Restore( rDoc );
+ 
++    for (auto const& [pWeak, rRanges] : maSparklines)
++        if (const auto pSparkline = pWeak.lock())
++            pSparkline->setInputRange(rRanges);
++
+     if ( pUnoRefs )
+         pUnoRefs->Undo( rDoc );
+ }

@@ -527,9 +527,21 @@ fn each_step_of_a_formula_keeps_its_result() {
     for (formula, want) in [
         (
             "=SUM(A1,B1)+1",
-            &["=SUM(2,B1)+1", "=SUM(2,3)+1", "=5+1", "=6"][..],
+            // SUM takes cells as they are, text and all.
+            &["=5+1", "=6"][..],
         ),
+        ("=SUM(A1*2,B1)", &["=SUM(2*2,B1)", "=7"]),
+        ("=SUM((A1),1)", &["=3"]),
         ("=LOG10(A1*50)", &["=LOG10(2*50)", "=2"]),
+        (
+            "=ROUND(A1/B1,LEN(\"ab\"))",
+            &[
+                "=ROUND(2/B1,LEN(\"ab\"))",
+                "=ROUND(2/3,LEN(\"ab\"))",
+                "=ROUND(2/3,2)",
+                "=0.67",
+            ],
+        ),
         // A reference the function needs stays.
         ("=ROW(A1)+A1", &["=1+A1", "=1+2", "=3"]),
         ("=COUNTIF(A1:A3,\">1\")*2", &["=2*2", "=4"]),
@@ -544,6 +556,12 @@ fn each_step_of_a_formula_keeps_its_result() {
         ("=IF(ISREF(IF(1,A1,0)),7,7)", &["=IF(1,7,7)", "=7"]),
         // One length alone, three inside SUMPRODUCT.
         ("=SUMPRODUCT(LEN(B1:B3))", &["=1"]),
+        ("=SUMPRODUCT((A1:A3>1)*LEN(B1))", &["=2"]),
+        // An array's commas part no arguments.
+        (
+            "=COUNTIF(A1:A3,MAX({1,2;1,2}))",
+            &["=COUNTIF(A1:A3,2)", "=1"],
+        ),
         // Text is no reference.
         ("=A1&\"A3\"", &["=2&\"A3\"", "=\"2A3\""]),
         ("=A1/0", &["=2/0", "=#DIV/0!"]),
@@ -551,11 +569,21 @@ fn each_step_of_a_formula_keeps_its_result() {
         entered(&mut worker, &doc, "D1", formula);
         assert_eq!(steps(&mut worker, &doc, "D1"), want, "{formula}");
     }
+    // Only the array's first item is an error.
+    entered(&mut worker, &doc, "E1", "=NA()");
+    entered(&mut worker, &doc, "E2", "abc");
+    entered(
+        &mut worker,
+        &doc,
+        "D1",
+        "=IFERROR(SUMPRODUCT(LEN(E1:E2)),7)",
+    );
+    assert_eq!(steps(&mut worker, &doc, "D1"), ["=IFERROR(#N/A,7)", "=7"]);
     // An empty cell has no text: ISBLANK(0) is another test.
     entered(&mut worker, &doc, "A2", "7");
     entered(&mut worker, &doc, "A3", "7");
     entered(&mut worker, &doc, "D1", "=IF(ISBLANK(C1),A2,A3)");
-    let through = ["=IF(1,A2,A3)", "=IF(1,7,A3)", "=IF(1,7,7)", "=7"];
+    let through = ["=IF(1,A2,A3)", "=7"];
     assert_eq!(steps(&mut worker, &doc, "D1"), through);
     entered(&mut worker, &doc, "D1", "=IF(ISREF(A1),A2,A3)");
     assert_eq!(steps(&mut worker, &doc, "D1"), through);
