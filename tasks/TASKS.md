@@ -4674,8 +4674,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r3 PASS（`tasks/reviews/R30-bw-r3.md`，f746c4f6，2026-12-27T00:54Z）
   - 门过（雷电芽衣，d7c0e3d3，2026-12-27T00:39:21Z 至 01:38:15Z，`scripts/machine-debian.sh` 退出码 0，`CARGO_BUILD_JOBS=8`）：全量测试 5090 过、0 败、16 忽略（工作区 3727 过、vendor 1363 过）；内核 ce9fcd6d，251 个补丁皆在，`scripts/share-check.sh` 过；四种包建成，338 个 ELF 至多要 GLIBC_2.28。日志里两处 SKIP：像素核对只在 macOS 跑；该机没有 systemd
   - 该脚本把该机共用的 huacnlee/cargo 从 0.103.0-6 换成 Dockerfile 钉的 15a936ea（0.103.0-5）：判据只认钉的提交，比它新的也换。另两个项目的会话也用这台机器。余项：与 R30.90 的“统一 huacnlee/cargo”一起在下一节做
-  - 进行中：正式发布构建 2026-12-27T01:41Z 派出，以标签的新克隆在 `~/ely-release/v0.1.23` 跑，日志 `ci.log`、退出码 `ci.exit`
-  - 待办：门过后以标签的新克隆跑 `ci.sh linux v0.1.23`，包送到 Mac 的 `~/ely-ci/incoming/v0.1.23/linux-arm64/`，触发 `publish.yml -f os=linux-arm64`；官网在发布设为最新后部署
+  - 正式发布构建成（雷电芽衣，标签的新克隆 `~/ely-release/v0.1.23`，2026-12-27T01:40:57Z 至 02:25:28Z，退出码 0，5090 过、0 败、16 忽略，338 个 ELF 至多要 GLIBC_2.28）：`ci.sh: linux built from d7c0e3d386acd5d6e67de276f945e932625544c5, SHA256SUMS 3c1f252a14888bb85840796f9171a4a45b52310adffad5e67a329469a70abbda`
+  - 待办：把雷电芽衣的包送到 Mac 的 `~/ely-ci/incoming/v0.1.23/linux-arm64/`，触发 `publish.yml -f os=linux-arm64`；官网在发布设为最新后部署
 - [!] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
   - 假设：机器已有 Git for Windows、Python 3.12 与 Node，ExoRig 的 Windows 镜像自带，脚本只核不装
@@ -4902,6 +4902,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办（2026-12-27T01:49:56Z）：Linux x86_64 由 `publish.yml` 运行 52038065729 签名上传，success，含三份源码包
   - macos（arm64）已成（`release.yml` 运行 52030781896 的该任务，2026-12-27T01:44:59Z，success）：4992 过、0 败、10 忽略，末行 `upload.sh: macos uploaded to v0.1.23`
   - 三端先核（01:52Z，`.work/r3090/release/verify-release.py`（本机，未入库））：已传的清单签名、版本、平台、摘要皆符，缺的只有 Windows 与 Linux arm64 的
+  - Linux arm64 建成（雷电芽衣，2026-12-27T02:25:28Z），日志末行记在 R30.82，散列 3c1f252a；待送 Mac 签名上传
   - 待办：发布 v0.1.23。Mac 两端为 `release.yml` 运行 52030781896；Linux 在 `ely-linux` 的 `~/ely/release/v0.1.23`、Windows 在 `ely-windows` 的 `C:\ely\release\v0.1.23`，都是标签的新克隆，2026-12-27T00:22Z 起跑，日志 `ci.log`、退出码 `ci.exit`；建成后把日志末行记在此，每行写明机器（`ely-linux` 与雷电芽衣的末行都写 linux，只差散列），包取到 Mac 的 `~/ely-ci/incoming/v0.1.23/<端>/`，先触发 Linux 的 `publish.yml`，看过日志再发 Windows 与 Linux arm64；五端核对后设为最新
   - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
