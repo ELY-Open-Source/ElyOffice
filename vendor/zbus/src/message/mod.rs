@@ -388,4 +388,47 @@ mod tests {
             .unwrap();
         assert_eq!(e.to_string(), "Error org.freedesktop.zbus.Error: kaboom!");
     }
+
+    /// A signal whose bytes `edit` changed, read again.
+    fn reread(edit: impl FnOnce(&mut Vec<u8>)) -> crate::Result<Message> {
+        let m = Message::signal("/", "a.b", "C")?
+            .sender(":1.72")?
+            .build(&"foo")?;
+        let mut bytes = m.data().to_vec();
+        edit(&mut bytes);
+        Message::from_raw_parts(
+            zvariant::serialized::Data::new(bytes, m.data().context()),
+            0,
+        )
+    }
+
+    /// Gives the sender's field another code.
+    fn recode(code: u8) -> impl FnOnce(&mut Vec<u8>) {
+        move |bytes| {
+            let field = [7, 1, b's', 0];
+            let at = bytes.windows(4).position(|w| w == field).unwrap();
+            bytes[at] = code;
+        }
+    }
+
+    // RUSTSEC-2026-0724
+    #[test]
+    fn unknown_field_codes_are_left_out() {
+        for code in [10, 200, 255] {
+            let m = reread(recode(code)).unwrap();
+            assert_eq!(m.header().sender(), None);
+            assert_eq!(m.header().member().unwrap(), "C");
+            assert_eq!(m.body().deserialize::<&str>().unwrap(), "foo");
+        }
+        assert!(reread(recode(0)).is_err(), "0 is no valid code");
+    }
+
+    // RUSTSEC-2026-0724
+    #[test]
+    fn unknown_flags_are_left_out() {
+        let m = reread(|bytes| bytes[2] = 0xf9).unwrap();
+        let flags = m.primary_header().flags();
+        assert_eq!(flags, crate::message::Flags::NoReplyExpected);
+        assert_eq!(m.body().deserialize::<&str>().unwrap(), "foo");
+    }
 }
