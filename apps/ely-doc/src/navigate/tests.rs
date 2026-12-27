@@ -431,4 +431,83 @@ fn a_font_found_by_its_search_name_is_not_missing() {
     assert_eq!(missing, ["Nowhere Sans"], "the lookup found DejaVu Sans");
 }
 
+#[test]
+fn navigator_filters_outline_pages_and_bookmarks() {
+    let heading = |text: &str, level: u64| Heading {
+        text: text.into(),
+        level,
+        current: false,
+        rect: (0, (level as i32) * 100, 10, 10),
+    };
+    let outline = vec![
+        heading("Introduction", 0),
+        heading("Market Analysis", 1),
+        heading("Regional Breakdown", 2),
+        heading("Conclusion", 0),
+    ];
+    assert_eq!(filter_outline(&outline, "", None), vec![0, 1, 2, 3]);
+    assert_eq!(filter_outline(&outline, "", Some(1)), vec![0, 3]);
+    assert_eq!(filter_outline(&outline, "", Some(2)), vec![0, 1, 3]);
+    assert_eq!(filter_outline(&outline, "analysis", None), vec![1]);
+    assert_eq!(
+        filter_outline(&outline, "ANALYSIS", Some(1)),
+        Vec::<usize>::new()
+    );
+    assert_eq!(filter_outline(&outline, "in", None), vec![0]);
+
+    let pages = filter_pages(12, "1", |n| format!("Page {n}"));
+    assert_eq!(pages, vec![0, 9, 10, 11]);
+    assert_eq!(filter_pages(12, "page 5", |n| format!("Page {n}")), vec![4]);
+    assert_eq!(
+        filter_pages(12, "99", |n| format!("Page {n}")),
+        Vec::<usize>::new()
+    );
+
+    let marks = vec![
+        Bookmark {
+            name: "Summary".into(),
+            rect: Some((0, 0, 10, 10)),
+        },
+        Bookmark {
+            name: "Appendix_A".into(),
+            rect: Some((0, 200, 10, 10)),
+        },
+    ];
+    assert_eq!(filter_marks(&marks, "app"), vec![1]);
+    assert_eq!(filter_marks(&marks, "missing"), Vec::<usize>::new());
+}
+
+#[test]
+fn navigator_filter_enter_jumps_to_first_matching_heading() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    open_long(&mut cx, &docs, dir.path());
+    let navigator = cx.update(|app| docs.read(app).navigator.clone());
+    cx.update(|app| {
+        let (view, doc) = {
+            let tab = docs.read(app).active_tab().expect("a tab");
+            (tab.view.clone(), tab.doc.clone())
+        };
+        navigator.update(app, |navigator, cx| navigator.show(Some((&view, &doc)), cx));
+    });
+    settle(&cx, |app| navigator.read(app).outline.len() == 2);
+    let second = cx.update(|app| navigator.read(app).outline[1].rect);
+    with_window(&mut cx, &docs, |_, window, cx| {
+        navigator.update(cx, |nav, cx| {
+            let filter = nav.ensure_filter(window, cx);
+            filter.update(cx, |input, cx| input.set_text("second", cx));
+        });
+    });
+    cx.update(|app| {
+        navigator.update(app, |nav, cx| nav.jump_first(cx));
+    });
+    settle(&cx, |app| {
+        cursor_y(app, &docs).is_some_and(|y| y >= second.1)
+    });
+}
+
 mod pages;
