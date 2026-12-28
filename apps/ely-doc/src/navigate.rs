@@ -27,12 +27,7 @@ actions!(doc, [GoBack]);
 
 pub(crate) mod jump;
 
-/// Where Back returns: a cursor spot, or a view.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Place {
-    Cursor(Rect),
-    View(ely_lok::ViewPlace),
-}
+pub use ely_office::Place;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Pane {
@@ -357,7 +352,7 @@ impl Docs {
     }
 
     /// Where Back would return to in the active tab.
-    fn place(&self, cx: &App) -> Option<(u64, Place)> {
+    pub(crate) fn place(&self, cx: &App) -> Option<(u64, Place)> {
         let tab = self.active_tab()?;
         let view = tab.view.read(cx);
         let shown = view.view_place();

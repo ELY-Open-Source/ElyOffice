@@ -612,6 +612,39 @@ fn find_and_replace_works_across_slides() {
 }
 
 #[test]
+fn impress_lists_go_on_and_off_in_a_box_and_on_it() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open_deck();
+    worker.run(&doc, "draw.text", &["true"]).expect("text");
+    for ch in "Sample".chars() {
+        worker.post_key(&doc, ch as u32, 0).expect("type");
+    }
+    let listed = |worker: &mut Worker, name: &str| {
+        let path = dir.path().join(format!("{name}.fodp"));
+        doc.save_as(worker, &crate::file_url(&path), "fodp")
+            .expect("saves");
+        let text = std::fs::read_to_string(&path).expect("reads");
+        let at = text.find("Sample").expect("the text is there");
+        let open = text[..at].rfind("<draw:text-box").expect("its box");
+        text[open..at].contains("<text:list ")
+    };
+    let toggles = |worker: &mut Worker, id: &str| {
+        for on in [true, false, true, false] {
+            worker.run(&doc, id, &[]).expect(id);
+            assert_eq!(listed(worker, "list"), on, "{id}");
+        }
+    };
+    toggles(&mut worker, "list.bullets");
+    toggles(&mut worker, "list.numbering");
+    // Escape leaves the box selected, not edited.
+    worker.post_key(&doc, 0, 1281).expect("escape");
+    toggles(&mut worker, "list.numbering");
+}
+
+#[test]
 fn impress_clear_format_and_outline_levels_work() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");
@@ -630,10 +663,9 @@ fn impress_clear_format_and_outline_levels_work() {
         "format.subscript",
         "format.grow",
         "format.shrink",
-        "format.case_upper",
         "format.case_lower",
         "format.case_title",
-        "format.case_sentence",
+        "format.case_upper",
         "paragraph.spacing_1",
         "paragraph.spacing_15",
         "paragraph.spacing_2",
@@ -644,11 +676,15 @@ fn impress_clear_format_and_outline_levels_work() {
     ] {
         worker.run(&doc, id, &[]).expect(id);
     }
+    let error = worker.run(&doc, "format.case_upper", &[]);
+    let error = error.expect_err("the text is upper case already");
+    assert!(crate::is_nothing(&error), "{error}");
     let before_path = dir.path().join("italic.fodp");
     doc.save_as(&mut worker, &crate::file_url(&before_path), "fodp")
         .expect("saves before");
     let before = std::fs::read_to_string(&before_path).expect("reads before");
     assert!(before.contains(r#"fo:font-style="italic""#));
+    assert!(before.contains("SAMPLE"), "the case changed");
     worker
         .run(&doc, "show.clear_format", &[])
         .expect("clears direct formatting");

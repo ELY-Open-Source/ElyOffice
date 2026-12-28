@@ -113,7 +113,7 @@ impl<H: Host<Engine = Lok>> Undoing for H {}
 
 /// Whether a write changed the document; unknown failures count.
 pub fn wrote<T>(done: &std::io::Result<T>) -> bool {
-    !matches!(done, Err(error) if ely_lok::is_nothing(error) || ely_lok::is_stale(error))
+    !matches!(done, Err(error) if ely_lok::is_unchanged(error))
 }
 
 /// As `wrote`; `Ok(false)` is the write's own check stopping it.

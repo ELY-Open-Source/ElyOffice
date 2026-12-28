@@ -98,3 +98,60 @@ fn a_miss_leaves_back_alone_and_a_hit_marks_it_once() {
     assert_eq!(steps(&mut cx, "nowhere"), 0, "nothing was left");
     assert_eq!(steps(&mut cx, "beta"), 1, "two steps leave one place");
 }
+
+#[test]
+fn a_search_given_up_leaves_no_place_behind() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "alpha beta") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let answered = |cx: &mut TestAppContext| {
+        settle(cx, |app| {
+            let finder = docs.read(app).core.finder.as_ref();
+            finder.is_none_or(|finder| finder.pending.is_empty() && finder.queued.is_empty())
+        });
+        settled(cx, &docs);
+    };
+    let asks = |shown: &mut gpui::VisualTestContext, cx: &mut TestAppContext| {
+        shown.update(|window, app| docs.update(app, |docs, cx| docs.open_find(false, window, cx)));
+        let query = super::finder(cx, &docs, |finder| finder.query.clone());
+        cx.update(|app| query.update(app, |field, cx| field.set_text("nowhere", cx)));
+        answered(cx);
+        query
+    };
+    // The words change before the miss is told.
+    let query = asks(&mut shown, &mut cx);
+    shown.update(|window, app| {
+        docs.update(app, |docs, cx| {
+            docs.on_find_next(&FindNext, window, cx);
+            let finder = docs.core.finder.as_ref().expect("open");
+            assert!(!finder.pending.is_empty(), "the step is asked");
+        });
+        query.update(app, |field, cx| field.set_text("absent", cx));
+    });
+    answered(&mut cx);
+    assert_eq!(cx.update(|app| docs.read(app).back.len()), 0, "new words");
+    // The box closes before it.
+    shown.update(|window, app| {
+        docs.update(app, |docs, cx| {
+            docs.on_find_next(&FindNext, window, cx);
+            docs.close_find(window, cx);
+        })
+    });
+    answered(&mut cx);
+    assert_eq!(cx.update(|app| docs.read(app).back.len()), 0, "closed");
+    // Back, then a jump from the same place, before it.
+    asks(&mut shown, &mut cx);
+    shown.update(|window, app| {
+        docs.update(app, |docs, cx| {
+            docs.on_find_next(&FindNext, window, cx);
+            docs.on_back(&crate::navigate::GoBack, window, cx);
+            docs.mark_place(cx);
+        })
+    });
+    answered(&mut cx);
+    let left = cx.update(|app| docs.read(app).back.len());
+    assert_eq!(left, 1, "the jump's own place stays");
+}

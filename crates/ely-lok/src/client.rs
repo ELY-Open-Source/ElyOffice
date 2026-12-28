@@ -105,6 +105,11 @@ pub fn is_nothing(error: &io::Error) -> bool {
     error.to_string().starts_with(ipc::NOTHING)
 }
 
+/// Whether `error` came with the document surely as before.
+pub fn is_unchanged(error: &io::Error) -> bool {
+    is_nothing(error) || is_stale(error) || error.to_string().starts_with(ipc::UNTOUCHED)
+}
+
 /// Whether the kernel ran the command but changed nothing.
 pub fn is_refused(error: &io::Error) -> bool {
     is_nothing(error) || error.to_string().ends_with(ipc::UNMOVED)

@@ -386,7 +386,7 @@ impl LokView {
                     }
                     let (outcome, read, picture) = outcome;
                     // The kernel said nothing changed, or refused a stale read.
-                    let kept = matches!(&outcome, Err(error) if crate::is_nothing(error) || crate::is_stale(error));
+                    let kept = matches!(&outcome, Err(error) if crate::is_unchanged(error));
                     self.edited += u64::from(edits && !kept);
                     let now = read.map(|(rev, ..)| rev);
                     // Its invalidations and events are still on their way.

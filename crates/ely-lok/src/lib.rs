@@ -27,7 +27,7 @@ pub use client::test_install;
 pub use client::{
     A11y, Cell, Damaged, Doc, Events, Feed, Found, Function, MIXED, Mark, Mouse, Pdf, Rect,
     Request, Sheet, Sheets, TabAlign, TabStop, Tile, Waiter, Worker, install_dir, is_nothing,
-    is_refused, is_stale, no_idle_engine, templates,
+    is_refused, is_stale, is_unchanged, no_idle_engine, templates,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use interface::document_fonts;

@@ -5322,6 +5322,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试：`small_caps_and_spacing_report_their_states`、`small_caps_page_numbers_and_all_margins_land_in_writer`、`page_numbers_margin_presets_and_small_caps_land_in_docx`、`chords_break_the_page_and_ask_for_a_link`；两个快捷键另加进查找框与“原稿”下逐个按键的两条
   - 本机实测（内核 b6a9da22，269 份补丁，2026-12-27）：引擎相关 52 过、ElyDoc 331 过、ElyTable 204 过、ElyShow 313 过，皆 0 败；clippy 零告警。待办：随第 4 批送审
   - 第 1 轮审查（`tasks/reviews/R31-h-r1.md`）打回，两处已改（补丁 0280）：上下边距只在 LOK 下一并收；新的左右边距保留原有的装订线。测试 `new_margins_keep_the_gutter`（ODF 存盘时左边距含装订线）
+  - 第 2 轮审查（`tasks/reviews/R31-h-r2.md`）：PASS
 - [ ] R31.42 外部 PR #292（OmarGonD，2026-12-26T21:43Z，head 4b8b72b3，+287 −1）：域子菜单、分栏符、F9 更新域。域与 #280 重复
   - 读过 diff（4b8b72b3），不带内核补丁，域命令内核都有。合并时要改：
     - F9、Ctrl+Shift+Enter 绑在整个窗口；改绑到文档画布
@@ -5331,6 +5332,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试：`a_column_break_and_every_field_land_in_docx`（真按两个快捷键，照“域”子菜单自己的动作逐项派发，存 DOCX 再读回）、`document_fields_and_column_break_work_and_survive_docx`；两个快捷键与两个动作另加进查找框与“原稿”下的两条
   - 本机实测（内核 b6a9da22）：ElyDoc 相关 14 过、引擎相关 26 过，0 败；clippy 零告警。待办：第 4 批合完跑整套，随批送审
   - 第 1 轮审查（`tasks/reviews/R31-h-r1.md`）打回，一处已改：`field.update_all` 改按内核的答复（`Check::Answered`，原名 `Moved`）判；补丁 0280 比较更新前后每个域在页面上显示的文字与表格公式的结果，没变就不标已修改、不报做成。测试 `fields_that_stay_leave_nothing_to_save`、`a_clock_that_moved_on_is_a_change`
+  - 第 2 轮审查（`tasks/reviews/R31-h-r2.md`）打回三处（统计域先已更新、公式的实际数值、隐藏段落），根因是逐类比较前后的值，总有漏的。改法收窄（补丁 0281）：文档里没有域、表格公式与带条件的节时，不标已修改、答没有变化；有就照上游更新并标已修改。取代上一条里的比较。假设：有域而值没变时也标已修改，与 Writer 相同。测试 `updating_no_fields_leaves_nothing_to_save`、`updating_fields_formulas_or_conditions_is_a_change`
 - [ ] R31.43 外部 PR #284（OmarGonD，2026-12-26T18:34Z，head 9395e24f，+319 −17）：移除链接、删除书签、审阅跳转与快捷键
   - 读过 diff（9395e24f），不带内核补丁，命令内核都有。合并时要改：
     - Ctrl+Shift+E、Ctrl+Alt+M、Ctrl+Alt+D、Ctrl+Alt+F 绑在整个窗口；改绑到文档画布
@@ -5341,6 +5343,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试：`review_and_note_chords_act_on_the_page`（真按键，脚注、尾注存盘读回）、`a_step_with_no_change_says_so`、`deleting_a_bookmark_refreshes_the_navigator_list`（真点行内的删除钮）；快捷键加进查找框与“原稿”下的两条，四个跳转动作加进“原稿”那条。变异（批注键绑回整个窗口、去掉提示、删除改成插入）各败
   - 本机实测（内核 b6a9da22）：ElyDoc 整套 337 过、引擎相关 25 过，0 败；clippy 零告警。待办：随第 4 批送审
   - 第 1 轮审查（`tasks/reviews/R31-h-r1.md`）打回，两处已改：`track.goto` 列为不改文档的命令；修订都没有位置时弹“没有其他可跳转的位置”，面板的上一处、下一处按钮同样变灰。测试 `a_step_saves_nothing_and_one_without_a_place_says_so`，菜单跳转改为真派发动作
+  - 第 2 轮审查（`tasks/reviews/R31-h-r2.md`）打回一处：受保护的书签删不掉，却留下“未保存”。改在 worker：撤销历史没动时问内核此刻有没有要保存的（`.uno:ElyModified`，补丁 0281），没有就答 `untouched:`，应用不计为编辑；所有按撤销判的命令同此。测试 `a_refused_edit_says_the_file_needs_no_saving`、`a_protected_bookmark_stays_and_leaves_nothing_to_save`
 - [ ] R31.44 外部 PR #298（OmarGonD，2026-12-27T01:36Z，head 401dc552，+307 −19）：Ctrl+H 替换、以选区预填、F3 逐个查找
   - 读过 diff（401dc552），不带内核补丁。合并时要改：
     - `on_replace` 与 F3、Shift+F3 也要先问 `asking`，有对话框开着时不动（同 R31.31 第 2 条）
@@ -5352,6 +5355,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机（内核到 0277）：ElyDoc 339、ElyTable 205（2 忽略）、ElyShow 313、`ely-office` 104、`ely-ui` 182 过，0 败。变异四处各使对应测试败：对话框下仍打开、“原稿”下不拒、预填一律移焦点、F3 不打开查找框；预填那条起初没抓到（按键会跑到空闲，读回早于移焦点），改成同一次更新里移走焦点后才败
   - 留言已备：`.work/r3144/post/298.md`（本机，未入库）；待办：随第 4 批送审、跑全量，过后推送并留言
   - 第 1 轮审查（`tasks/reviews/R31-h-r1.md`）打回，三处已改：预填的答复只认发问的那个查找框；“原稿”在前时读原稿的选区；第一次查找没有匹配时撤回返回位置。测试 `a_closed_finds_words_never_steer_the_next_one`、`a_find_over_the_original_takes_its_words`、`a_miss_leaves_back_alone_and_a_hit_marks_it_once`
+  - 第 2 轮审查（`tasks/reviews/R31-h-r2.md`）打回两处，返回栈会多一条或误删一条。改为查找命中的答复到了才压返回位置，压的是发出时的位置，跟着那次请求走；不再先压后撤。假设：答复回来前改了查询或关了查找框，那次查找算放弃，不记返回位置。测试 `a_search_given_up_leaves_no_place_behind`、`a_miss_leaves_back_alone_and_a_hit_marks_it_once`
 - [ ] R31.45 外部 PR #300（OmarGonD，2026-12-27T01:54Z，head 610c617a，+277 −4）：文字效果、字符间距、切换大小写、拼写检查开关
   - 读过 diff（610c617a），不带内核补丁。`spell.online`、它的文案与菜单项归 #281，这里去掉。合并时要改：
     - 字符间距的下拉框从不显示当前值，总写着“标准”；内核原来不报 `Spacing`，0277 里已登记（1/100 毫米的整数）；下拉框照它显示
@@ -5362,6 +5366,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机（内核到 0277）：`ely-lok` 的格式与命令测试 53、ElyDoc 340、`ely-ui` 182 过，0 败；没有 `AutoUpdate` 那处时，同样的测试败 4 条
   - 留言已备：`.work/r3145/reply-300.md`（本机，未入库）；待办：随第 4 批送审、跑全量，过后推送并留言
   - 第 1 轮审查（`tasks/reviews/R31-h-r1.md`）打回，四处已改（内核在补丁 0280）：五个大小写命令按撤销历史判，文字没变即不标已修改；LOK 下只撤回仅大小写不同的一对修订；`Spacing` 的 `AutoUpdate` 还原为上游的假，改在 LOK 下设完即更新状态；帮助改为“文字”组的“空心”。测试 `text_without_case_stays_and_leaves_nothing_to_save`、`toggling_case_after_a_tracked_replacement_keeps_both_changes`
+  - 第 2 轮审查（`tasks/reviews/R31-h-r2.md`）打回四处，已改（补丁 0281）：LOK 下切换大小写不再撤回任何修订，照常转换，一步撤销；字距与现值相同时内核不设，答没有变化。取代上一条里“只撤回仅大小写不同的一对”。假设：开着修订反复切换大小写会叠修订。测试 `changing_case_over_tracked_changes_takes_none_back_and_undoes_at_once`、`toggling_case_after_a_tracked_replacement_keeps_both_changes`、`spacing_the_text_has_is_not_set_again`
+  - 整套测试另查出：第 1 轮把大小写命令改按撤销历史判，ElyShow 与 ElyTable 正在编辑的文字另有自己的历史，改了字却答没有变化。worker 改为两份历史都数（`.uno:ElyEditSteps`，补丁 0281）；`impress_clear_format_and_outline_levels_work` 加字母真的变了的断言
+  - 两份历史都数之后又引出一处回归，由 ElyShow 整套的 `a_text_box_takes_character_formats` 抓到（单跑 6 次皆败）：Impress 做完项目符号与编号不报“已完成”，worker 判为失败；编辑框里的那一步以前没数到，这时被撤掉。两条命令改按撤销历史判。测试 `impress_lists_go_on_and_off_in_a_box_and_on_it`
+  - 第 2 轮改完后的实测（本机，Windows，内核到 0281）：ElyDoc 348、ElyShow 313、ElyTable 205、`ely-lok` 903 过，皆 0 败；clippy 零告警。变异分六组（应用两组、worker 两组、内核两组）去掉修复，对应的测试皆败，已还原
 - [ ] R31.46 外部 PR #301（OmarGonD，2026-12-27T02:22Z，head 67d7960c，+345 −5）：段落上下移动与按结构跳转
   - 读过 diff（67d7960c），不带内核补丁，命令内核都有。合并时要改：
     - Alt+Shift+上、下绑在整个窗口；改绑到文档画布
@@ -5375,6 +5383,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 变异七处（快捷键绑回整个窗口、没动也记返回、没动不提示、挪不动也标已修改、跳表格前不取消选区、跳转没动照报做成、书签同）去掉后对应测试都败，已还原（本机）；另一处去掉后测试照过，查内核 `unoctitm.cxx`：不带参数的命令执行完即算成功，返回值多余，已从 0278 删去
   - 留言已备：`.work/r3146/reply-301.md`（本机，未入库）；待办：随第 4 批送审、跑全量，过后推送并留言
   - 第 1 轮审查（`tasks/reviews/R31-h-r1.md`）打回，一处已改（补丁 0280）：跳转前压栈，光标没动就取回原来的选区；表格、脚注与书签同。`a_jump_with_nowhere_to_go_says_so_and_stays` 加选区的断言
+  - 第 2 轮审查（`tasks/reviews/R31-h-r2.md`）打回一处：选了几段不相连的文字，跳不成时只剩一段。改为有多段或块选区时不跳，答没有变化（补丁 0281）。测试 `a_jump_leaves_several_selections_alone`
+  - 同轮打回补丁 0279 一处：图片旋转后的状态刷新加 LOK 判断（0281）。真旋转后“还原旋转”可用的断言要新命令，随 R31.50（#282）补
   - 第 1 轮改后（R31.41 至 R31.46 合计，本机，内核到 0280，只重编了 Writer 的库）：ElyDoc 346、ElyTable 205（2 忽略）、ElyShow 313 过，0 败；引擎相关的一轮败过 1 条旧测试（刚插入的域没变，更新如实答没有改动），改测试后该组 12 过；clippy 零告警。变异十二处各去掉后对应测试都败，已还原。待办：整编内核后跑整套，送第 2 轮
 
 第 5 批：ElyDoc 的表格、图片与符号：
@@ -5406,6 +5416,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 旋转只有图片的 `grfsh` 处理，绘图形状的 `drawsh` 只有翻转；选中形状时不放旋转，或变灰并说明原因
     - “锁定比例”记在面板上，换了对象、换了文档仍沿用；定下规则并写进帮助
     - 测试等两项没登记的状态，照现在的内核等不到；补真点按钮的，并核撤销步数、形状与图片各一份、“原稿”下不改
+    - 图片真旋转后“还原旋转”变为可用，还原后不可用（补丁 0279、0281 的状态刷新，R31-h 第 2 轮要的证据）
 - [ ] R31.51 外部 PR #287（OmarGonD，2026-12-26T20:00Z，head ef91b528，+563 −22）：插入符号的分类、搜索、提示与最近使用
   - 读过 diff（ef91b528），不带内核补丁。合并时要改：
     - 符号的名称与提示只有英文，违反“每个应用各语言都全”；八种语言各写一份名称，搜索认界面语言的名称与英文名
@@ -5414,6 +5425,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 测试直接调 `type_symbol`；补真画对话框、真点符号与分类、在搜索框键入的，并核“最近使用”的次序
 - [ ] R31.59 接 R31.52：`vendor/zbus` 收到未知消息类型（5 以上）时 `PrimaryHeader::read` 报错，读取连接就停下；D-Bus 规范要求忽略。只影响 Linux，本地拒绝服务
   - 完成标准：一条测试向连接先发未知类型、再发一条正常的消息，后者收得到；去掉修复即败；Linux 上 `tests/scripts/vendor-tests.sh` 过。改好后告诉 Ely-GPUI-Components 会话，它的副本同病
+- [ ] R31.60 ElyShow 只选中文本框、不在编辑时，点项目符号没有反应（编号正常）；查 R31.45 的回归时发现，以前就这样
+  - 原因（读源码所得）：`sd/source/ui/view/drtxtob1.cxx` 的 `FN_NUM_BULLET_ON` 只在有编辑视图时转发，没有时什么也不做；编号走 `drviews2.cxx`，会改到选中的框
+  - 完成标准：选中一个与多个文本框各点一次项目符号，保存后的文件里有列表，再点一次没有，各一步撤销；去掉补丁即败。要内核补丁，与第 5 批的一起编
 
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下

@@ -140,6 +140,9 @@ pub const NOTHING: &str = "nothing: ";
 /// How a reply ends when no undo step came.
 pub const UNMOVED: &str = "the undo history did not move";
 
+/// How it begins when the document has nothing to save.
+pub const UNTOUCHED: &str = "untouched: ";
+
 /// An error saying nothing changed, for `why`.
 pub fn nothing(why: &str) -> std::io::Error {
     std::io::Error::other(format!("{NOTHING}{why}"))

@@ -45,6 +45,19 @@ pub enum Asked {
     Step,
 }
 
+/// Where Back returns: a cursor spot, or a view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Place {
+    Cursor(Rect),
+    View(ely_lok::ViewPlace),
+}
+
+/// A place and the tab it is in.
+pub type Spot = (u64, Place);
+
+/// A request, whether it still counts, and a step's start.
+pub type Request = (Asked, bool, Option<Spot>);
+
 /// The open find box and what the kernel last found.
 pub struct Finder {
     /// The tab it searches.
@@ -61,13 +74,11 @@ pub struct Finder {
     /// The view's search count already taken.
     seen: u64,
     /// Requests still to answer; a newer query voids older ones.
-    pub pending: VecDeque<(Asked, bool)>,
+    pub pending: VecDeque<Request>,
     /// Steps waiting for a count to land.
     pub queued: VecDeque<bool>,
-    /// The first step marked the place for Back.
+    /// The first hit marked its place for Back.
     left: bool,
-    /// That step has no answer yet.
-    leaving: bool,
     /// The view's edit count and undo history last seen.
     edited: u64,
     history: Option<String>,
@@ -220,10 +231,9 @@ pub trait Finding: Host<Engine = crate::Lok> {
             current: None,
             reached: None,
             seen,
-            pending: (0..dead).map(|_| (Asked::Step, false)).collect(),
+            pending: (0..dead).map(|_| (Asked::Step, false, None)).collect(),
             queued: VecDeque::new(),
             left: false,
-            leaving: false,
             edited,
             history: None,
             checked: edited,
@@ -347,11 +357,11 @@ pub trait Finding: Host<Engine = crate::Lok> {
         &mut self,
         id: &str,
         values: Vec<String>,
-        asked: Option<Asked>,
+        asked: Option<(Asked, Option<Spot>)>,
         cx: &mut Context<Self>,
     ) {
-        if let Some((finder, asked)) = self.core_mut().finder.as_mut().zip(asked) {
-            finder.pending.push_back((asked, true));
+        if let Some((finder, (asked, from))) = self.core_mut().finder.as_mut().zip(asked) {
+            finder.pending.push_back((asked, true, from));
         }
         let values: Vec<&str> = values.iter().map(String::as_str).collect();
         self.run_active(id, &values, cx);
@@ -370,10 +380,8 @@ pub trait Finding: Host<Engine = crate::Lok> {
             finder
                 .pending
                 .iter_mut()
-                .for_each(|(_, live)| *live = false);
+                .for_each(|(_, live, _)| *live = false);
             finder.queued.clear();
-            // Its answer is void now, so Back keeps the place.
-            finder.leaving = false;
         }
         let Some(values) = self.search_values(cx, "1", false) else {
             if let Some(finder) = self.core_mut().finder.as_mut() {
@@ -382,7 +390,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
             }
             return cx.notify();
         };
-        self.run_search("find.run", values, Some(Asked::All), cx);
+        self.run_search("find.run", values, Some((Asked::All, None)), cx);
     }
 
     fn step(&mut self, forward: bool, cx: &mut Context<Self>) {
@@ -398,12 +406,8 @@ pub trait Finding: Host<Engine = crate::Lok> {
             return;
         }
         if let Some(values) = self.search_values(cx, "0", !forward) {
-            let finder = self.core_mut().finder.as_mut().expect("open");
-            if !std::mem::replace(&mut finder.left, true) {
-                finder.leaving = true;
-                self.search_leaves(cx);
-            }
-            self.run_search("find.run", values, Some(Asked::Step), cx);
+            let from = self.search_from(cx);
+            self.run_search("find.run", values, Some((Asked::Step, from)), cx);
         }
     }
 
@@ -456,13 +460,15 @@ pub trait Finding: Host<Engine = crate::Lok> {
             (count, found.to_vec())
         };
         let outcomes = usize::try_from(count - finder.seen).expect("a count of outcomes");
-        let asked = (0..outcomes)
+        let answered = (0..outcomes)
             .fold(None, |last, _| {
                 let finder = self.core_mut().finder.as_mut().expect("the finder is open");
                 let next = finder.pending.pop_front();
-                next.map(|(asked, live)| live.then_some(asked)).or(last)
+                next.map(|(asked, live, from)| live.then_some((asked, from)))
+                    .or(last)
             })
             .flatten();
+        let (asked, from) = answered.unzip();
         let finder = self.core().finder.as_ref().expect("the finder is open");
         let counted = asked == Some(Asked::All);
         if edited != finder.edited || counted {
@@ -474,13 +480,14 @@ pub trait Finding: Host<Engine = crate::Lok> {
             }
             self.check_history(id, edited, counted, cx);
         }
+        // Only a hit moved the cursor, so only it marks.
         if asked == Some(Asked::Step)
+            && !found.is_empty()
             && let Some(finder) = self.core_mut().finder.as_mut()
-            && std::mem::take(&mut finder.leaving)
-            && found.is_empty()
+            && !std::mem::replace(&mut finder.left, true)
+            && let Some(from) = from.flatten()
         {
-            finder.left = false;
-            self.search_stayed(cx);
+            self.search_left(from, cx);
         }
         let finder = self.core_mut().finder.as_mut().expect("the finder is open");
         if count != finder.seen {
@@ -676,7 +683,7 @@ fn counting(finder: &Finder) -> bool {
     finder
         .pending
         .iter()
-        .any(|(asked, live)| *live && *asked == Asked::All)
+        .any(|(asked, live, _)| *live && *asked == Asked::All)
 }
 
 /// Replace All's count once its report lands.

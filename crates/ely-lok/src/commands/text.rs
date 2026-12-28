@@ -298,12 +298,13 @@ pub(super) const ROWS: &[Command] = &[
         ],
         Check::Undoable,
     ),
-    command("list.bullets", ".uno:DefaultBullet", &[], Check::Result),
+    // Impress never reports these two as done.
+    command("list.bullets", ".uno:DefaultBullet", &[], Check::Undoable),
     command(
         "list.numbering",
         ".uno:DefaultNumbering",
         &[],
-        Check::Result,
+        Check::Undoable,
     ),
     command("list.deeper", ".uno:DecrementLevel", &[], Check::Result),
     command("list.higher", ".uno:IncrementLevel", &[], Check::Result),

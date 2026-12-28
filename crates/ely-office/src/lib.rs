@@ -55,7 +55,8 @@ pub use close::{After, Closing};
 pub use dialogs::{Dialog, Dialogs, cancel};
 pub use engine::{Engine, Load, Stop};
 pub use find::{
-    FindNext, FindPrevious, FindReplace, Finder, Finding, OpenReplace, REPLACE_KEYS, bind_find_keys,
+    FindNext, FindPrevious, FindReplace, Finder, Finding, OpenReplace, Place, REPLACE_KEYS, Spot,
+    bind_find_keys,
 };
 pub use follow::Following;
 pub use links::{Linked, Linking, Links, UpdateLinks};
@@ -124,10 +125,12 @@ pub trait Host: Sized + 'static {
     fn chart_opened(&mut self, _view: &Entity<View<Self>>, _: &mut Context<Self>) {}
     /// Runs after a loaded tab joins the window.
     fn tab_opened(&mut self, _id: u64, _: &mut Context<Self>) {}
-    /// Runs before a search first moves the cursor.
-    fn search_leaves(&mut self, _: &mut Context<Self>) {}
-    /// Runs when that first search moved nothing.
-    fn search_stayed(&mut self, _: &mut Context<Self>) {}
+    /// The place a search would leave, for Back.
+    fn search_from(&self, _: &App) -> Option<Spot> {
+        None
+    }
+    /// Runs when a find's first hit left `from`.
+    fn search_left(&mut self, _from: Spot, _: &mut Context<Self>) {}
     /// A read-only view in front of tab `id`'s own.
     fn front_view(&self, _id: u64, _: &App) -> Option<Entity<View<Self>>> {
         None

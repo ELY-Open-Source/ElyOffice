@@ -1,0 +1,300 @@
+From: Ely Office
+Subject: Writer: under LOK, no guessing at what stayed the same
+
+Updating fields leaves a document unmodified only when it has no field,
+formula or condition to update. Changing case takes back no tracked change.
+Spacing the text already has is not set again. A jump leaves several
+selections alone. A turned picture refreshes its reset only under LOK.
+.uno:ElyModified answers at once whether there is anything to save, and
+.uno:ElyEditSteps lists the undo steps an open text edit keeps to itself.
+
+diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
+index 8ba5b4c..b7e831d 100644
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -144,6 +144,7 @@
+ #include <com/sun/star/lang/DisposedException.hpp>
+ #include <com/sun/star/view/XSelectionSupplier.hpp>
+ 
++#include <editeng/editund2.hxx>
+ #include <editeng/flstitem.hxx>
+ #ifdef IOS
+ #include <sfx2/app.hxx>
+@@ -164,6 +165,7 @@
+ #include <svl/numformat.hxx>
+ #include <svx/dialmgr.hxx>
+ #include <svx/strings.hrc>
++#include <svx/svdoutl.hxx>
+ #include <svx/svdview.hxx>
+ #include <svx/svxids.hrc>
+ #include <svx/ucsubset.hxx>
+@@ -6870,6 +6872,27 @@ static char* getUndoOrRedo(LibreOfficeKitDocument* pThis, UndoOrRedo eCommand)
+     return pJson;
+ }
+ 
++/// Ely: undo steps an open text edit keeps to itself.
++static char* getElyEditSteps(LibreOfficeKitDocument* pThis)
++{
++    LibLODocument_Impl* pDocument = static_cast<LibLODocument_Impl*>(pThis);
++    auto pBaseModel = dynamic_cast<SfxBaseModel*>(pDocument->mxComponent.get());
++    SfxObjectShell* pObjectShell = pBaseModel ? pBaseModel->GetObjectShell() : nullptr;
++    SfxViewShell* pView = SfxViewShell::Current();
++    if (!pObjectShell || !pView)
++        return nullptr;
++
++    SfxUndoManager* pEdit = nullptr;
++    SdrView* pDraw = pView->GetDrawView();
++    if (pDraw && pDraw->IsTextEdit() && pDraw->GetTextEditOutliner())
++        pEdit = &pDraw->GetTextEditOutliner()->GetUndoManager();
++    else if (SfxShell* pTop = pView->GetViewFrame().GetDispatcher()->GetShell(0))
++        pEdit = pTop->GetUndoManager();
++    if (!pEdit || pEdit == pObjectShell->GetUndoManager())
++        return convertOString("{\"actions\":[]}"_ostr);
++    return convertOUString(pEdit->GetUndoActionsInfo());
++}
++
+ /// Returns only the number of the undo or redo elements
+ static char* getUndoOrRedoCount(LibreOfficeKitDocument* pThis, UndoOrRedo eCommand)
+ {
+@@ -7014,6 +7037,19 @@ static char* doc_getCommandValues(LibreOfficeKitDocument* pThis, const char* pCo
+         }
+         return getFonts(".uno:CharFontName", !gUseCompactFonts);
+     }
++    else if (aCommand == ".uno:ElyEditSteps")
++    {
++        return getElyEditSteps(pThis);
++    }
++    else if (aCommand == ".uno:ElyModified")
++    {
++        // Ely: whether there is anything to save, asked now.
++        LibLODocument_Impl* pDocument = static_cast<LibLODocument_Impl*>(pThis);
++        auto pBaseModel = dynamic_cast<SfxBaseModel*>(pDocument->mxComponent.get());
++        if (!pBaseModel)
++            return nullptr;
++        return convertOString(pBaseModel->isModified() ? "true"_ostr : "false"_ostr);
++    }
+     else if (aCommand == ".uno:ElyStatesNow")
+     {
+         // Ely #251: every state now, not on the idle timer.
+diff --git a/sw/inc/txtfld.hxx b/sw/inc/txtfld.hxx
+index b873217..d419e7a 100644
+--- a/sw/inc/txtfld.hxx
++++ b/sw/inc/txtfld.hxx
+@@ -47,9 +47,6 @@ public:
+ 
+     void ExpandTextField( const bool bForceNotify = false ) const;
+ 
+-    /// Ely: the text last expanded for the page.
+-    const OUString& GetExpanded() const { return m_aExpand; }
+-
+     // get and set TextNode pointer
+     SwTextNode* GetpTextNode() const
+     {
+diff --git a/sw/source/core/doc/DocumentContentOperationsManager.cxx b/sw/source/core/doc/DocumentContentOperationsManager.cxx
+index c1405c4..b256a96 100644
+--- a/sw/source/core/doc/DocumentContentOperationsManager.cxx
++++ b/sw/source/core/doc/DocumentContentOperationsManager.cxx
+@@ -3014,19 +3014,6 @@ static std::vector<OUString> lcl_ElyTexts(const SwDoc& rDoc, SwNodeOffset nStt,
+     return aTexts;
+ }
+ 
+-/// Whether nAt and its predecessor differ only in case.
+-static bool lcl_ElyCasePair(const SwRedlineTable& rTable, SwRedlineTable::size_type nAt)
+-{
+-    if (nAt == 0 || nAt >= rTable.size())
+-        return false;
+-    const SwRangeRedline& rNew = *rTable[nAt];
+-    const SwRangeRedline& rOld = *rTable[nAt - 1];
+-    const CharClass& rCC = GetAppCharClass();
+-    return rNew.GetType() == RedlineType::Insert && rOld.GetType() == RedlineType::Delete
+-           && *rOld.End() == *rNew.Start()
+-           && rCC.uppercase(rOld.GetText()) == rCC.uppercase(rNew.GetText());
+-}
+-
+ void DocumentContentOperationsManager::TransliterateText(
+     const SwPaM& rPaM,
+     utl::TransliterationWrapper& rTrans )
+@@ -3074,7 +3061,9 @@ void DocumentContentOperationsManager::TransliterateText(
+             /* Except in the case of change tracking, when the cursor is at the end of the change */
+             /* Recognize and reject the previous deleted and inserted words to allow to cycle */
+             IDocumentRedlineAccess& rIDRA = m_rDoc.getIDocumentRedlineAccess();
+-            if ( IDocumentRedlineAccess::IsShowChanges( rIDRA.GetRedlineFlags() ) &&
++            // Ely: LOK takes no tracked change back.
++            if ( !comphelper::LibreOfficeKit::isActive() &&
++                            IDocumentRedlineAccess::IsShowChanges( rIDRA.GetRedlineFlags() ) &&
+                             pStart->GetContentIndex() > 0 )
+             {
+                 SwPosition aPos(*pStart->GetContentNode(), pStart->GetContentIndex() - 1);
+@@ -3082,10 +3071,7 @@ void DocumentContentOperationsManager::TransliterateText(
+ 
+                 const SwRangeRedline* pFnd =
+                                     rIDRA.GetRedlineTable().FindAtPosition( aPos, n );
+-                // Ely: LOK takes back only a change of case.
+-                const bool bTakeBack = !comphelper::LibreOfficeKit::isActive()
+-                                       || lcl_ElyCasePair(rIDRA.GetRedlineTable(), n);
+-                if ( pFnd && RedlineType::Insert == pFnd->GetType() && n > 0 && bTakeBack )
++                if ( pFnd && RedlineType::Insert == pFnd->GetType() && n > 0 )
+                 {
+                     const SwRangeRedline* pFnd2 = rIDRA.GetRedlineTable()[n-1];
+                     if ( RedlineType::Delete == pFnd2->GetType() &&
+@@ -3113,7 +3099,9 @@ void DocumentContentOperationsManager::TransliterateText(
+     {
+         bool bHasTrackedChange = false;
+         IDocumentRedlineAccess& rIDRA = m_rDoc.getIDocumentRedlineAccess();
+-        if ( IDocumentRedlineAccess::IsShowChanges( rIDRA.GetRedlineFlags() ) &&
++        // Ely: LOK takes no tracked change back.
++        if ( !comphelper::LibreOfficeKit::isActive() &&
++                        IDocumentRedlineAccess::IsShowChanges( rIDRA.GetRedlineFlags() ) &&
+                         pEnd->GetContentIndex() > 0 )
+         {
+             // search all own redlines within the selected area
+@@ -3144,10 +3132,6 @@ void DocumentContentOperationsManager::TransliterateText(
+                           ( RedlineType::Delete == pFnd->GetType() &&
+                             RedlineType::Insert == pFnd2->GetType() ) ) &&
+                             pWrtShell &&
+-                      // Ely: in LOK, only changes of case are taken back
+-                      ( !comphelper::LibreOfficeKit::isActive() ||
+-                        lcl_ElyCasePair( rIDRA.GetRedlineTable(),
+-                            RedlineType::Insert == pFnd->GetType() ? n + 1 : n ) ) &&
+                       // use time stamp to recognize the multiple selections in the text,
+                       // not only the changes from the same author within the (sometimes
+                       // incomplete) selection
+diff --git a/sw/source/uibase/shells/basesh.cxx b/sw/source/uibase/shells/basesh.cxx
+index 438ba64..451b890 100644
+--- a/sw/source/uibase/shells/basesh.cxx
++++ b/sw/source/uibase/shells/basesh.cxx
+@@ -1467,32 +1467,28 @@ bool lcl_ElyInsertImage(SwDoc& rDoc, const OUString& rUrl, const OUString& rAfte
+ }
+ }
+ 
+-/// What every field and table formula shows, in order.
+-static std::vector<OUString> lcl_ElyFieldTexts(SwDoc& rDoc)
++/// Whether any field, formula or condition can update.
++static bool lcl_ElyUpdates(SwDoc& rDoc)
+ {
+-    std::vector<OUString> aTexts;
+     for (auto const& pType : *rDoc.getIDocumentFieldsAccess().GetFieldTypes())
+     {
++        // A comment is a field that no update touches.
++        if (pType->Which() == SwFieldIds::Postit)
++            continue;
+         std::vector<SwFormatField*> aFields;
+         pType->GatherFields(aFields);
+-        for (const SwFormatField* pField : aFields)
+-        {
+-            if (const SwTextField* pText = pField->GetTextField())
+-                aTexts.push_back(pText->GetExpanded());
+-        }
++        if (!aFields.empty())
++            return true;
+     }
+-    std::vector<SwTableBoxFormula*> aFormulas;
+-    SwTable::GatherFormulas(rDoc, aFormulas);
+-    for (const SwTableBoxFormula* pFormula : aFormulas)
++    for (const SwSectionFormat* pFormat : rDoc.GetSections())
+     {
+-        const SwTableBox* pBox = pFormula->GetTableBox();
+-        if (!pBox || !pBox->GetSttNd())
+-            continue;
+-        const SwNodeOffset nText = pBox->GetSttNd()->GetIndex() + 1;
+-        if (const SwTextNode* pText = rDoc.GetNodes()[nText]->GetTextNode())
+-            aTexts.push_back(pText->GetText());
++        const SwSection* pSection = pFormat->IsInNodesArr() ? pFormat->GetSection() : nullptr;
++        if (pSection && !pSection->GetCondition().isEmpty())
++            return true;
+     }
+-    return aTexts;
++    std::vector<SwTableBoxFormula*> aFormulas;
++    SwTable::GatherFormulas(rDoc, aFormulas);
++    return !aFormulas.empty();
+ }
+ 
+ void SwBaseShell::Execute(SfxRequest &rReq)
+@@ -1595,13 +1591,10 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+                 rSh.EndAllTableBoxEdit();
+                 if (comphelper::LibreOfficeKit::isActive())
+                 {
+-                    // Ely: fields that all stay leave the document unmodified.
+-                    SwDoc& rDoc = *rSh.GetDoc();
+-                    const std::vector<OUString> aBefore = lcl_ElyFieldTexts(rDoc);
+-                    rSh.SwViewShell::UpdateFields(true, false);
+-                    if (aBefore != lcl_ElyFieldTexts(rDoc))
++                    // Ely: with nothing to update, the document stays unmodified.
++                    if (lcl_ElyUpdates(*rSh.GetDoc()))
+                     {
+-                        rDoc.getIDocumentState().SetModified();
++                        rSh.SwViewShell::UpdateFields(true);
+                         rReq.SetReturnValue(SfxBoolItem(nSlot, true));
+                     }
+                 }
+@@ -1665,6 +1658,9 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+         case FN_NEXT_BOOKMARK:
+         {
+             const bool bLok = comphelper::LibreOfficeKit::isActive();
++            // Ely: several selections stay, and nothing jumps.
++            if (bLok && (rSh.IsMultiSelection() || rSh.IsBlockMode()))
++                break;
+             const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
+             if (bLok)
+                 rSh.Push();
+@@ -3201,7 +3197,18 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
+                 }
+             }
+ 
+-            if (!bAuto)
++            // Ely: in LOK, spacing the text already has stays.
++            bool bSame = false;
++            if (nSlot == SID_ATTR_CHAR_KERNING && comphelper::LibreOfficeKit::isActive())
++            {
++                SfxItemSetFixed<RES_CHRATR_KERNING, RES_CHRATR_KERNING> aNow(rPool);
++                bSame = rSh.GetCurAttr(aNow)
++                        && aNow.GetItemState(RES_CHRATR_KERNING) >= SfxItemState::DEFAULT
++                        && aNow.Get(RES_CHRATR_KERNING).GetValue()
++                               == static_cast<const SvxKerningItem&>(pArgs->Get(nWhich)).GetValue();
++            }
++
++            if (!bAuto && !bSame)
+             {
+                 rSh.SetAttrSet( *pArgs );
+             }
+diff --git a/sw/source/uibase/shells/grfsh.cxx b/sw/source/uibase/shells/grfsh.cxx
+index 103dcaf..7fe6c4b 100644
+--- a/sw/source/uibase/shells/grfsh.cxx
++++ b/sw/source/uibase/shells/grfsh.cxx
+@@ -17,6 +17,7 @@
+  *   the License at http://www.apache.org/licenses/LICENSE-2.0 .
+  */
+ 
++#include <comphelper/lok.hxx>
+ #include <cmdid.h>
+ #include <hintids.hxx>
+ #include <tools/urlobj.hxx>
+@@ -971,8 +972,9 @@ void SwGrfShell::ExecuteRotation(SfxRequest const &rReq)
+         aMgr.SetRotation(rRotation.GetValue(), aNewRotation, rRotation.GetUnrotatedSize());
+     }
+ 
+-    // Ely: whether there is a rotation to reset has changed.
+-    GetView().GetViewFrame().GetBindings().Invalidate(SID_ROTATE_GRAPHIC_RESET);
++    // Ely: in LOK, the reset's state has changed.
++    if (comphelper::LibreOfficeKit::isActive())
++        GetView().GetViewFrame().GetBindings().Invalidate(SID_ROTATE_GRAPHIC_RESET);
+ }
+ 
+ void SwGrfShell::GetAttrStateForRotation(SfxItemSet &rSet)
+diff --git a/sw/source/uibase/shells/txtcrsr.cxx b/sw/source/uibase/shells/txtcrsr.cxx
+index b87547c..895e369 100644
+--- a/sw/source/uibase/shells/txtcrsr.cxx
++++ b/sw/source/uibase/shells/txtcrsr.cxx
+@@ -427,6 +427,12 @@ void SwTextShell::ExecMoveMisc(SfxRequest &rReq)
+     bool bSetRetVal = true, bRet = true;
+     const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
+     const bool bElyJump = comphelper::LibreOfficeKit::isActive() && lcl_ElyJumps(nSlot);
++    // Ely: several selections stay, and nothing jumps.
++    if (bElyJump && (rSh.IsMultiSelection() || rSh.IsBlockMode()))
++    {
++        rReq.Ignore();
++        return;
++    }
+     if (bElyJump)
+         rSh.Push();
+     switch ( nSlot )

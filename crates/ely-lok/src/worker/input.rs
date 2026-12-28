@@ -285,7 +285,7 @@ fn run_checked(
             after => refuse(format!("{history} went {before} to {after}")),
         },
         Check::Undoable | Check::Offered => match new_steps(&undo_before, &undo_entries(doc)?) {
-            0 => refuse(ipc::UNMOVED.into()),
+            0 => unmoved(doc, command),
             _ => Ok(()),
         },
         Check::Changed => match new_steps(&undo_before, &undo_entries(doc)?) {
@@ -339,7 +339,7 @@ fn run_checked(
             },
             // Too long to read: the history must move.
             Some(None) => match new_steps(&undo_before, &undo_entries(doc)?) {
-                0 => refuse(ipc::UNMOVED.into()),
+                0 => unmoved(doc, command),
                 _ => {
                     log::info!("lok-worker: {} past the font lookup limit", command.id);
                     Ok(())
@@ -354,6 +354,15 @@ fn run_checked(
             }
         },
     };
+    // A value the text already has leaves nothing to save.
+    if checked.is_ok()
+        && command.check == Check::Reports
+        && crate::commands::edits(command.id)
+        && new_steps(&undo_before, &undo_entries(doc)?) == 0
+        && !modified(doc)?
+    {
+        return Err(ipc::nothing(&format!("{}: already so", command.id)));
+    }
     if checked.is_err() && command.check != Check::History {
         let steps = new_steps(&undo_before, &undo_entries(doc)?);
         for _ in 0..steps {
@@ -362,6 +371,25 @@ fn run_checked(
         log::warn!("lok-worker: {} failed, {steps} steps undone", command.id);
     }
     checked
+}
+
+/// No undo step came; says when nothing needs saving either.
+fn unmoved(doc: &Document, command: &Command) -> io::Result<()> {
+    let kept = if modified(doc)? { "" } else { ipc::UNTOUCHED };
+    Err(io::Error::other(format!(
+        "{kept}{}: {}",
+        command.id,
+        ipc::UNMOVED
+    )))
+}
+
+/// Whether the document has changes to save, asked now.
+fn modified(doc: &Document) -> io::Result<bool> {
+    match doc.command_values(crate::commands::MODIFIED_NOW)?.trim() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        other => Err(io::Error::other(format!("a bad modified state: {other}"))),
+    }
 }
 
 /// The kernel's synchronous history depth.
@@ -487,13 +515,23 @@ pub(super) fn cut(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     Ok(Vec::new())
 }
 
-/// The undo entries, newest first.
-fn undo_entries(doc: &Document) -> io::Result<Vec<Step>> {
-    crate::history::steps(&doc.command_values(".uno:Undo")?)
+/// The document's undo entries and an edited text's own.
+type Histories = [Vec<Step>; 2];
+
+/// Both histories, each newest first.
+fn undo_entries(doc: &Document) -> io::Result<Histories> {
+    let read = |list: &str| crate::history::steps(&doc.command_values(list)?);
+    Ok([read(".uno:Undo")?, read(crate::commands::EDIT_STEPS)?])
+}
+
+/// Entries added to either history since `before`.
+fn new_steps(before: &Histories, after: &Histories) -> usize {
+    let both = before.iter().zip(after);
+    both.map(|(before, after)| added(before, after)).sum()
 }
 
 /// Entries added since `before`; a full history drops old ones.
-fn new_steps(before: &[Step], after: &[Step]) -> usize {
+fn added(before: &[Step], after: &[Step]) -> usize {
     match before.first() {
         Some(top) => after
             .iter()
@@ -570,9 +608,13 @@ mod tests {
     fn new_steps_survive_a_full_history() {
         let old = vec![entry("Typing", "1"), entry("Typing", "0")];
         let grown = vec![entry("Paste", "2"), entry("Typing", "1")];
-        assert_eq!(new_steps(&old, &grown), 1, "the cap dropped the oldest");
-        assert_eq!(new_steps(&old, &old), 0);
-        assert_eq!(new_steps(&[], &grown), 2);
+        assert_eq!(added(&old, &grown), 1, "the cap dropped the oldest");
+        assert_eq!(added(&old, &old), 0);
+        assert_eq!(added(&[], &grown), 2);
+        let edited = [old.clone(), grown.clone()];
+        assert_eq!(new_steps(&[old.clone(), old.clone()], &edited), 1);
+        let ended = [grown, Vec::new()];
+        assert_eq!(new_steps(&edited, &ended), 1, "the edit became a step");
     }
 
     #[test]

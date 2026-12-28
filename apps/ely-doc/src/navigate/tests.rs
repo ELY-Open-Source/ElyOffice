@@ -633,4 +633,42 @@ fn deleting_a_bookmark_refreshes_the_navigator_list() {
     });
 }
 
+#[test]
+fn a_protected_bookmark_stays_and_leaves_nothing_to_save() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let shut = LONG
+        .replace(
+            "xmlns:style=",
+            "xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" xmlns:style=",
+        )
+        .replace(
+            " <office:font-face-decls>",
+            " <office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">\
+             <config:config-item config:name=\"ProtectBookmarks\" config:type=\"boolean\">true\
+             </config:config-item></config:config-item-set></office:settings>\
+             <office:font-face-decls>",
+        )
+        .replace(
+            "<text:p>bravo",
+            "<text:p><text:bookmark text:name=\"Kept\"/>bravo",
+        );
+    open_text(&mut cx, &docs, &dir.path().join("shut.fodt"), &shut);
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.run_active("bookmark.delete", &["Kept"], cx)
+        })
+    });
+    settled(&cx, &docs);
+    cx.update(|app| {
+        let tab = docs.read(app).active_tab().expect("a tab");
+        assert!(!tab.dirty(app), "a refusal leaves nothing to save");
+        assert_eq!(tab.state_key(app), "office.state.saved");
+    });
+}
+
 mod pages;

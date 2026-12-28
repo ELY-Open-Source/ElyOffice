@@ -70,6 +70,30 @@ fn a_jump_with_nowhere_to_go_says_so_and_stays() {
 }
 
 #[test]
+fn a_jump_leaves_several_selections_alone() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let body = "<text:p>pick one, pick two</text:p>\
+                <text:p><text:bookmark text:name=\"B\"/>End</text:p>";
+    let (_dir, mut worker, doc) = open(&text(body));
+    click(&mut worker, &doc, 150, 150);
+    let start = after(&mut worker, &doc, &Events::default());
+    let all = ["pick", "false", "1", "256", "0", "1"];
+    worker.run(&doc, "find.run", &all).expect("finds all");
+    after(&mut worker, &doc, &start);
+    let picked = doc.selection_text(&mut worker).expect("the selection");
+    assert_eq!(picked.matches("pick").count(), 2, "{picked}");
+    for jump in JUMPS {
+        let error = worker.run(&doc, jump, &[]).expect_err(jump);
+        assert!(crate::is_nothing(&error), "{jump}: {error}");
+        let left = doc.selection_text(&mut worker).expect("the selection");
+        assert_eq!(left, picked, "{jump} leaves both");
+    }
+}
+
+#[test]
 fn a_paragraph_at_the_edge_stays_and_changes_nothing() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");

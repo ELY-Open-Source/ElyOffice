@@ -50,8 +50,6 @@ pub struct Docs {
     pub navigator: Entity<crate::navigate::Navigator>,
     /// Where jumps left from, latest last.
     pub back: Vec<(u64, crate::navigate::Place)>,
-    /// What a search marked for Back before it moved.
-    searched: Option<(u64, crate::navigate::Place)>,
     /// Last jump: tab, input, scroll after, target.
     pub going: Option<(u64, u64, (i32, i32), ely_lok::Rect)>,
     /// Dialog reads asked; a dialog or tab change voids older.
@@ -146,15 +144,12 @@ impl Host for Docs {
         }
     }
 
-    fn search_leaves(&mut self, cx: &mut Context<Self>) {
-        let marked = self.back.len();
-        self.mark_place(cx);
-        self.searched = self.back.get(marked).copied();
+    fn search_from(&self, cx: &App) -> Option<ely_office::Spot> {
+        self.place(cx)
     }
 
-    fn search_stayed(&mut self, cx: &mut Context<Self>) {
-        let place = self.searched.take();
-        self.back.pop_if(|last| Some(*last) == place);
+    fn search_left(&mut self, from: ely_office::Spot, cx: &mut Context<Self>) {
+        self.back.push(from);
         cx.notify();
     }
 
@@ -344,7 +339,6 @@ impl Docs {
             column,
             navigator,
             back: Vec::new(),
-            searched: None,
             going: None,
             dialog_asked: 0,
             dialog_seen: (None, None, None),

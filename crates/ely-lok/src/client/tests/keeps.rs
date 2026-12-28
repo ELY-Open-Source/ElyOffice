@@ -48,21 +48,50 @@ fn text_without_case_stays_and_leaves_nothing_to_save() {
 }
 
 #[test]
-fn fields_that_stay_leave_nothing_to_save() {
+fn updating_no_fields_leaves_nothing_to_save() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    let body = "<text:p>Pages: <text:page-count>1</text:page-count></text:p>";
-    for body in ["<text:p>No fields</text:p>", body] {
-        let (_dir, mut worker, doc) = open(&text(body));
+    let (_dir, mut worker, doc) = open(&text("<text:p>No fields</text:p>"));
+    click(&mut worker, &doc, 150, 150);
+    let start = after(&mut worker, &doc, &Events::default());
+    let error = worker.run(&doc, "field.update_all", &[]);
+    let error = error.expect_err("nothing to update");
+    assert!(crate::is_nothing(&error), "{error}");
+    let seen = after(&mut worker, &doc, &start);
+    assert!(!is_modified(&seen), "nothing to save");
+}
+
+/// As in Writer; which ones moved is not guessed at.
+#[test]
+fn updating_fields_formulas_or_conditions_is_a_change() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let formula = "<table:table table:name=\"T\"><table:table-column/><table:table-row>\
+                   <table:table-cell table:formula=\"ooow:1+1\" office:value-type=\"float\" \
+                   office:value=\"2\"><text:p>2</text:p></table:table-cell>\
+                   </table:table-row></table:table><text:p>End</text:p>";
+    let section = "<text:p>Seen</text:p><text:section text:name=\"S\" \
+                   text:condition=\"ooow:1 EQ 2\" text:display=\"condition\">\
+                   <text:p>Hidden</text:p></text:section><text:p>End</text:p>";
+    let count = "<text:p>Words: <text:word-count>2</text:word-count></text:p>";
+    for body in [count, formula, section] {
+        let flat = text(body).replace(
+            "office:version",
+            "xmlns:ooow=\"http://openoffice.org/2004/writer\" office:version",
+        );
+        let (_dir, mut worker, doc) = open(&flat);
         click(&mut worker, &doc, 150, 150);
         let start = after(&mut worker, &doc, &Events::default());
-        let error = worker.run(&doc, "field.update_all", &[]);
-        let error = error.expect_err("nothing to update");
-        assert!(crate::is_nothing(&error), "{error}");
+        assert!(!is_modified(&start), "as loaded: {body}");
+        worker
+            .run(&doc, "field.update_all", &[])
+            .unwrap_or_else(|error| panic!("{body}: {error}"));
         let seen = after(&mut worker, &doc, &start);
-        assert!(!is_modified(&seen), "nothing to save: {body}");
+        assert!(is_modified(&seen), "an update to save: {body}");
     }
 }
 
@@ -105,22 +134,141 @@ fn toggling_case_after_a_tracked_replacement_keeps_both_changes() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    let (dir, mut worker, doc) = open(&text("<text:p>One</text:p>"));
-    click(&mut worker, &doc, 150, 150);
-    worker.run(&doc, "track.toggle", &[]).expect("tracks");
-    worker.run(&doc, "edit.select_all", &[]).expect("selects");
     // The caret ends after a mark, in no word.
-    types(&mut worker, &doc, "Two!");
-    let changes = |worker: &mut Worker, name: &str| {
-        let flat = saved(&dir, worker, &doc, name);
-        ["<text:deletion>", "<text:insertion>"].map(|mark| flat.matches(mark).count())
-    };
-    assert_eq!(changes(&mut worker, "typed.fodt"), [1, 1]);
-    let toggled = worker.run(&doc, "format.case_toggle", &[]);
-    if let Err(error) = toggled {
-        assert!(crate::is_nothing(&error), "{error}");
+    for (old, new) in [("One", "Two!"), ("One!", "One!"), ("one!", "ONE!")] {
+        let (dir, mut worker, doc) = open(&text(&format!("<text:p>{old}</text:p>")));
+        click(&mut worker, &doc, 150, 150);
+        worker.run(&doc, "track.toggle", &[]).expect("tracks");
+        worker.run(&doc, "edit.select_all", &[]).expect("selects");
+        types(&mut worker, &doc, new);
+        assert_eq!(changes(&dir, &mut worker, &doc), [1, 1], "{old} to {new}");
+        let toggled = worker.run(&doc, "format.case_toggle", &[]);
+        if let Err(error) = toggled {
+            assert!(crate::is_nothing(&error), "{error}");
+        }
+        assert_eq!(changes(&dir, &mut worker, &doc), [1, 1], "{old} to {new}");
     }
-    assert_eq!(changes(&mut worker, "kept.fodt"), [1, 1]);
+}
+
+/// How many deletions and insertions are tracked.
+fn changes(dir: &tempfile::TempDir, worker: &mut Worker, doc: &Doc) -> [usize; 2] {
+    let flat = saved(dir, worker, doc, "changes.fodt");
+    ["<text:deletion>", "<text:insertion>"].map(|mark| flat.matches(mark).count())
+}
+
+#[test]
+fn changing_case_over_tracked_changes_takes_none_back_and_undoes_at_once() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(&text("<text:p>abc other</text:p>"));
+    click(&mut worker, &doc, 150, 150);
+    worker.post_key(&doc, 0, 1028).expect("home posts");
+    worker.run(&doc, "track.toggle", &[]).expect("tracks");
+    // Shift with an arrow selects a letter.
+    for _ in 0..3 {
+        worker
+            .post_key(&doc, 0, 1027 | 0x1000)
+            .expect("right posts");
+    }
+    types(&mut worker, &doc, "ABC");
+    worker.post_key(&doc, 0, 1029).expect("end posts");
+    for _ in 0..5 {
+        worker.post_key(&doc, 0, 1026 | 0x1000).expect("left posts");
+    }
+    worker.post_key(&doc, 0, 1283).expect("backspace posts");
+    let before = saved(&dir, &mut worker, &doc, "before.fodt");
+    assert_eq!(changes(&dir, &mut worker, &doc), [2, 1], "{before}");
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    worker
+        .run(&doc, "format.case_toggle", &[])
+        .expect("letters change");
+    let toggled = saved(&dir, &mut worker, &doc, "toggled.fodt");
+    let [gone, _] = changes(&dir, &mut worker, &doc);
+    assert!(gone >= 2, "no deletion is taken back: {toggled}");
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    let undone = saved(&dir, &mut worker, &doc, "undone.fodt");
+    assert_eq!(
+        paragraphs(&undone),
+        paragraphs(&before),
+        "all of it is back"
+    );
+    assert_eq!(changes(&dir, &mut worker, &doc), [2, 1]);
+}
+
+#[test]
+fn spacing_the_text_has_is_not_set_again() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(&text("<text:p>One</text:p><text:p>Two</text:p>"));
+    click(&mut worker, &doc, 150, 150);
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    for value in ["106", "212", "212"] {
+        worker
+            .run(&doc, "format.spacing", &[value])
+            .unwrap_or_else(|error| panic!("{value}: {error}"));
+    }
+    worker.run(&doc, "edit.undo", &[]).expect("undo");
+    let loose = saved(&dir, &mut worker, &doc, "loose.fodt");
+    assert!(loose.contains("fo:letter-spacing=\"0.0417in\""), "{loose}");
+    assert!(
+        !loose.contains("fo:letter-spacing=\"0.0835in\""),
+        "one step"
+    );
+
+    let file = dir.path().join("loose.fodt");
+    let doc = worker.load(&crate::file_url(&file)).expect("loads again");
+    click(&mut worker, &doc, 150, 150);
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    let start = after(&mut worker, &doc, &Events::default());
+    let error = worker.run(&doc, "format.spacing", &["106"]);
+    let error = error.expect_err("it has that spacing");
+    assert!(crate::is_nothing(&error), "{error}");
+    let seen = after(&mut worker, &doc, &start);
+    assert!(!is_modified(&seen), "nothing to save");
+}
+
+#[test]
+fn a_refused_edit_says_the_file_needs_no_saving() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let body = "<text:section text:name=\"S\" text:protected=\"true\"><text:p>\
+                <text:bookmark text:name=\"Kept\"/>Shut</text:p></text:section><text:p>End</text:p>";
+    let flat = text(body)
+        .replace(
+            "office:version",
+            "xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version",
+        )
+        .replace(
+            "<office:body>",
+            "<office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">\
+             <config:config-item config:name=\"ProtectBookmarks\" config:type=\"boolean\">true\
+             </config:config-item></config:config-item-set></office:settings><office:body>",
+        );
+    let (dir, mut worker, doc) = open(&flat);
+    click(&mut worker, &doc, 150, 150);
+    after(&mut worker, &doc, &Events::default());
+    for (id, values) in [("bookmark.delete", &["Kept"][..]), ("page.break", &[])] {
+        let error = worker.run(&doc, id, values).expect_err(id);
+        assert!(crate::is_unchanged(&error), "{id}: {error}");
+        assert!(crate::is_refused(&error), "{id}: {error}");
+    }
+    let kept = saved(&dir, &mut worker, &doc, "kept.fodt");
+    assert!(kept.contains("text:name=\"Kept\""), "the bookmark stays");
+
+    // With something to save, a refusal says no more.
+    click(&mut worker, &doc, 1500, 1850);
+    worker
+        .run(&doc, "page.break", &[])
+        .expect("open text breaks");
+    let error = worker.run(&doc, "bookmark.delete", &["Kept"]);
+    let error = error.expect_err("still protected");
+    assert!(!crate::is_unchanged(&error), "{error}");
 }
 
 #[test]
