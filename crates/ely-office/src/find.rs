@@ -66,6 +66,8 @@ pub struct Finder {
     pub queued: VecDeque<bool>,
     /// The first step marked the place for Back.
     left: bool,
+    /// That step has no answer yet.
+    leaving: bool,
     /// The view's edit count and undo history last seen.
     edited: u64,
     history: Option<String>,
@@ -182,7 +184,9 @@ pub trait Finding: Host<Engine = crate::Lok> {
         }
         let seen = tab.view.read(cx).search().0;
         let edited = tab.view.read(cx).edited();
-        let has_selection = !tab.view.read(cx).selection().is_empty();
+        let front = self.front_view(id, cx);
+        let shown = front.as_ref().unwrap_or(&tab.view).read(cx);
+        let has_selection = !shown.selection().is_empty();
         self.mark_found(Vec::new(), cx);
         self.set_aside();
         // A closed find's late answers are void.
@@ -219,6 +223,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
             pending: (0..dead).map(|_| (Asked::Step, false)).collect(),
             queued: VecDeque::new(),
             left: false,
+            leaving: false,
             edited,
             history: None,
             checked: edited,
@@ -236,12 +241,21 @@ pub trait Finding: Host<Engine = crate::Lok> {
 
     /// Reads the active selection off-thread to pre-fill an empty query.
     fn prefill_selection(&mut self, id: u64, replace: bool, cx: &mut Context<Self>) {
+        // A find closed and opened again asks for itself.
+        let Some(asked) = (self.core().finder.as_ref()).map(|finder| finder.query.entity_id())
+        else {
+            return;
+        };
+        let front = (self.front_view(id, cx)).map(|view| view.read(cx).read_at());
         self.read_in(
             id,
-            |worker, doc| doc.selection_text(worker),
+            move |worker, doc| front.as_ref().unwrap_or(doc).selection_text(worker),
             move |host, read, window, cx| {
-                let Ok(selected) = read else {
-                    return;
+                let selected = match read {
+                    Ok(selected) => selected,
+                    Err(error) => {
+                        return log::warn!("{}: no words to find: {error}", Self::KIND.app.slug());
+                    }
                 };
                 let Some(words) = single_line_selection(&selected) else {
                     return;
@@ -250,7 +264,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
                     .core()
                     .finder
                     .as_ref()
-                    .filter(|finder| finder.tab == id)
+                    .filter(|finder| finder.query.entity_id() == asked)
                     .map(|finder| {
                         let next = replace
                             .then(|| finder.replace.clone())
@@ -358,6 +372,8 @@ pub trait Finding: Host<Engine = crate::Lok> {
                 .iter_mut()
                 .for_each(|(_, live)| *live = false);
             finder.queued.clear();
+            // Its answer is void now, so Back keeps the place.
+            finder.leaving = false;
         }
         let Some(values) = self.search_values(cx, "1", false) else {
             if let Some(finder) = self.core_mut().finder.as_mut() {
@@ -382,10 +398,9 @@ pub trait Finding: Host<Engine = crate::Lok> {
             return;
         }
         if let Some(values) = self.search_values(cx, "0", !forward) {
-            if !std::mem::replace(
-                &mut self.core_mut().finder.as_mut().expect("open").left,
-                true,
-            ) {
+            let finder = self.core_mut().finder.as_mut().expect("open");
+            if !std::mem::replace(&mut finder.left, true) {
+                finder.leaving = true;
                 self.search_leaves(cx);
             }
             self.run_search("find.run", values, Some(Asked::Step), cx);
@@ -458,6 +473,14 @@ pub trait Finding: Host<Engine = crate::Lok> {
                 (finder.stale, finder.checked) = (false, edited);
             }
             self.check_history(id, edited, counted, cx);
+        }
+        if asked == Some(Asked::Step)
+            && let Some(finder) = self.core_mut().finder.as_mut()
+            && std::mem::take(&mut finder.leaving)
+            && found.is_empty()
+        {
+            finder.left = false;
+            self.search_stayed(cx);
         }
         let finder = self.core_mut().finder.as_mut().expect("the finder is open");
         if count != finder.seen {

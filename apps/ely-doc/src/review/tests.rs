@@ -10,6 +10,7 @@ mod clicks;
 mod colours;
 mod delete_all;
 mod resolve;
+mod steps;
 mod views;
 
 /// The review panel on the active tab.
@@ -731,11 +732,10 @@ fn the_change_card_opens_on_a_move_not_on_typing_and_decides_one_change() {
 fn review_menu_actions_step_through_changes_and_comments() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
-    let Some(docs) = docs(&mut cx, dir.path()) else {
+    let Some((docs, mut shown)) = crate::props::bar_tests::typed(&mut cx, dir.path(), "One") else {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    cx.update(ely_gpui_component::init_for_tests);
     let items = cx.update(|app| {
         menu(true, false, app)
             .items
@@ -754,7 +754,6 @@ fn review_menu_actions_step_through_changes_and_comments() {
     ] {
         assert!(items.iter().any(|name| name == label), "missing {label}");
     }
-    blank(&mut cx, &docs);
     let review = panel(&mut cx, &docs);
     let comment = |cx: &mut TestAppContext, words: &str| {
         with_window(cx, &docs, |docs, window, cx| {
@@ -766,7 +765,6 @@ fn review_menu_actions_step_through_changes_and_comments() {
             docs.answer(&ask, words, &crate::status::asked::front_of(docs, cx), cx);
         });
     };
-    type_into(&mut cx, &docs, "One");
     comment(&mut cx, "Note A");
     settle(&cx, |app| review.read(app).threads.len() == 1);
     type_into(&mut cx, &docs, " two");
@@ -781,9 +779,8 @@ fn review_menu_actions_step_through_changes_and_comments() {
     });
     type_into(&mut cx, &docs, " Edit");
     settle(&cx, |app| review.read(app).changes.len() == 1);
-    with_window(&mut cx, &docs, |docs, window, cx| {
-        docs.on_next_change(&NextChange, window, cx)
-    });
+    // Through the actions the menu itself sends.
+    shown.dispatch_action(NextChange);
     let index = cx.update(|app| review.read(app).changes[0].index);
     settle(&cx, |app| review.read(app).card.open == Some(index));
     cx.update(|app| {
@@ -793,9 +790,7 @@ fn review_menu_actions_step_through_changes_and_comments() {
             review.active = None;
         });
     });
-    with_window(&mut cx, &docs, |docs, window, cx| {
-        docs.on_prev_comment(&PrevComment, window, cx)
-    });
+    shown.dispatch_action(PrevComment);
     settle(&cx, |app| review.read(app).active.is_some());
     assert_eq!(cx.update(|app| docs.read(app).side), Side::Review);
     assert!(cx.update(|app| review.read(app).pane == Pane::Comments));

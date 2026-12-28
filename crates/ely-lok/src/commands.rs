@@ -59,8 +59,8 @@ pub enum Check {
     Listed,
     /// The selected image then reports crop mode.
     Cropping,
-    /// The cursor went elsewhere; one that stayed changes nothing.
-    Moved,
+    /// The kernel says whether it did anything; false changes nothing.
+    Answered,
     /// The kernel finished; the outcome shows elsewhere.
     Finished,
 }
@@ -75,6 +75,7 @@ pub fn edits(id: &str) -> bool {
     ![
         "edit.select_all",
         "find.run",
+        "track.goto",
         "track.hide",
         "track.shown",
         "track.colours",

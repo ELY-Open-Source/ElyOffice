@@ -1,0 +1,100 @@
+//! What a pre-filled find takes, and what a miss leaves.
+
+use ely_office::{FindNext, prelude::*};
+use gpui::{Focusable as _, TestAppContext};
+
+use crate::props::bar_tests::{frames, typed};
+use crate::tests::{settle, settled};
+
+#[test]
+fn a_closed_finds_words_never_steer_the_next_one() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "alpha") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    cx.update(|app| docs.update(app, |docs, cx| docs.run_active("edit.select_all", &[], cx)));
+    settle(&cx, |app| !view.read(app).selection().is_empty());
+    // Both ask before either answer comes.
+    shown.update(|window, app| {
+        docs.update(app, |docs, cx| {
+            docs.open_find(false, window, cx);
+            docs.close_find(window, cx);
+            docs.open_find(true, window, cx);
+        })
+    });
+    settle(&cx, |app| {
+        let finder = docs.read(app).core.finder.as_ref();
+        finder.is_some_and(|finder| finder.query.read(app).text() == "alpha")
+    });
+    settled(&cx, &docs);
+    shown.update(|window, app| {
+        let finder = docs.read(app).core.finder.as_ref().expect("open");
+        let field = finder.replace.as_ref().expect("a Replace field");
+        assert!(
+            field.focus_handle(app).is_focused(window),
+            "the second one's own answer moves on to Replace"
+        );
+    });
+}
+
+#[test]
+fn a_find_over_the_original_takes_its_words() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "alpha") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let review = crate::review::tests::panel(&mut cx, &docs);
+    cx.update(|app| review.update(app, |review, cx| review.show_as("original", cx)));
+    settle(&cx, |app| review.read(app).original_view().is_some());
+    frames(&mut shown);
+    let original = cx.update(|app| review.read(app).original_view().expect("it shows"));
+    settle(&cx, |app| !original.read(app).pages().is_empty());
+    cx.update(|app| {
+        original.update(app, |view, _| {
+            view.run("edit.select_all", &[]).expect("selects");
+        })
+    });
+    settle(&cx, |app| !original.read(app).selection().is_empty());
+    cx.update(|app| {
+        let tab = docs.read(app).active_tab().expect("a tab");
+        assert!(tab.view.read(app).selection().is_empty(), "none behind it");
+    });
+    shown.update(|window, app| docs.update(app, |docs, cx| docs.open_find(false, window, cx)));
+    settle(&cx, |app| {
+        let finder = docs.read(app).core.finder.as_ref();
+        finder.is_some_and(|finder| finder.query.read(app).text() == "alpha")
+    });
+}
+
+#[test]
+fn a_miss_leaves_back_alone_and_a_hit_marks_it_once() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "alpha beta") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let mut steps = |cx: &mut TestAppContext, words: &str| {
+        shown.update(|window, app| docs.update(app, |docs, cx| docs.open_find(false, window, cx)));
+        let query = super::finder(cx, &docs, |finder| finder.query.clone());
+        cx.update(|app| query.update(app, |field, cx| field.set_text(words, cx)));
+        for _ in 0..2 {
+            shown.update(|window, app| {
+                docs.update(app, |docs, cx| docs.on_find_next(&FindNext, window, cx))
+            });
+            settle(cx, |app| {
+                let finder = docs.read(app).core.finder.as_ref().expect("open");
+                finder.pending.is_empty() && finder.queued.is_empty()
+            });
+            settled(cx, &docs);
+        }
+        cx.update(|app| docs.read(app).back.len())
+    };
+    assert_eq!(steps(&mut cx, "nowhere"), 0, "nothing was left");
+    assert_eq!(steps(&mut cx, "beta"), 1, "two steps leave one place");
+}

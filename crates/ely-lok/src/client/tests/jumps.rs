@@ -14,7 +14,7 @@ const JUMPS: [&str; 7] = [
 ];
 
 /// A text document holding `body`.
-fn text(body: &str) -> String {
+pub(super) fn text(body: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
@@ -27,12 +27,12 @@ fn text(body: &str) -> String {
 }
 
 /// Everything reported within a second of `from`.
-fn after(worker: &mut Worker, doc: &Doc, from: &Events) -> Events {
+pub(super) fn after(worker: &mut Worker, doc: &Doc, from: &Events) -> Events {
     let wait = std::time::Duration::from_secs(1);
     poll_until(worker, doc, from, wait, |_| false)
 }
 
-fn is_modified(seen: &Events) -> bool {
+pub(super) fn is_modified(seen: &Events) -> bool {
     let mut states = seen.states.iter().rev();
     let last = states.find(|(name, _)| name == ".uno:ModifiedStatus");
     last.is_some_and(|(_, value)| value == "true")
@@ -54,6 +54,18 @@ fn a_jump_with_nowhere_to_go_says_so_and_stays() {
         let seen = after(&mut worker, &doc, &start);
         assert_eq!(seen.cursor, start.cursor, "{jump} moves nothing");
         assert!(!is_modified(&seen), "{jump} edits nothing");
+    }
+    // Shift with End selects the paragraph.
+    worker
+        .post_key(&doc, 0, 1029 | 0x1000)
+        .expect("shift-end posts");
+    after(&mut worker, &doc, &start);
+    let picked = doc.selection_text(&mut worker).expect("the selection");
+    assert!(!picked.trim().is_empty(), "some words are selected");
+    for jump in JUMPS {
+        worker.run(&doc, jump, &[]).expect_err(jump);
+        let left = doc.selection_text(&mut worker).expect("the selection");
+        assert_eq!(left, picked, "{jump} leaves the selection");
     }
 }
 

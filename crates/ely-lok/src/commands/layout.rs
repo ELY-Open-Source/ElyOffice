@@ -160,7 +160,7 @@ pub(super) const ROWS: &[Command] = &[
         "field.update_all",
         ".uno:UpdateFields",
         &[],
-        Check::Finished,
+        Check::Answered,
     ),
     command(
         "table.insert",

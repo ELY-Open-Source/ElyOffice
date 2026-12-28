@@ -1,0 +1,70 @@
+From: Ely Office
+Subject: Writer: tables and objects report their states under LOK
+
+A shape's line width and transparency, flips, rotation, the wrap behind
+text, a table's style and vertical alignment, and whether text and
+tables convert are reported to the client.
+
+The table style and .uno:RotateReset report again after a change.
+
+diff --git a/sfx2/source/control/unoctitm.cxx b/sfx2/source/control/unoctitm.cxx
+index 2ee777c..5901852 100644
+--- a/sfx2/source/control/unoctitm.cxx
++++ b/sfx2/source/control/unoctitm.cxx
+@@ -1355,6 +1355,20 @@ const std::map<std::u16string_view, KitUnoCommand>& GetKitUnoCommandList()
+         // Ely #260: a shape's fill and line, for ElyDoc's panel.
+         { u"FillColor", { PayloadType::ColorPayload, true } },
+         { u"XLineColor", { PayloadType::ColorPayload, true } },
++        { u"LineWidth", { PayloadType::Int32Payload, true } },
++        { u"FillTransparence", { PayloadType::Int32Payload, true } },
++        { u"FlipHorizontal", { PayloadType::BooleanOrDisabledPayload, true } },
++        { u"FlipVertical", { PayloadType::BooleanOrDisabledPayload, true } },
++        { u"RotateLeft", { PayloadType::EnabledPayload, true } },
++        { u"RotateRight", { PayloadType::EnabledPayload, true } },
++        { u"RotateReset", { PayloadType::EnabledPayload, true } },
++        // Ely: a table's style and alignment, and its conversions.
++        { u"TableStyle", { PayloadType::StyleApplyPayload, true } },
++        { u"CellVertTop", { PayloadType::BooleanOrDisabledPayload, true } },
++        { u"CellVertCenter", { PayloadType::BooleanOrDisabledPayload, true } },
++        { u"CellVertBottom", { PayloadType::BooleanOrDisabledPayload, true } },
++        { u"ConvertTextToTable", { PayloadType::EnabledPayload, true } },
++        { u"ConvertTableToText", { PayloadType::EnabledPayload, true } },
+         { u"AttributePageSize", { PayloadType::SizePayload, true } },
+         { u"AttributePage", { PayloadType::PageItemPayload, true } },
+         { u"PageLRMargin", { PayloadType::MarginsPayload, true } },
+@@ -1433,6 +1447,7 @@ const std::map<std::u16string_view, KitUnoCommand>& GetKitUnoCommandList()
+         { u"BringToFront", { PayloadType::EnabledPayload, true } },
+         { u"WrapRight", { PayloadType::BooleanOrDisabledPayload, true } },
+         { u"WrapThrough", { PayloadType::BooleanOrDisabledPayload, true } },
++        { u"WrapThroughTransparent", { PayloadType::BooleanOrDisabledPayload, true } },
+         { u"WrapLeft", { PayloadType::BooleanOrDisabledPayload, true } },
+         { u"WrapIdeal", { PayloadType::BooleanOrDisabledPayload, true } },
+         { u"WrapOn", { PayloadType::BooleanOrDisabledPayload, true } },
+diff --git a/sw/source/uibase/app/docst.cxx b/sw/source/uibase/app/docst.cxx
+index 1b5d9e0..e9e337f 100644
+--- a/sw/source/uibase/app/docst.cxx
++++ b/sw/source/uibase/app/docst.cxx
+@@ -1369,6 +1369,9 @@ SfxStyleFamily SwDocShell::ApplyStyles(const OUString &rName, SfxStyleFamily nFa
+         case SfxStyleFamily::Table:
+         {
+             pSh->SetTableStyle(TableStyleName(pStyle->GetName()));
++            // Ely: under LOK the new style is reported at once.
++            if (comphelper::LibreOfficeKit::isActive() && m_pView)
++                m_pView->GetViewFrame().GetBindings().Invalidate(SID_STYLE_FAMILY6);
+             break;
+         }
+         default:
+diff --git a/sw/source/uibase/shells/grfsh.cxx b/sw/source/uibase/shells/grfsh.cxx
+index f1c983c..103dcaf 100644
+--- a/sw/source/uibase/shells/grfsh.cxx
++++ b/sw/source/uibase/shells/grfsh.cxx
+@@ -970,6 +970,9 @@ void SwGrfShell::ExecuteRotation(SfxRequest const &rReq)
+ 
+         aMgr.SetRotation(rRotation.GetValue(), aNewRotation, rRotation.GetUnrotatedSize());
+     }
++
++    // Ely: whether there is a rotation to reset has changed.
++    GetView().GetViewFrame().GetBindings().Invalidate(SID_ROTATE_GRAPHIC_RESET);
+ }
+ 
+ void SwGrfShell::GetAttrStateForRotation(SfxItemSet &rSet)

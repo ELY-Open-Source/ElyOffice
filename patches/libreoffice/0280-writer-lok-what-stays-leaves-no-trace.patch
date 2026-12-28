@@ -1,0 +1,305 @@
+From: Ely Office
+Subject: Writer: under LOK, what changes nothing leaves no trace
+
+A jump that stays keeps the selection. Updating fields, or changing case,
+leaves the document unmodified when the text stays the same. Changing case
+takes back only a tracked change of case, never another replacement.
+
+New page margins keep the gutter, and top and bottom come along only under
+LOK. The shell reports the character spacing, so its slot is upstream's again.
+
+diff --git a/svx/sdi/svx.sdi b/svx/sdi/svx.sdi
+index f940d2d..9993eae 100644
+--- a/svx/sdi/svx.sdi
++++ b/svx/sdi/svx.sdi
+@@ -8335,7 +8335,7 @@ SfxBoolItem SpacePara2 SID_ATTR_PARA_LINESPACE_20
+ SvxKerningItem Spacing SID_ATTR_CHAR_KERNING
+ 
+ [
+-    AutoUpdate = TRUE,
++    AutoUpdate = FALSE,
+     FastCall = FALSE,
+     ReadOnlyDoc = FALSE,
+     Toggle = FALSE,
+diff --git a/sw/inc/txtfld.hxx b/sw/inc/txtfld.hxx
+index d419e7a..b873217 100644
+--- a/sw/inc/txtfld.hxx
++++ b/sw/inc/txtfld.hxx
+@@ -47,6 +47,9 @@ public:
+ 
+     void ExpandTextField( const bool bForceNotify = false ) const;
+ 
++    /// Ely: the text last expanded for the page.
++    const OUString& GetExpanded() const { return m_aExpand; }
++
+     // get and set TextNode pointer
+     SwTextNode* GetpTextNode() const
+     {
+diff --git a/sw/source/core/doc/DocumentContentOperationsManager.cxx b/sw/source/core/doc/DocumentContentOperationsManager.cxx
+index 0472afa..c1405c4 100644
+--- a/sw/source/core/doc/DocumentContentOperationsManager.cxx
++++ b/sw/source/core/doc/DocumentContentOperationsManager.cxx
+@@ -78,6 +78,7 @@
+ #include <istyleaccess.hxx>
+ #include <o3tl/safeint.hxx>
+ #include <sal/log.hxx>
++#include <comphelper/lok.hxx>
+ #include <unotools/charclass.hxx>
+ #include <unotools/configmgr.hxx>
+ #include <unotools/transliterationwrapper.hxx>
+@@ -3001,6 +3002,31 @@ bool DocumentContentOperationsManager::GetIME() const
+     return m_bIME;
+ }
+ 
++/// The text of each node from nStt to nEnd.
++static std::vector<OUString> lcl_ElyTexts(const SwDoc& rDoc, SwNodeOffset nStt, SwNodeOffset nEnd)
++{
++    std::vector<OUString> aTexts;
++    for (SwNodeOffset n = nStt; n <= nEnd; ++n)
++    {
++        if (const SwTextNode* pText = rDoc.GetNodes()[n]->GetTextNode())
++            aTexts.push_back(pText->GetText());
++    }
++    return aTexts;
++}
++
++/// Whether nAt and its predecessor differ only in case.
++static bool lcl_ElyCasePair(const SwRedlineTable& rTable, SwRedlineTable::size_type nAt)
++{
++    if (nAt == 0 || nAt >= rTable.size())
++        return false;
++    const SwRangeRedline& rNew = *rTable[nAt];
++    const SwRangeRedline& rOld = *rTable[nAt - 1];
++    const CharClass& rCC = GetAppCharClass();
++    return rNew.GetType() == RedlineType::Insert && rOld.GetType() == RedlineType::Delete
++           && *rOld.End() == *rNew.Start()
++           && rCC.uppercase(rOld.GetText()) == rCC.uppercase(rNew.GetText());
++}
++
+ void DocumentContentOperationsManager::TransliterateText(
+     const SwPaM& rPaM,
+     utl::TransliterationWrapper& rTrans )
+@@ -3056,7 +3082,10 @@ void DocumentContentOperationsManager::TransliterateText(
+ 
+                 const SwRangeRedline* pFnd =
+                                     rIDRA.GetRedlineTable().FindAtPosition( aPos, n );
+-                if ( pFnd && RedlineType::Insert == pFnd->GetType() && n > 0 )
++                // Ely: LOK takes back only a change of case.
++                const bool bTakeBack = !comphelper::LibreOfficeKit::isActive()
++                                       || lcl_ElyCasePair(rIDRA.GetRedlineTable(), n);
++                if ( pFnd && RedlineType::Insert == pFnd->GetType() && n > 0 && bTakeBack )
+                 {
+                     const SwRangeRedline* pFnd2 = rIDRA.GetRedlineTable()[n-1];
+                     if ( RedlineType::Delete == pFnd2->GetType() &&
+@@ -3115,6 +3144,10 @@ void DocumentContentOperationsManager::TransliterateText(
+                           ( RedlineType::Delete == pFnd->GetType() &&
+                             RedlineType::Insert == pFnd2->GetType() ) ) &&
+                             pWrtShell &&
++                      // Ely: in LOK, only changes of case are taken back
++                      ( !comphelper::LibreOfficeKit::isActive() ||
++                        lcl_ElyCasePair( rIDRA.GetRedlineTable(),
++                            RedlineType::Insert == pFnd->GetType() ? n + 1 : n ) ) &&
+                       // use time stamp to recognize the multiple selections in the text,
+                       // not only the changes from the same author within the (sometimes
+                       // incomplete) selection
+@@ -3197,6 +3230,12 @@ void DocumentContentOperationsManager::TransliterateText(
+         }
+     }
+ 
++    // Ely: in LOK, text that stays leaves the document unmodified.
++    const bool bLok = comphelper::LibreOfficeKit::isActive();
++    std::vector<OUString> aBefore;
++    if (bLok)
++        aBefore = lcl_ElyTexts(m_rDoc, nSttNd, nEndNd);
++
+     if( nSttNd != nEndNd )  // is more than one text node involved?
+     {
+         // iterate over all affected text nodes, the first and the last one
+@@ -3248,7 +3287,8 @@ void DocumentContentOperationsManager::TransliterateText(
+         }
+     }
+ 
+-    m_rDoc.getIDocumentState().SetModified();
++    if (!bLok || aBefore != lcl_ElyTexts(m_rDoc, nSttNd, nEndNd))
++        m_rDoc.getIDocumentState().SetModified();
+ }
+ 
+ SwFlyFrameFormat* DocumentContentOperationsManager::InsertGraphic(
+diff --git a/sw/source/uibase/shells/basesh.cxx b/sw/source/uibase/shells/basesh.cxx
+index 8b4d84f..438ba64 100644
+--- a/sw/source/uibase/shells/basesh.cxx
++++ b/sw/source/uibase/shells/basesh.cxx
+@@ -63,6 +63,10 @@
+ #include <swmodule.hxx>
+ #include <swundo.hxx>
+ #include <fldbas.hxx>
++#include <fmtfld.hxx>
++#include <txtfld.hxx>
++#include <cellatr.hxx>
++#include <IDocumentFieldsAccess.hxx>
+ #include <uitool.hxx>
+ #include <basesh.hxx>
+ #include <viewopt.hxx>
+@@ -1463,6 +1467,34 @@ bool lcl_ElyInsertImage(SwDoc& rDoc, const OUString& rUrl, const OUString& rAfte
+ }
+ }
+ 
++/// What every field and table formula shows, in order.
++static std::vector<OUString> lcl_ElyFieldTexts(SwDoc& rDoc)
++{
++    std::vector<OUString> aTexts;
++    for (auto const& pType : *rDoc.getIDocumentFieldsAccess().GetFieldTypes())
++    {
++        std::vector<SwFormatField*> aFields;
++        pType->GatherFields(aFields);
++        for (const SwFormatField* pField : aFields)
++        {
++            if (const SwTextField* pText = pField->GetTextField())
++                aTexts.push_back(pText->GetExpanded());
++        }
++    }
++    std::vector<SwTableBoxFormula*> aFormulas;
++    SwTable::GatherFormulas(rDoc, aFormulas);
++    for (const SwTableBoxFormula* pFormula : aFormulas)
++    {
++        const SwTableBox* pBox = pFormula->GetTableBox();
++        if (!pBox || !pBox->GetSttNd())
++            continue;
++        const SwNodeOffset nText = pBox->GetSttNd()->GetIndex() + 1;
++        if (const SwTextNode* pText = rDoc.GetNodes()[nText]->GetTextNode())
++            aTexts.push_back(pText->GetText());
++    }
++    return aTexts;
++}
++
+ void SwBaseShell::Execute(SfxRequest &rReq)
+ {
+     const SfxPoolItem *pItem;
+@@ -1561,7 +1593,20 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+ 
+                 rSh.UpdateDocStat();
+                 rSh.EndAllTableBoxEdit();
+-                rSh.SwViewShell::UpdateFields(true);
++                if (comphelper::LibreOfficeKit::isActive())
++                {
++                    // Ely: fields that all stay leave the document unmodified.
++                    SwDoc& rDoc = *rSh.GetDoc();
++                    const std::vector<OUString> aBefore = lcl_ElyFieldTexts(rDoc);
++                    rSh.SwViewShell::UpdateFields(true, false);
++                    if (aBefore != lcl_ElyFieldTexts(rDoc))
++                    {
++                        rDoc.getIDocumentState().SetModified();
++                        rReq.SetReturnValue(SfxBoolItem(nSlot, true));
++                    }
++                }
++                else
++                    rSh.SwViewShell::UpdateFields(true);
+ 
+                 if( rSh.IsCursorInTable() )
+                 {
+@@ -1619,12 +1664,23 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+         case FN_PREV_BOOKMARK:
+         case FN_NEXT_BOOKMARK:
+         {
++            const bool bLok = comphelper::LibreOfficeKit::isActive();
+             const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
++            if (bLok)
++                rSh.Push();
+             const bool bRet = nSlot == FN_NEXT_BOOKMARK ? rSh.GoNextBookmark()
+                                                         : rSh.GoPrevBookmark();
+-            // Ely: in LOK, a jump that stays is not done.
+-            if (!comphelper::LibreOfficeKit::isActive()
+-                || aBefore != *rSh.GetCursor()->GetPoint())
++            // Ely: in LOK, a jump that stays keeps the selection.
++            const bool bStayed = bLok && aBefore == *rSh.GetCursor()->GetPoint();
++            if (bLok)
++                rSh.Pop(bStayed ? SwCursorShell::PopMode::DeleteCurrent
++                                : SwCursorShell::PopMode::DeleteStack);
++            if (bStayed && rSh.HasMark())
++            {
++                rSh.SttSelect();
++                rSh.EndSelect();
++            }
++            if (!bStayed)
+                 rReq.SetReturnValue(SfxBoolItem( nSlot, bRet));
+         }
+         break;
+@@ -3149,6 +3205,13 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
+             {
+                 rSh.SetAttrSet( *pArgs );
+             }
++            // Ely: in LOK, the new spacing is reported at once.
++            if (nSlot == SID_ATTR_CHAR_KERNING && comphelper::LibreOfficeKit::isActive())
++            {
++                SfxBindings& rBindings = GetView().GetViewFrame().GetBindings();
++                rBindings.Invalidate(SID_ATTR_CHAR_KERNING);
++                rBindings.Update(SID_ATTR_CHAR_KERNING);
++            }
+         }
+     }
+     else
+diff --git a/sw/source/uibase/shells/txtcrsr.cxx b/sw/source/uibase/shells/txtcrsr.cxx
+index 317f203..b87547c 100644
+--- a/sw/source/uibase/shells/txtcrsr.cxx
++++ b/sw/source/uibase/shells/txtcrsr.cxx
+@@ -426,6 +426,9 @@ void SwTextShell::ExecMoveMisc(SfxRequest &rReq)
+     const sal_uInt16 nSlot = rReq.GetSlot();
+     bool bSetRetVal = true, bRet = true;
+     const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
++    const bool bElyJump = comphelper::LibreOfficeKit::isActive() && lcl_ElyJumps(nSlot);
++    if (bElyJump)
++        rSh.Push();
+     switch ( nSlot )
+     {
+         case SID_FM_TOGGLECONTROLFOCUS:
+@@ -571,11 +574,19 @@ void SwTextShell::ExecMoveMisc(SfxRequest &rReq)
+             return;
+     }
+ 
+-    // Ely: in LOK, a jump that stays is not done.
+-    if (comphelper::LibreOfficeKit::isActive() && lcl_ElyJumps(nSlot))
++    // Ely: in LOK, a jump that stays keeps the selection.
++    if (bElyJump)
+     {
+-        if (aBefore == *rSh.GetCursor()->GetPoint())
++        const bool bStayed = aBefore == *rSh.GetCursor()->GetPoint();
++        rSh.Pop(bStayed ? SwCursorShell::PopMode::DeleteCurrent
++                        : SwCursorShell::PopMode::DeleteStack);
++        if (bStayed)
+         {
++            if (rSh.HasMark())
++            {
++                rSh.SttSelect();
++                rSh.EndSelect();
++            }
+             rReq.Ignore();
+             return;
+         }
+diff --git a/sw/source/uibase/uiview/viewtab.cxx b/sw/source/uibase/uiview/viewtab.cxx
+index 9cc2007..e555636 100644
+--- a/sw/source/uibase/uiview/viewtab.cxx
++++ b/sw/source/uibase/uiview/viewtab.cxx
+@@ -412,10 +412,21 @@ void SwView::ExecTabWin( SfxRequest const & rReq )
+                 aLR.SetLeft(SvxIndentValue::twips(aLongLR.GetLeft()));
+                 aLR.SetRight(SvxIndentValue::twips(aLongLR.GetRight()));
+                 SwapPageMargin( rDesc, aLR );
++                // Ely: in LOK, new margins keep the gutter.
++                if (comphelper::LibreOfficeKit::isActive())
++                {
++                    const SvxLRSpaceItem& rOld = rDesc.GetMaster().GetLRSpace();
++                    aLR.SetGutterMargin(rOld.GetGutterMargin());
++                    aLR.SetRightGutterMargin(rOld.GetRightGutterMargin());
++                }
+                 aDesc.GetMaster().SetFormatAttr( aLR );
+             }
+-            // Top and bottom may come along, for one undo step.
+-            if (const SvxLongULSpaceItem* pLongUL = pReqArgs->GetItemIfSet(SID_ATTR_PAGE_ULSPACE))
++            // Ely: in LOK, top and bottom may come along.
++            const SvxLongULSpaceItem* pLongUL
++                = comphelper::LibreOfficeKit::isActive()
++                      ? pReqArgs->GetItemIfSet(SID_ATTR_PAGE_ULSPACE)
++                      : nullptr;
++            if (pLongUL)
+             {
+                 SvxULSpaceItem aUL(RES_UL_SPACE);
+                 aUL.SetUpper(o3tl::narrowing<sal_uInt16>(pLongUL->GetUpper()));

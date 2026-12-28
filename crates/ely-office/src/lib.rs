@@ -126,6 +126,12 @@ pub trait Host: Sized + 'static {
     fn tab_opened(&mut self, _id: u64, _: &mut Context<Self>) {}
     /// Runs before a search first moves the cursor.
     fn search_leaves(&mut self, _: &mut Context<Self>) {}
+    /// Runs when that first search moved nothing.
+    fn search_stayed(&mut self, _: &mut Context<Self>) {}
+    /// A read-only view in front of tab `id`'s own.
+    fn front_view(&self, _id: u64, _: &App) -> Option<Entity<View<Self>>> {
+        None
+    }
     /// Runs as a quit starts, before any tab closes.
     fn quitting(&mut self, _: &mut Context<Self>) {}
     /// Runs when a close stops: question or save cancelled.

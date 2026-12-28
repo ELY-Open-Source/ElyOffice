@@ -50,6 +50,8 @@ pub struct Docs {
     pub navigator: Entity<crate::navigate::Navigator>,
     /// Where jumps left from, latest last.
     pub back: Vec<(u64, crate::navigate::Place)>,
+    /// What a search marked for Back before it moved.
+    searched: Option<(u64, crate::navigate::Place)>,
     /// Last jump: tab, input, scroll after, target.
     pub going: Option<(u64, u64, (i32, i32), ely_lok::Rect)>,
     /// Dialog reads asked; a dialog or tab change voids older.
@@ -145,7 +147,20 @@ impl Host for Docs {
     }
 
     fn search_leaves(&mut self, cx: &mut Context<Self>) {
+        let marked = self.back.len();
         self.mark_place(cx);
+        self.searched = self.back.get(marked).copied();
+    }
+
+    fn search_stayed(&mut self, cx: &mut Context<Self>) {
+        let place = self.searched.take();
+        self.back.pop_if(|last| Some(*last) == place);
+        cx.notify();
+    }
+
+    fn front_view(&self, id: u64, cx: &App) -> Option<Entity<LokView>> {
+        let original = self.review.read(cx).original_view();
+        original.filter(|_| self.core.active() == Some(id))
     }
 
     fn tab_opened(&mut self, id: u64, cx: &mut Context<Self>) {
@@ -329,6 +344,7 @@ impl Docs {
             column,
             navigator,
             back: Vec::new(),
+            searched: None,
             going: None,
             dialog_asked: 0,
             dialog_seen: (None, None, None),

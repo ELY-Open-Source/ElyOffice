@@ -125,7 +125,7 @@ fn a_colour_queued_before_the_choice_never_wins() {
 }
 
 /// A clean file in `dir` with one tracked insertion.
-fn tracked(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+pub(super) fn tracked(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
     let file = dir.join(name);
     let fodt = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">

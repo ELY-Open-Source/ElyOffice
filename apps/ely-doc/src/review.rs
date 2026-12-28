@@ -123,8 +123,14 @@ impl Docs {
             let none = Docs::text(cx, "doc.review.none", &[]);
             return self.toast(none, Severity::Info, cx);
         }
-        self.review
+        let went = self
+            .review
             .update(cx, |review, cx| review.step_change(forward, cx));
+        // Changes without a place in the text have no spot.
+        if !went {
+            let nowhere = Docs::text(cx, "doc.nav.nowhere", &[]);
+            self.toast(nowhere, Severity::Info, cx);
+        }
     }
 
     fn step_comment(&mut self, forward: bool, cx: &mut Context<Self>) {

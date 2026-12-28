@@ -476,7 +476,10 @@ fn document_fields_and_column_break_work_and_survive_docx() {
     run(&mut worker, &doc, "field.title", &[]);
     run(&mut worker, &doc, "field.author", &[]);
     run(&mut worker, &doc, "field.subject", &[]);
-    run(&mut worker, &doc, "field.update_all", &[]);
+    // Fresh fields may have nothing to update.
+    if let Err(error) = worker.run(&doc, "field.update_all", &[]) {
+        assert!(crate::is_nothing(&error), "{error}");
+    }
     run(&mut worker, &doc, "page.columns", &["2"]);
     run(&mut worker, &doc, "break.column", &[]);
     let text = saved(&dir, &mut worker, &doc, "fields.fodt");

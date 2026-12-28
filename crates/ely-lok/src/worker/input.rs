@@ -310,10 +310,10 @@ fn run_checked(
                 refuse(format!("the style list lacks {}", values[0]))
             }
         }
-        Check::Moved => match crate::events::take_result(id) {
+        Check::Answered => match crate::events::take_result(id) {
             Some((_, true)) => Ok(()),
             Some((_, false)) => Err(io::Error::other(format!(
-                "{}{}: nowhere to go",
+                "{}{}: nothing done",
                 ipc::NOTHING,
                 command.id
             ))),

@@ -65,10 +65,10 @@ impl Review {
         self.changes.is_empty() && self.shown.as_ref().is_some_and(read)
     }
 
-    /// Selects the next or previous change in the text.
-    pub(super) fn step_change(&mut self, forward: bool, cx: &mut Context<Self>) {
+    /// Selects the next or previous change; false without one.
+    pub(super) fn step_change(&mut self, forward: bool, cx: &mut Context<Self>) -> bool {
         let Some(shown) = &self.shown else {
-            return;
+            return false;
         };
         let caret = shown.view.read(cx).cursor();
         let spots: Vec<(Rect, bool)> = super::authors::shown(&self.changes, self.who.as_deref())
@@ -81,12 +81,13 @@ impl Review {
             .filter(|change| change.anchor.is_some())
             .collect();
         let Some(at) = step(&spots, caret, forward) else {
-            return;
+            return false;
         };
         let id = placed[at].index.to_string();
         log::info!("doc: review goes to change {id}");
         self.open_card(placed[at].index, cx);
         self.run("track.goto", &[&id], cx);
+        true
     }
 
     /// Picks the next or previous comment thread in the text.
@@ -153,12 +154,17 @@ impl Review {
         };
         use gpui::{IntoElement as _, ParentElement as _, Styled as _, div};
         let changes = self.pane == super::Pane::Changes;
+        let placed = super::authors::shown(&self.changes, self.who.as_deref())
+            .any(|change| change.anchor.is_some());
         let (prev, next, why, none) = match changes {
             true => (
                 "doc.review.prev_change",
                 "doc.review.next_change",
-                "doc.why.no_changes",
-                self.changes.is_empty(),
+                match self.changes.is_empty() {
+                    true => "doc.why.no_changes",
+                    false => "doc.nav.nowhere",
+                },
+                !placed,
             ),
             false => (
                 "doc.review.prev_comment",
@@ -178,7 +184,9 @@ impl Review {
                 .tooltip(tip)
                 .on_click(move |_, _, cx| {
                     this.update(cx, |review, cx| match changes {
-                        true => review.step_change(forward, cx),
+                        true => {
+                            review.step_change(forward, cx);
+                        }
                         false => review.step_comment(forward, cx),
                     })
                 })

@@ -4,6 +4,7 @@ use gpui::{AppContext as _, Entity, TestAppContext};
 
 use crate::docs::Docs;
 mod found;
+mod prefill;
 
 use crate::tests::{blank, docs, settle, settled, text_of, type_into, with_window, written};
 
