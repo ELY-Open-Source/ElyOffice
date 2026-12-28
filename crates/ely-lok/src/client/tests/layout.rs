@@ -506,3 +506,94 @@ fn document_fields_and_column_break_work_and_survive_docx() {
         "column break survives docx"
     );
 }
+
+#[test]
+fn move_paragraph_and_document_jumps_work_in_writer() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    assert!(crate::commands::edits("paragraph.move_up"));
+    assert!(crate::commands::edits("paragraph.move_down"));
+    for jump in [
+        "note.next",
+        "note.previous",
+        "note.anchor",
+        "table.next",
+        "table.previous",
+        "bookmark.next",
+        "bookmark.previous",
+    ] {
+        assert!(!crate::commands::edits(jump), "{jump} does not edit");
+    }
+    let body = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>First</text:p><text:p>Second</text:p><text:p>Third</text:p></office:text></office:body></office:document>"#;
+    let (dir, mut worker, doc) = open(body);
+    click(&mut worker, &doc, 150, 150);
+    pause(&mut worker, &doc);
+    run(&mut worker, &doc, "paragraph.move_down", &[]);
+    let after_down = saved(&dir, &mut worker, &doc, "down.fodt");
+    let first_pos = after_down.find(">First<").expect("first");
+    let second_pos = after_down.find(">Second<").expect("second");
+    assert!(second_pos < first_pos, "First moved below Second");
+    run(&mut worker, &doc, "paragraph.move_up", &[]);
+    let after_up = saved(&dir, &mut worker, &doc, "up.fodt");
+    let first_pos = after_up.find(">First<").expect("first");
+    let second_pos = after_up.find(">Second<").expect("second");
+    assert!(first_pos < second_pos, "First moved back above Second");
+    let jump_doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:body><office:text>
+  <text:p>Intro paragraph</text:p>
+  <text:p><text:bookmark text:name="MarkOne"/>Alpha<text:note text:id="ftn1" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>Note one</text:p></text:note-body></text:note></text:p>
+  <table:table table:name="Table1"><table:table-column/><table:table-row><table:table-cell><text:p>Cell1</text:p></table:table-cell></table:table-row></table:table>
+  <text:p>Middle paragraph</text:p>
+  <table:table table:name="Table2"><table:table-column/><table:table-row><table:table-cell><text:p>Cell2</text:p></table:table-cell></table:table-row></table:table>
+  <text:p><text:bookmark text:name="MarkTwo"/>Gamma<text:note text:id="ftn2" text:note-class="footnote"><text:note-citation>2</text:note-citation><text:note-body><text:p>Note two</text:p></text:note-body></text:note></text:p>
+ </office:text></office:body>
+</office:document>"#;
+    let (_jdir, mut jw, jdoc) = open(jump_doc);
+    click(&mut jw, &jdoc, 150, 150);
+    let y = |ev: &Events| ev.cursor.expect("cursor").1;
+    let jump = |w: &mut Worker, prev: &Events, cmd: &str| {
+        run(w, &jdoc, cmd, &[]);
+        poll_until(w, &jdoc, prev, HANG, |seen| {
+            seen.cursor.is_some() && seen.cursor != prev.cursor
+        })
+    };
+    let start = poll_until(&mut jw, &jdoc, &Events::default(), HANG, |seen| {
+        seen.cursor.is_some()
+    });
+    let tbl1 = jump(&mut jw, &start, "table.next");
+    assert!(y(&tbl1) > y(&start), "jumped into first table");
+    let tbl2 = jump(&mut jw, &tbl1, "table.next");
+    assert!(y(&tbl2) > y(&tbl1), "jumped into second table");
+    let back_tbl1 = jump(&mut jw, &tbl2, "table.previous");
+    assert_eq!(y(&back_tbl1), y(&tbl1), "jumped back to first table");
+    let note2 = jump(&mut jw, &back_tbl1, "note.next");
+    assert!(y(&note2) > y(&tbl2), "jumped to second footnote anchor");
+    let in_note2 = jump(&mut jw, &note2, "note.anchor");
+    assert!(y(&in_note2) > y(&note2), "jumped into footnote body");
+    let back_anchor = jump(&mut jw, &in_note2, "note.anchor");
+    assert_eq!(y(&back_anchor), y(&note2), "jumped back to footnote anchor");
+    let note1 = jump(&mut jw, &back_anchor, "note.previous");
+    assert!(y(&note1) < y(&tbl1), "jumped to first footnote anchor");
+    let again_note2 = jump(&mut jw, &note1, "note.next");
+    assert_eq!(
+        y(&again_note2),
+        y(&note2),
+        "jumped to second footnote again"
+    );
+    let mark2 = jump(&mut jw, &again_note2, "bookmark.previous");
+    let mark1 = jump(&mut jw, &mark2, "bookmark.previous");
+    assert!(y(&mark1) < y(&mark2), "jumped to earlier bookmark");
+    let back_mark2 = jump(&mut jw, &mark1, "bookmark.next");
+    assert_eq!(
+        y(&back_mark2),
+        y(&mark2),
+        "jumped forward to second bookmark"
+    );
+}

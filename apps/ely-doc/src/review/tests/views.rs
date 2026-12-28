@@ -410,6 +410,8 @@ fn nothing_edits_the_document_under_its_original() {
         secondary!("enter"),
         secondary!("shift-enter"),
         "f9",
+        "alt-shift-up",
+        "alt-shift-down",
         secondary!("k"),
         secondary!("alt-m"),
         #[cfg(target_os = "macos")]
@@ -422,7 +424,9 @@ fn nothing_edits_the_document_under_its_original() {
     ] {
         shown.simulate_keystrokes(keys);
     }
-    let actions: [Box<dyn Action>; 23] = [
+    let actions: [Box<dyn Action>; 25] = [
+        Box::new(crate::navigate::jump::MoveParagraphUp),
+        Box::new(crate::navigate::jump::JumpNextTable),
         Box::new(crate::review::DeleteComments),
         Box::new(crate::review::NextChange),
         Box::new(crate::review::PrevChange),

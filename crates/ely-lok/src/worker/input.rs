@@ -310,6 +310,15 @@ fn run_checked(
                 refuse(format!("the style list lacks {}", values[0]))
             }
         }
+        Check::Moved => match crate::events::take_result(id) {
+            Some((_, true)) => Ok(()),
+            Some((_, false)) => Err(io::Error::other(format!(
+                "{}{}: nowhere to go",
+                ipc::NOTHING,
+                command.id
+            ))),
+            None => refuse("the kernel reported no completion".into()),
+        },
         Check::Finished => match crate::events::take_result(id) {
             Some(_) => Ok(()),
             None => refuse("the kernel reported no completion".into()),

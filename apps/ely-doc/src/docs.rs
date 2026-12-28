@@ -223,6 +223,12 @@ pub(crate) fn bind_keys(cx: &mut App) {
         gpui::KeyBinding::new(secondary!("enter"), InsertPageBreak, page),
         gpui::KeyBinding::new(secondary!("shift-enter"), InsertColumnBreak, page),
         gpui::KeyBinding::new("f9", UpdateFields, page),
+        gpui::KeyBinding::new("alt-shift-up", crate::navigate::jump::MoveParagraphUp, page),
+        gpui::KeyBinding::new(
+            "alt-shift-down",
+            crate::navigate::jump::MoveParagraphDown,
+            page,
+        ),
         gpui::KeyBinding::new(secondary!("k"), crate::refs::InsertLink, page),
         gpui::KeyBinding::new(secondary!("shift-e"), crate::review::TrackChanges, page),
         gpui::KeyBinding::new(secondary!("alt-m"), crate::refs::InsertComment, page),
@@ -449,7 +455,10 @@ impl Render for Docs {
             Self::bind_zoom(
                 crate::format::bind(
                     crate::menu::bind_edit(
-                        crate::tint::bind(crate::insert::bind(root, cx), cx),
+                        crate::navigate::jump::bind(
+                            crate::tint::bind(crate::insert::bind(root, cx), cx),
+                            cx,
+                        ),
                         cx,
                     ),
                     cx,

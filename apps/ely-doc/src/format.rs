@@ -193,6 +193,8 @@ mod tests {
         secondary!("enter"),
         secondary!("shift-enter"),
         "f9",
+        "alt-shift-up",
+        "alt-shift-down",
         secondary!("k"),
         secondary!("shift-e"),
         secondary!("alt-m"),

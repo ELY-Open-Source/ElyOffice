@@ -25,6 +25,8 @@ use ely_office::prelude::*;
 
 actions!(doc, [GoBack]);
 
+pub(crate) mod jump;
+
 /// Where Back returns: a cursor spot, or a view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Place {
@@ -350,35 +352,37 @@ impl Docs {
 
     /// Remembers the place of the active tab for Back.
     pub(crate) fn mark_place(&mut self, cx: &mut Context<Self>) {
-        let Some(tab) = self.active_tab() else {
-            return;
-        };
+        self.back.extend(self.place(cx));
+        cx.notify();
+    }
+
+    /// Where Back would return to in the active tab.
+    fn place(&self, cx: &App) -> Option<(u64, Place)> {
+        let tab = self.active_tab()?;
         let view = tab.view.read(cx);
+        let shown = view.view_place();
         // A picked page still shown: the view is the place.
-        if view.view_place().page.is_some() {
-            return self.mark_view(cx);
+        if shown.page.is_some() {
+            return Some((tab.id, Place::View(shown)));
         }
-        let Some(cursor) = view.cursor() else {
-            return;
-        };
+        let cursor = view.cursor()?;
         // A jump the cursor has not caught up with.
         let place = match self.going {
             // Unless the user scrolled since.
             Some((id, seq, after, to))
                 if id == tab.id && view.scroll() == after && !view.reported(seq) =>
             {
-                to
+                Place::Cursor(to)
             }
             // Scrolled away from the caret: the view is the place.
             _ if view.viewport().1 > 0.0
                 && !view.was_shown((cursor.0, cursor.1, cursor.2.max(1), cursor.3.max(1))) =>
             {
-                return self.mark_view(cx);
+                Place::View(shown)
             }
-            _ => cursor,
+            _ => Place::Cursor(cursor),
         };
-        self.back.push((tab.id, Place::Cursor(place)));
-        cx.notify();
+        Some((tab.id, place))
     }
 
     /// Remembers the active tab's view for Back.

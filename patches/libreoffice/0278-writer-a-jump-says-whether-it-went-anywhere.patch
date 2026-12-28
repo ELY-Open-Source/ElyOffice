@@ -1,0 +1,124 @@
+From: Ely Office
+Subject: Writer: a jump says whether it went anywhere
+
+Under LOK the jumps to a table, footnote or bookmark report success only
+when the cursor moved, so a client can tell the user there is no other.
+
+A paragraph that cannot move up or down leaves the document unmodified.
+
+diff --git a/sw/source/core/edit/ednumber.cxx b/sw/source/core/edit/ednumber.cxx
+index e0fc1c7..c3435c4 100644
+--- a/sw/source/core/edit/ednumber.cxx
++++ b/sw/source/core/edit/ednumber.cxx
+@@ -17,6 +17,7 @@
+  *   the License at http://www.apache.org/licenses/LICENSE-2.0 .
+  */
+ 
++#include <comphelper/lok.hxx>
+ #include <editsh.hxx>
+ #include <edimp.hxx>
+ #include <doc.hxx>
+@@ -369,7 +370,9 @@ bool SwEditShell::MoveParagraph( SwNodeOffset nOffset )
+ 
+     bool bRet = GetDoc()->MoveParagraph( *pCursor, nOffset );
+ 
+-    GetDoc()->getIDocumentState().SetModified();
++    // Ely: in LOK, a paragraph that cannot move changes nothing.
++    if (bRet || !comphelper::LibreOfficeKit::isActive())
++        GetDoc()->getIDocumentState().SetModified();
+     EndAllAction();
+     return bRet;
+ }
+diff --git a/sw/source/uibase/shells/basesh.cxx b/sw/source/uibase/shells/basesh.cxx
+index f75e3fc..8b4d84f 100644
+--- a/sw/source/uibase/shells/basesh.cxx
++++ b/sw/source/uibase/shells/basesh.cxx
+@@ -1617,11 +1617,17 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+             break;
+ 
+         case FN_PREV_BOOKMARK:
+-            rReq.SetReturnValue(SfxBoolItem( nSlot, rSh.GoPrevBookmark()));
+-            break;
+         case FN_NEXT_BOOKMARK:
+-            rReq.SetReturnValue(SfxBoolItem( nSlot, rSh.GoNextBookmark()));
+-            break;
++        {
++            const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
++            const bool bRet = nSlot == FN_NEXT_BOOKMARK ? rSh.GoNextBookmark()
++                                                        : rSh.GoPrevBookmark();
++            // Ely: in LOK, a jump that stays is not done.
++            if (!comphelper::LibreOfficeKit::isActive()
++                || aBefore != *rSh.GetCursor()->GetPoint())
++                rReq.SetReturnValue(SfxBoolItem( nSlot, bRet));
++        }
++        break;
+ 
+         case FN_GOTO_NEXT_MARK:
+         case FN_GOTO_PREV_MARK:
+diff --git a/sw/source/uibase/shells/txtcrsr.cxx b/sw/source/uibase/shells/txtcrsr.cxx
+index a1c6c1b..317f203 100644
+--- a/sw/source/uibase/shells/txtcrsr.cxx
++++ b/sw/source/uibase/shells/txtcrsr.cxx
+@@ -403,12 +403,29 @@ void SwTextShell::ExecMoveLingu(SfxRequest &rReq)
+     rReq.Done();
+ }
+ 
++/// Whether nSlot goes from one table or footnote to another.
++static bool lcl_ElyJumps(sal_uInt16 nSlot)
++{
++    switch (nSlot)
++    {
++        case FN_NEXT_FOOTNOTE:
++        case FN_PREV_FOOTNOTE:
++        case FN_FOOTNOTE_TO_ANCHOR:
++        case FN_NEXT_TABLE:
++        case FN_PREV_TABLE:
++            return true;
++        default:
++            return false;
++    }
++}
++
+ void SwTextShell::ExecMoveMisc(SfxRequest &rReq)
+ {
+     SwWrtShell &rSh = GetShell();
+     rSh.addCurrentPosition();
+     const sal_uInt16 nSlot = rReq.GetSlot();
+     bool bSetRetVal = true, bRet = true;
++    const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
+     switch ( nSlot )
+     {
+         case SID_FM_TOGGLECONTROLFOCUS:
+@@ -514,9 +531,15 @@ void SwTextShell::ExecMoveMisc(SfxRequest &rReq)
+             rSh.GotoFootnoteText();
+             break;
+         case FN_PREV_TABLE:
++            // Ely: in LOK, a selection would become one of cells.
++            if (comphelper::LibreOfficeKit::isActive())
++                rSh.MoveCursor();
+             bRet = rSh.MoveTable( GotoPrevTable, fnTableStart);
+             break;
+         case FN_NEXT_TABLE:
++            // Ely: in LOK, a selection would become one of cells.
++            if (comphelper::LibreOfficeKit::isActive())
++                rSh.MoveCursor();
+             bRet = rSh.MoveTable(GotoNextTable, fnTableStart);
+             break;
+         case FN_GOTO_NEXT_REGION :
+@@ -548,6 +571,16 @@ void SwTextShell::ExecMoveMisc(SfxRequest &rReq)
+             return;
+     }
+ 
++    // Ely: in LOK, a jump that stays is not done.
++    if (comphelper::LibreOfficeKit::isActive() && lcl_ElyJumps(nSlot))
++    {
++        if (aBefore == *rSh.GetCursor()->GetPoint())
++        {
++            rReq.Ignore();
++            return;
++        }
++    }
++
+     if( bSetRetVal )
+         rReq.SetReturnValue(SfxBoolItem( nSlot, bRet ));
+     rReq.Done();

@@ -266,6 +266,25 @@ impl Props {
                         cx,
                     ),
                 ]),
+            )
+            .row(
+                tip("doc.props.move_paragraph"),
+                row([
+                    button(
+                        self,
+                        "paragraph.move_up",
+                        "doc.props.move_up",
+                        "doc.why.selection",
+                        cx,
+                    ),
+                    button(
+                        self,
+                        "paragraph.move_down",
+                        "doc.props.move_down",
+                        "doc.why.selection",
+                        cx,
+                    ),
+                ]),
             );
         if let Some(indents) = self
             .state(PARA_INDENT, cx)

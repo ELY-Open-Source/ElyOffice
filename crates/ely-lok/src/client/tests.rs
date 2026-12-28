@@ -50,6 +50,7 @@ mod inline;
 pub(crate) mod input;
 mod inserted;
 mod inserts;
+mod jumps;
 mod kept;
 mod latency;
 pub(crate) mod layout;

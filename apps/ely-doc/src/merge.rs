@@ -36,6 +36,7 @@ pub fn menu(back: bool, cx: &gpui::App) -> gpui::Menu {
         ),
         gpui::MenuItem::separator(),
         gpui::MenuItem::action(label("doc.nav.open"), ely_ui::commands::ToggleLeftPanel),
+        crate::navigate::jump::menu(cx),
         gpui::MenuItem::action(label("doc.nav.back"), crate::navigate::GoBack).disabled(!back),
     ])
 }

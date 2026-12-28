@@ -59,6 +59,8 @@ pub enum Check {
     Listed,
     /// The selected image then reports crop mode.
     Cropping,
+    /// The cursor went elsewhere; one that stayed changes nothing.
+    Moved,
     /// The kernel finished; the outcome shows elsewhere.
     Finished,
 }
@@ -79,6 +81,13 @@ pub fn edits(id: &str) -> bool {
         "view.formatting_marks",
         "spell.online",
         "format.brush_down",
+        "note.next",
+        "note.previous",
+        "note.anchor",
+        "table.next",
+        "table.previous",
+        "bookmark.next",
+        "bookmark.previous",
     ]
     .contains(&id)
 }
