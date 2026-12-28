@@ -1,0 +1,48 @@
+From: Ely Office
+Subject: svl: under LOK, an undo group makes room once it holds something
+
+Opening a group on a full history dropped the oldest step, and a group
+left empty never gave it back.
+
+diff --git a/svl/source/undo/undo.cxx b/svl/source/undo/undo.cxx
+index 8986ff7..2fc6261 100644
+--- a/svl/source/undo/undo.cxx
++++ b/svl/source/undo/undo.cxx
+@@ -22,6 +22,7 @@
+ #include <osl/mutex.hxx>
+ #include <sal/log.hxx>
+ #include <comphelper/flagguard.hxx>
++#include <comphelper/lok.hxx>
+ #include <comphelper/diagnose_ex.hxx>
+ #include <tools/long.hxx>
+ #include <libxml/xmlwriter.h>
+@@ -576,7 +577,9 @@ bool SfxUndoManager::ImplAddUndoAction_NoNotify( std::unique_ptr<SfxUndoAction>
+         ImplClearRedo( i_guard, SfxUndoManager::CurrentLevel );
+ 
+     // respect max number
+-    if( m_xData->pActUndoArray == &m_xData->maUndoArray )
++    // Ely: in LOK, only a filled group makes room.
++    const bool bLater = !bClearRedo && comphelper::LibreOfficeKit::isActive();
++    if( m_xData->pActUndoArray == &m_xData->maUndoArray && !bLater )
+     {
+         while(m_xData->pActUndoArray->maUndoActions.size() >= m_xData->pActUndoArray->nMaxUndoActions)
+         {
+@@ -1086,6 +1089,18 @@ size_t SfxUndoManager::ImplLeaveListAction( const bool i_merge, UndoManagerGuard
+         }
+     }
+ 
++    // Ely: in LOK, opening the group made no room.
++    if ( comphelper::LibreOfficeKit::isActive() && !ImplIsInListAction_Lock() )
++    {
++        SfxUndoArray& rTop = m_xData->maUndoArray;
++        while ( rTop.maUndoActions.size() > rTop.nMaxUndoActions && rTop.nCurUndoAction > 1 )
++        {
++            i_guard.markForDeletion( rTop.Remove(0) );
++            --rTop.nCurUndoAction;
++            --m_xData->mnEmptyMark;
++        }
++    }
++
+     ImplIsEmptyActions();
+     // notify listeners
+     i_guard.scheduleNotification( &SfxUndoListener::listActionLeft, pListAction->GetComment() );

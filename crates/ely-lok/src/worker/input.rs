@@ -347,6 +347,16 @@ fn run_checked(
                     Ok(())
                 }
             },
+            None if past_lookup(doc)? => match new_steps(&undo_before, &undo_entries(doc)?) {
+                // Text that has the value already gains no step.
+                0 if !matches!(crate::events::take_result(id), Some((_, true))) => {
+                    unmoved(doc, command)
+                }
+                _ => {
+                    log::info!("lok-worker: {} past the lookup limit", command.id);
+                    Ok(())
+                }
+            },
             None => {
                 let want = reported_form(&command.args[0], values[0]);
                 match crate::events::wait_state(id, command.uno, &want, STATE_WAIT) {
@@ -413,6 +423,11 @@ fn reported_form(arg: &Arg, value: &str) -> String {
 /// Writer's Western and Asian fonts, unless past its lookup limit.
 fn char_fonts(doc: &Document) -> io::Result<Option<[String; 2]>> {
     crate::commands::char_fonts(&doc.command_values(".uno:CharFonts")?)
+}
+
+/// Whether Writer's selection is too long to read back.
+fn past_lookup(doc: &Document) -> io::Result<bool> {
+    Ok(doc.kind() == 0 && char_fonts(doc)?.is_none())
 }
 
 /// Whether the kernel's font list names `family`.
@@ -514,35 +529,47 @@ pub(super) fn cut(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     Ok(Vec::new())
 }
 
-/// The document's undo entries and an edited text's own.
-type Histories = [Vec<Step>; 2];
+/// Undo entries, newest first.
+#[derive(Clone, Default)]
+struct Histories {
+    document: Vec<Step>,
+    /// Those an open text edit keeps to itself.
+    text: Vec<Step>,
+    /// Whether that edit was typed in; none without one.
+    typed: Option<bool>,
+}
 
-/// Both histories, each newest first.
+/// The document's history and an open text edit's.
 fn undo_entries(doc: &Document) -> io::Result<Histories> {
-    let read = |list: &str| crate::history::steps(&doc.command_values(list)?);
-    Ok([read(".uno:Undo")?, read(crate::commands::EDIT_STEPS)?])
+    let edit = doc.command_values(crate::commands::EDIT_STEPS)?;
+    Ok(Histories {
+        document: crate::history::steps(&doc.command_values(".uno:Undo")?)?,
+        text: crate::history::steps(&edit)?,
+        typed: crate::history::typed(&edit)?,
+    })
 }
 
 /// Entries added to either history since `before`.
 fn new_steps(before: &Histories, after: &Histories) -> usize {
-    let both = before.iter().zip(after);
-    both.map(|(before, after)| added(before, after)).sum()
+    added(&before.document, &after.document) + text_steps(before, after)
 }
 
 /// Steps the text being edited gained.
 fn text_steps(before: &Histories, after: &Histories) -> usize {
-    added(&before[1], &after[1])
+    added(&before.text, &after.text)
 }
 
 /// The steps a failed command left, all its own.
 fn own_steps(before: &Histories, after: &Histories) -> usize {
-    let [document, text] = [0, 1].map(|list| added(&before[list], &after[list]));
-    match (before[1].is_empty(), after[1].is_empty()) {
-        // Undo reaches only the text while it is edited.
-        (_, false) => text,
-        // Ending the edit made what was typed a step.
-        (false, true) => document.saturating_sub(1),
-        (true, true) => document,
+    // Undo reaches only the text while it is edited.
+    if !after.text.is_empty() {
+        return text_steps(before, after);
+    }
+    let document = added(&before.document, &after.document);
+    // Ending the edit made what was typed a step.
+    match before.typed == Some(true) && after.typed != Some(true) {
+        true => document.saturating_sub(1),
+        false => document,
     }
 }
 
@@ -558,9 +585,9 @@ fn take_back(doc: &Document, before: &Histories) -> io::Result<usize> {
 /// Entries added since `before`; a full history drops old ones.
 fn added(before: &[Step], after: &[Step]) -> usize {
     match before.first() {
-        Some(top) => after
-            .iter()
-            .position(|entry| entry == top)
+        // A step's name follows its object's text; its time stays.
+        Some(top) => (after.iter().position(|entry| entry == top))
+            .or_else(|| after.iter().position(|entry| entry.1 == top.1))
             .unwrap_or(after.len()),
         None => after.len(),
     }
@@ -634,15 +661,30 @@ mod tests {
         assert_eq!(added(&old, &grown), 1, "the cap dropped the oldest");
         assert_eq!(added(&old, &old), 0);
         assert_eq!(added(&[], &grown), 2);
-        let edited = [old.clone(), grown.clone()];
-        assert_eq!(new_steps(&[old.clone(), old.clone()], &edited), 1);
-        let ended = [grown, Vec::new()];
+        let named = vec![entry("Edit text", "2"), entry("Typing 'Plum'", "1")];
+        assert_eq!(added(&old, &named), 1, "the step was renamed");
+        let history = |document: &[Step], text: &[Step]| Histories {
+            document: document.to_vec(),
+            text: text.to_vec(),
+            typed: Some(true),
+        };
+        let edited = history(&old, &grown);
+        assert_eq!(new_steps(&history(&old, &old), &edited), 1);
+        let ended = history(&grown, &[]);
         assert_eq!(new_steps(&edited, &ended), 1, "the edit became a step");
     }
 
     #[test]
     fn a_failed_command_never_takes_back_what_was_typed() {
-        let none = Vec::new;
+        let open = |document: &[Step], text: &[Step], typed: bool| Histories {
+            document: document.to_vec(),
+            text: text.to_vec(),
+            typed: Some(typed),
+        };
+        let shut = |document: &[Step]| Histories {
+            document: document.to_vec(),
+            ..Histories::default()
+        };
         let old = vec![entry("Insert", "0")];
         let typed = vec![entry("Typing", "1")];
         let kept = vec![entry("Edit text", "2"), entry("Insert", "0")];
@@ -651,14 +693,20 @@ mod tests {
             entry("Edit text", "2"),
             entry("Insert", "0"),
         ];
-        let editing = [old.clone(), typed.clone()];
-        assert_eq!(own_steps(&editing, &[kept.clone(), none()]), 0);
-        assert_eq!(own_steps(&editing, &[done.clone(), none()]), 1);
-        assert_eq!(own_steps(&editing, &[old.clone(), none()]), 0);
+        // The second was undone down to an empty history.
+        for editing in [open(&old, &typed, true), open(&old, &[], true)] {
+            assert_eq!(own_steps(&editing, &shut(&kept)), 0);
+            assert_eq!(own_steps(&editing, &shut(&done)), 1);
+            assert_eq!(own_steps(&editing, &shut(&old)), 0);
+            assert_eq!(own_steps(&editing, &open(&kept, &[], false)), 0);
+        }
+        let untouched = open(&old, &[], false);
+        assert_eq!(own_steps(&untouched, &shut(&kept)), 1, "nothing was typed");
+        let editing = open(&old, &typed, true);
         let more = vec![entry("Attributes", "2"), entry("Typing", "1")];
-        assert_eq!(own_steps(&editing, &[kept.clone(), more]), 1);
-        assert_eq!(own_steps(&[old, none()], &[kept.clone(), none()]), 1);
-        assert_eq!(own_steps(&[kept.clone(), none()], &[kept, typed]), 1);
+        assert_eq!(own_steps(&editing, &open(&kept, &more, true)), 1);
+        assert_eq!(own_steps(&shut(&old), &shut(&kept)), 1);
+        assert_eq!(own_steps(&shut(&kept), &open(&kept, &typed, true)), 1);
     }
 
     #[test]

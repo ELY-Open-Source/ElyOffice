@@ -222,7 +222,6 @@ crates/ely-mail-engine/src/vcard.rs	expect_used	parts.next().expect("split yield
 crates/ely-office/src/chrome.rs	expect_used	id.parse().expect("tab ids are numbers")	linux,macos,windows	tab ids are numbers
 crates/ely-office/src/chrome.rs	expect_used	id.parse().expect("tab ids are numbers")	linux,macos,windows	tab ids are numbers
 crates/ely-office/src/find.rs	expect_used	self.core().finder.as_ref().expect("the finder is open")	linux,macos,windows	the finder is open
-crates/ely-office/src/find.rs	expect_used	self.core_mut().finder.as_mut().expect("open")	linux,macos,windows	open
 crates/ely-office/src/find.rs	expect_used	self.core_mut().finder.as_mut().expect("the finder is open")	linux,macos,windows	the finder is open
 crates/ely-office/src/find.rs	expect_used	self.core_mut().finder.as_mut().expect("the finder is open")	linux,macos,windows	the finder is open
 crates/ely-office/src/find.rs	expect_used	self.core_mut().finder.as_mut().expect("the finder is open")	linux,macos,windows	the finder is open

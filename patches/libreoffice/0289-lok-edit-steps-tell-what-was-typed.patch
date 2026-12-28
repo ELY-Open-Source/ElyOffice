@@ -1,0 +1,22 @@
+From: Ely Office
+Subject: LOK: .uno:ElyEditSteps tells whether the edit was typed in
+
+A history undone to nothing and no edit at all read the same.
+
+diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
+index b7e831d..a34fa26 100644
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -6890,7 +6890,11 @@ static char* getElyEditSteps(LibreOfficeKitDocument* pThis)
+         pEdit = pTop->GetUndoManager();
+     if (!pEdit || pEdit == pObjectShell->GetUndoManager())
+         return convertOString("{\"actions\":[]}"_ostr);
+-    return convertOUString(pEdit->GetUndoActionsInfo());
++    // An emptied history still tells that something was typed.
++    const bool bTyped = pEdit->GetUndoActionCount() + pEdit->GetRedoActionCount() > 0;
++    const OString aSteps = pEdit->GetUndoActionsInfo().toUtf8();
++    return convertOString(OString::Concat("{\"typed\":") + (bTyped ? "true," : "false,")
++                          + aSteps.subView(aSteps.indexOf('{') + 1));
+ }
+ 
+ /// Returns only the number of the undo or redo elements

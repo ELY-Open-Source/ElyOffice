@@ -706,10 +706,43 @@ fn a_refused_command_keeps_what_was_typed_before_it() {
     for ch in "Sample".chars() {
         worker.post_key(&doc, ch as u32, 0).expect("type");
     }
-    worker
-        .run(&doc, "slide.clear", &["99"])
-        .expect_err("no such slide");
+    let now = worker.now(&doc).expect("the revision");
+    let error = worker.run(&now, "slide.clear", &["99"]);
+    let error = error.expect_err("no such slide");
+    assert!(error.to_string().contains("reported"), "{error}");
     let path = dir.path().join("typed.fodp");
+    doc.save_as(&mut worker, &crate::file_url(&path), "fodp")
+        .expect("saves");
+    let text = std::fs::read_to_string(&path).expect("reads");
+    assert!(text.contains("Sample"), "the typed text stays");
+}
+
+#[test]
+fn a_refused_command_keeps_text_whose_steps_are_all_undone() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open_deck();
+    worker.run(&doc, "draw.text", &["true"]).expect("text");
+    for ch in "Sample".chars() {
+        worker.post_key(&doc, ch as u32, 0).expect("type");
+    }
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    // More steps than the edit keeps.
+    for _ in 0..120 {
+        worker.run(&doc, "format.bold", &[]).expect("bold");
+    }
+    let mut undone = 0;
+    while worker.run(&doc, "edit.undo", &[]).is_ok() {
+        undone += 1;
+    }
+    assert!((1..120).contains(&undone), "{undone} steps were kept");
+    let now = worker.now(&doc).expect("the revision");
+    let error = worker.run(&now, "slide.clear", &["99"]);
+    let error = error.expect_err("no such slide");
+    assert!(error.to_string().contains("reported"), "{error}");
+    let path = dir.path().join("emptied.fodp");
     doc.save_as(&mut worker, &crate::file_url(&path), "fodp")
         .expect("saves");
     let text = std::fs::read_to_string(&path).expect("reads");

@@ -1,0 +1,83 @@
+From: Ely Office
+Subject: Calc: under LOK, clearing no format in a cell is no step
+
+Text being edited without a format to clear keeps its history. The
+outline state is reported too once a format is cleared.
+
+diff --git a/sc/source/ui/view/editsh.cxx b/sc/source/ui/view/editsh.cxx
+index 550bb05..1f8a750 100644
+--- a/sc/source/ui/view/editsh.cxx
++++ b/sc/source/ui/view/editsh.cxx
+@@ -17,6 +17,9 @@
+  *   the License at http://www.apache.org/licenses/LICENSE-2.0 .
+  */
+ 
++#include <algorithm>
++#include <vector>
++
+ #include <comphelper/string.hxx>
+ #include <comphelper/lok.hxx>
+ #include <scitems.hxx>
+@@ -152,6 +155,37 @@ static void lcl_RemoveAttribs( EditView& rEditView )
+     pEngine->SetUpdateLayout(bOld);
+ }
+ 
++/// Ely: whether lcl_RemoveAttribs would change anything.
++static bool lcl_HasAttribs( const EditView& rEditView )
++{
++    ScEditEngineDefaulter* pEngine = static_cast<ScEditEngineDefaulter*>(&rEditView.getEditEngine());
++    const SfxItemSet& rDefaults = pEngine->GetDefaults();
++    ESelection aSel = rEditView.GetSelection();
++    aSel.Adjust();
++    for (sal_Int32 nPara = 0; nPara < pEngine->GetParagraphCount(); ++nPara)
++    {
++        if (!(pEngine->GetParaAttribs(nPara) == rDefaults))
++            return true;
++        if (nPara < aSel.start.nPara || nPara > aSel.end.nPara)
++            continue;
++        const sal_Int32 nStart = nPara == aSel.start.nPara ? aSel.start.nIndex : 0;
++        const sal_Int32 nEnd = nPara == aSel.end.nPara ? aSel.end.nIndex : pEngine->GetTextLen(nPara);
++        std::vector<EECharAttrib> aAttribs;
++        pEngine->GetCharAttribs(nPara, aAttribs);
++        for (const EECharAttrib& rAttrib : aAttribs)
++        {
++            if (rAttrib.pAttr->Which() >= EE_FEATURE_START)
++                continue;
++            // An empty one waits for what is typed next.
++            const bool bWaits = rAttrib.nStart == rAttrib.nEnd && rAttrib.nStart >= nStart
++                                && rAttrib.nEnd <= nEnd;
++            if (bWaits || std::max(rAttrib.nStart, nStart) < std::min(rAttrib.nEnd, nEnd))
++                return true;
++        }
++    }
++    return false;
++}
++
+ static void lclInsertCharacter( EditView* pTableView, EditView* pTopView, sal_Unicode cChar )
+ {
+     OUString aString( cChar );
+@@ -243,6 +277,16 @@ void ScEditShell::Execute( SfxRequest& rReq )
+             break;
+ 
+         case SID_CELL_FORMAT_RESET:                 // "Standard"
++            // Ely: in LOK, no format to clear is no step.
++            if (comphelper::LibreOfficeKit::isActive())
++            {
++                rReq.Done();
++                if (!lcl_HasAttribs(*pTableView) && !(pTopView && lcl_HasAttribs(*pTopView)))
++                {
++                    bSetModified = false;
++                    break;
++                }
++            }
+             lcl_RemoveAttribs( *pTableView );
+             if ( pTopView )
+                 lcl_RemoveAttribs( *pTopView );
+@@ -256,6 +300,7 @@ void ScEditShell::Execute( SfxRequest& rReq )
+                 rBindings.Invalidate( SID_ATTR_CHAR_UNDERLINE );
+                 rBindings.Invalidate( SID_ATTR_CHAR_STRIKEOUT );
+                 rBindings.Invalidate( SID_ATTR_CHAR_SHADOWED );
++                rBindings.Invalidate( SID_ATTR_CHAR_CONTOUR );
+                 rBindings.Invalidate( SID_ATTR_CHAR_KERNING );
+                 rBindings.Invalidate( SID_ATTR_CHAR_COLOR );
+                 rBindings.Invalidate( SID_SET_SUPER_SCRIPT );

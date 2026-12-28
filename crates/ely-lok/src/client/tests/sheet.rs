@@ -228,6 +228,9 @@ fn a_format_step_in_a_cell_edit_undoes_and_redoes_at_once() {
         .expect("select the Z again");
     let seen = step(&mut worker, &doc, &seen, "format.bold", "true");
     let seen = step(&mut worker, &doc, &seen, "format.clear", "false");
+    let error = worker.run(&doc, "format.clear", &[]);
+    let error = error.expect_err("no format is left");
+    assert!(crate::is_nothing(&error), "{error}");
     let seen = step(&mut worker, &doc, &seen, "edit.undo", "true");
     step(&mut worker, &doc, &seen, "edit.undo", "false");
     // The bold step went; the next undo takes the Z.
@@ -236,6 +239,36 @@ fn a_format_step_in_a_cell_edit_undoes_and_redoes_at_once() {
         seen.a11y.text == "Hello 世界"
     });
     assert_eq!(undone.a11y.text, "Hello 世界");
+}
+
+#[test]
+fn clearing_a_cell_edit_reports_the_outline_gone() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open_sheet();
+    let base = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    worker.post_key(&doc, 0, 769).expect("F2 edits A1");
+    worker
+        .post_key(&doc, 'Z' as u32, 537 | 0x1000)
+        .expect("Z types");
+    worker
+        .post_key(&doc, 0, 1026 | 0x1000)
+        .expect("select the Z");
+    let mut seen = base;
+    for (command, want) in [("format.outline", "true"), ("format.clear", "false")] {
+        worker
+            .run(&doc, command, &[])
+            .unwrap_or_else(|error| panic!("{command}: {error}"));
+        let state = |seen: &Events| {
+            let mut last = seen.states.iter().rev();
+            last.find(|(name, _)| name == ".uno:OutlineFont")
+                .is_some_and(|(_, state)| state == want)
+        };
+        seen = poll_until(&mut worker, &doc, &seen, HANG, state);
+        assert!(state(&seen), "{command} reports {want}");
+    }
 }
 
 /// Three sheets; T hides, U refers to S.

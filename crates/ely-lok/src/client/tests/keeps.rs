@@ -378,3 +378,69 @@ fn changing_the_case_of_tracked_paragraphs_undoes_at_once() {
     let undone = saved(&dir, &mut worker, &doc, "undone.fodt");
     assert_eq!(paragraphs(&undone), ["one", "two"]);
 }
+
+#[test]
+fn spacing_reaches_a_selection_past_the_lookup_and_stays_when_the_same() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    // Writer reads no attributes over 10,000 paragraphs.
+    let (dir, mut worker, doc) = open(&text(&"<text:p>One</text:p>".repeat(10_001)));
+    click(&mut worker, &doc, 150, 150);
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    worker
+        .run(&doc, "format.spacing", &["106"])
+        .expect("the spacing is set");
+    worker
+        .run(&doc, "format.size", &["17"])
+        .expect("the size is set");
+    let loose = saved(&dir, &mut worker, &doc, "long.fodt");
+    assert!(loose.contains("fo:font-size=\"17pt\""), "the size is in");
+    assert!(loose.contains("fo:letter-spacing=\"0.0417in\""), "it is in");
+
+    let file = dir.path().join("long.fodt");
+    let doc = worker.load(&crate::file_url(&file)).expect("loads again");
+    click(&mut worker, &doc, 150, 150);
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    let start = after(&mut worker, &doc, &Events::default());
+    let error = worker.run(&doc, "format.spacing", &["106"]);
+    let error = error.expect_err("it has that spacing");
+    assert!(crate::is_nothing(&error), "{error}");
+    let seen = after(&mut worker, &doc, &start);
+    assert!(!is_modified(&seen), "nothing to save");
+}
+
+#[test]
+fn a_case_change_of_nothing_keeps_a_full_history() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open(&text("<text:p>123 456</text:p>"));
+    click(&mut worker, &doc, 150, 150);
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    let steps = |worker: &mut Worker| {
+        let list = worker.values(&doc, ".uno:Undo").expect("the history");
+        crate::history::steps(&list).expect("its steps")
+    };
+    // One more than the kernel keeps.
+    for _ in 0..101 {
+        worker.run(&doc, "format.bold", &[]).expect("bold");
+    }
+    let full = steps(&mut worker);
+    assert_eq!(full.len(), 100, "the history is full");
+    let error = worker.run(&doc, "format.case_upper", &[]);
+    let error = error.expect_err("no letters");
+    assert!(crate::is_unchanged(&error), "{error}");
+    assert_eq!(steps(&mut worker).len(), 100, "no step went");
+    // A group that holds something does make room.
+    types(&mut worker, &doc, "a");
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    worker
+        .run(&doc, "format.case_upper", &[])
+        .expect("a letter changes");
+    let last = steps(&mut worker);
+    assert_eq!(last.len(), 100, "the limit stands");
+    assert_ne!(last[0], full[0], "the change is a step");
+}

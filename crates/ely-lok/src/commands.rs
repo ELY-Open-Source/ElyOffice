@@ -189,7 +189,7 @@ pub const FONTS_NOW: &str = ".uno:ElyCharFontNames";
 /// Every command state now, not on idle ticks (0246).
 pub const STATES_NOW: &str = ".uno:ElyStatesNow";
 
-/// Undo steps of the text being edited, if apart (0281).
+/// Undo steps an open text edit keeps apart (0281, 0289).
 pub const EDIT_STEPS: &str = ".uno:ElyEditSteps";
 
 /// Whether the document has anything to save (0281).

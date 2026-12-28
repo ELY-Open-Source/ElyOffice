@@ -5443,6 +5443,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：上面五条测试过，各去掉对应的修复即败；`ely-lok`、ElyDoc、ElyTable、ElyShow 整套 0 败
   - 变异（本机，2026-12-28）：worker 两处、内核两处去掉后，对应的测试皆败，源码与库已还原
   - R31.60 至 R31.64 合起来的实测（本机，Windows，内核到 0285，2026-12-28）：ElyDoc 348、ElyShow 313、ElyTable 205、`ely-lok` 909 过，皆 0 败；clippy 零告警。待办：送审
+  - 审查第 1 轮打回（`tasks/reviews/R31-i-r1.md`），四处都改了：
+    - 正在编辑的文字撤到历史已空，失败的命令仍会撤掉键入的字：内核另报这次编辑动过没有（补丁 0289），按它判，不看历史空不空。测试 `a_refused_command_keeps_text_whose_steps_are_all_undone`
+    - 上一轮的 `a_refused_command_keeps_what_was_typed_before_it` 是空的：命令先被“文档已变”拦下，没走到收回。改成真走到后即败，查出新建文本框里键入的字仍会丢：建框那一步的名字随框内文字变，认不出旧的那步。改为名字对不上时按时间认；上一条的测试同样改实
+    - 历史已满时，什么也没改的命令挤掉最早的一步：LOK 下撤销组结束且非空时才腾位置（补丁 0286，对所有命令都有效）。测试 `a_case_change_of_nothing_keeps_a_full_history`
+    - 选中超过 10000 段时，相同的字距又设一次：逐段比较，不受读取上限限制（补丁 0287）。测试 `spacing_reaches_a_selection_past_the_lookup_and_stays_when_the_same`
+    - 写上一条的测试时查出：选中超过 10000 段，设字距与字号都报错并被收回（状态读不出，worker 当成没设上），以前就这样；改为与字体相同，看撤销历史动没动。同一条测试
+    - 单元格编辑中清除本来没有的格式多一步撤销：没有可清的就不动，答“没有变化”（补丁 0288）；`format.clear` 改按 `Check::Changed` 判。测试 `a_format_step_in_a_cell_edit_undoes_and_redoes_at_once`
+    - 变异（本机，2026-12-28）：worker 五处（按编辑动过没有判、按时间认改了名的那步、超过读取上限的判法、`format.clear` 的判法、收回时扣掉键入那步），内核五处（撤销组两处、相同字距、没有格式可清、空心字状态），去掉后对应的测试皆败，源码与库已还原
+    - 实测（本机，Windows，内核到 0289，2026-12-28）：ElyDoc 348、ElyShow 313、ElyTable 205、`ely-lok` 913 过，皆 0 败；clippy 零告警。待办：送审第 2 轮
 - [ ] R31.63 ElyShow 插入一个文本框后按 Esc（或正在键入时），再点“插入文本框”没有反应；写 R31.60 的测试时查出，以前就这样
   - 原因（读源码所得）：`sd/source/ui/view/drviewse.cxx` 的 `FuPermanent` 在文字工具仍在时直接返回，不看“直接插入”的参数；worker 随后报撤销历史没动
   - 改法（补丁 0284）：LOK 下带“直接插入”时先结束编辑、取消选中，再照常新建
@@ -5452,6 +5461,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改法（补丁 0285）：LOK 下清完即让字符的各个状态重报
   - 完成标准：`a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 过（清除后粗体报 `false`，撤销报 `true`），去掉补丁即败
   - 变异（本机，2026-12-28）：去掉 0285 的重报即败，已还原
+  - 审查第 1 轮打回：漏了空心字的状态，补上（补丁 0288）。测试 `clearing_a_cell_edit_reports_the_outline_gone`
 
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
