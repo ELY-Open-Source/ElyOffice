@@ -5,18 +5,25 @@ Past 10,000 paragraphs Writer reads no attributes, so the same spacing
 was set again. Spacing and size now answer whether they took.
 
 diff --git a/sw/source/uibase/shells/basesh.cxx b/sw/source/uibase/shells/basesh.cxx
-index 9635322..6623a92 100644
+index 9635322..619e1bb 100644
 --- a/sw/source/uibase/shells/basesh.cxx
 +++ b/sw/source/uibase/shells/basesh.cxx
-@@ -3068,6 +3068,36 @@ SwBaseShell::~SwBaseShell()
+@@ -3068,6 +3068,42 @@ SwBaseShell::~SwBaseShell()
          m_rView.GetWrtShell().SetGrfArrivedLnk( Link<SwCursorShell&,void>() );
  }
  
 +/// Ely: whether all the selected text has this spacing.
 +static bool lcl_HasSpacing(SwWrtShell& rSh, short nValue)
 +{
-+    const SwRootFrame* pLayout = rSh.GetLayout();
 +    SfxItemSetFixed<RES_CHRATR_KERNING, RES_CHRATR_KERNING> aNow(rSh.GetAttrPool());
++    const auto isSame = [&aNow, nValue] {
++        return aNow.GetItemState(RES_CHRATR_KERNING) >= SfxItemState::DEFAULT
++               && aNow.Get(RES_CHRATR_KERNING).GetValue() == nValue;
++    };
++    if (rSh.GetCurAttr(aNow))
++        return isSame();
++    // Past the lookup limit, up to the first that differs.
++    const SwRootFrame* pLayout = rSh.GetLayout();
 +    for (SwPaM& rPaM : rSh.GetCursor()->GetRingContainer())
 +    {
 +        if (rPaM.IsInFrontOfLabel())
@@ -34,8 +41,7 @@ index 9635322..6623a92 100644
 +            pText->GetParaAttr(aNow, n == rStart.GetNodeIndex() ? rStart.GetContentIndex() : 0,
 +                               n == rEnd.GetNodeIndex() ? rEnd.GetContentIndex() : pText->Len(),
 +                               false, true, false, pLayout);
-+            if (aNow.GetItemState(RES_CHRATR_KERNING) < SfxItemState::DEFAULT
-+                || aNow.Get(RES_CHRATR_KERNING).GetValue() != nValue)
++            if (!isSame())
 +                return false;
 +        }
 +    }
@@ -45,7 +51,7 @@ index 9635322..6623a92 100644
  void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
  {
      const SfxItemSet *pArgs = rReq.GetArgs();
-@@ -3186,15 +3216,10 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
+@@ -3186,15 +3222,10 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
          if( pArgs )
          {
              // Ely: in LOK, spacing the text already has stays.
@@ -65,13 +71,12 @@ index 9635322..6623a92 100644
  
              bool bAuto = false;
              if ( !bSame && ( !isCHRATR(nWhich) ||
-@@ -3219,6 +3244,10 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
+@@ -3219,6 +3250,9 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
                  rBindings.Invalidate(SID_ATTR_CHAR_KERNING);
                  rBindings.Update(SID_ATTR_CHAR_KERNING);
              }
 +            // Ely: past the lookup limit only this answer tells.
-+            if ((nSlot == SID_ATTR_CHAR_KERNING || nSlot == SID_ATTR_CHAR_FONTHEIGHT)
-+                && comphelper::LibreOfficeKit::isActive())
++            if (nSlot == SID_ATTR_CHAR_KERNING && comphelper::LibreOfficeKit::isActive())
 +                rReq.SetReturnValue(SfxBoolItem(nSlot, bSame || !rSh.HasReadonlySel()));
          }
      }

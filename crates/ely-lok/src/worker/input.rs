@@ -292,6 +292,8 @@ fn run_checked(
         },
         Check::Changed => match new_steps(&undo_before, &undo_entries(doc)?) {
             0 => match crate::events::take_result(id) {
+                // With undo off, no step tells what changed.
+                Some((_, true)) if undo_off(doc, &undo_before)? && modified(doc)? => Ok(()),
                 Some((_, true)) => Err(io::Error::other(format!(
                     "{}{}: no change",
                     ipc::NOTHING,
@@ -347,16 +349,20 @@ fn run_checked(
                     Ok(())
                 }
             },
-            None if past_lookup(doc)? => match new_steps(&undo_before, &undo_entries(doc)?) {
-                // Text that has the value already gains no step.
-                0 if !matches!(crate::events::take_result(id), Some((_, true))) => {
-                    unmoved(doc, command)
+            None if past_lookup(doc, command)? => {
+                match new_steps(&undo_before, &undo_entries(doc)?) {
+                    // Only spacing answers that the text has it already.
+                    0 if command.id != "format.spacing"
+                        || !matches!(crate::events::take_result(id), Some((_, true))) =>
+                    {
+                        unmoved(doc, command)
+                    }
+                    _ => {
+                        log::info!("lok-worker: {} past the lookup limit", command.id);
+                        Ok(())
+                    }
                 }
-                _ => {
-                    log::info!("lok-worker: {} past the lookup limit", command.id);
-                    Ok(())
-                }
-            },
+            }
             None => {
                 let want = reported_form(&command.args[0], values[0]);
                 match crate::events::wait_state(id, command.uno, &want, STATE_WAIT) {
@@ -392,6 +398,13 @@ fn unmoved(doc: &Document, command: &Command) -> io::Result<()> {
     )))
 }
 
+/// Whether no step shows before or now: undo is off.
+fn undo_off(doc: &Document, before: &Histories) -> io::Result<bool> {
+    let now = undo_entries(doc)?;
+    let mut all = [before, &now].into_iter();
+    Ok(all.all(|steps| steps.document.is_empty() && steps.text.is_empty()))
+}
+
 /// Whether the document has changes to save, asked now.
 fn modified(doc: &Document) -> io::Result<bool> {
     match doc.command_values(crate::commands::MODIFIED_NOW)?.trim() {
@@ -425,9 +438,9 @@ fn char_fonts(doc: &Document) -> io::Result<Option<[String; 2]>> {
     crate::commands::char_fonts(&doc.command_values(".uno:CharFonts")?)
 }
 
-/// Whether Writer's selection is too long to read back.
-fn past_lookup(doc: &Document) -> io::Result<bool> {
-    Ok(doc.kind() == 0 && char_fonts(doc)?.is_none())
+/// Whether `command` formats more text than Writer reads back.
+fn past_lookup(doc: &Document, command: &Command) -> io::Result<bool> {
+    Ok(doc.kind() == 0 && crate::commands::edits(command.id) && char_fonts(doc)?.is_none())
 }
 
 /// Whether the kernel's font list names `family`.

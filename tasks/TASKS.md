@@ -5452,6 +5452,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 单元格编辑中清除本来没有的格式多一步撤销：没有可清的就不动，答“没有变化”（补丁 0288）；`format.clear` 改按 `Check::Changed` 判。测试 `a_format_step_in_a_cell_edit_undoes_and_redoes_at_once`
     - 变异（本机，2026-12-28）：worker 五处（按编辑动过没有判、按时间认改了名的那步、超过读取上限的判法、`format.clear` 的判法、收回时扣掉键入那步），内核五处（撤销组两处、相同字距、没有格式可清、空心字状态），去掉后对应的测试皆败，源码与库已还原
     - 实测（本机，Windows，内核到 0289，2026-12-28）：ElyDoc 348、ElyShow 313、ElyTable 205、`ely-lok` 913 过，皆 0 败；clippy 零告警。待办：送审第 2 轮
+  - 审查第 2 轮打回（`tasks/reviews/R31-i-r2.md`；R31.64 过），三处都改了，改法先问过 advisor：
+    - 选中超过 10000 段时切换修订显示被报失败：读不出就看撤销历史的判法只用于改文档的命令（`commands::edits`），颜色与突出显示同样照它判。测试 `spacing_reaches_a_selection_past_the_lookup_and_stays_when_the_same`
+    - 光标在列表编号之前，相同的字距又设一次：先照内核原来的读法比，读不出时才逐段比（补丁 0287）。测试 `spacing_a_number_has_is_not_set_again_before_it`
+    - 撤销步数为 0 时清除格式做了却答“没有变化”：前后都没有任何步骤而文档已改动，就算做成。测试 `a_clear_with_undo_off_is_still_an_edit`
+    - 假设：多段选区里一段在编号前、又有一段超过上限时，相同字距仍会多一步撤销；历史为空且文档已改动时，什么也没清也算做成。两者都不丢内容
+    - 变异（本机，2026-12-28）：`edits` 的限定、撤销关闭的判法、超过上限的判法、编号前的读法，各去掉后对应的测试皆败，源码与库已还原
+    - 实测（本机，Windows，内核到 0289，0287 已改，2026-12-28）：ElyDoc 348、ElyShow 313、ElyTable 205、`ely-lok` 915 过，皆 0 败；clippy 零告警。待办：送审第 3 轮
 - [ ] R31.63 ElyShow 插入一个文本框后按 Esc（或正在键入时），再点“插入文本框”没有反应；写 R31.60 的测试时查出，以前就这样
   - 原因（读源码所得）：`sd/source/ui/view/drviewse.cxx` 的 `FuPermanent` 在文字工具仍在时直接返回，不看“直接插入”的参数；worker 随后报撤销历史没动
   - 改法（补丁 0284）：LOK 下带“直接插入”时先结束编辑、取消选中，再照常新建
@@ -5462,6 +5469,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：`a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 过（清除后粗体报 `false`，撤销报 `true`），去掉补丁即败
   - 变异（本机，2026-12-28）：去掉 0285 的重报即败，已还原
   - 审查第 1 轮打回：漏了空心字的状态，补上（补丁 0288）。测试 `clearing_a_cell_edit_reports_the_outline_gone`
+
+- [ ] R31.65 接 R31.62（advisor 2026-12-28）：命令做没做成的判法还有三处靠替身
+  - 撤销步数为 0 时，`Check::Undoable`、`Check::Offered` 的命令做成了也报失败。Ely 的设置里没有这一项，只有手改内核配置才会到 0；定一种：worker 起来时核步数、为 0 即明说，或在 `packaging/libreoffice/ely.xcd` 里钉住
+  - `crates/ely-lok/src/worker/input.rs` 的 `added` 在步骤改名后只按时间认；同一时间戳里又多一步时会少算。连同它下面的步骤一起比
+  - `Check::Result` 把“编辑中的文字多了一步”当成做成；命令之外的步骤落在这段时间里也会被算进去
+  - 完成标准：每处一条测试，去掉修复即败
 
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下

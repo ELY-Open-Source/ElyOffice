@@ -127,6 +127,12 @@ fn r_snapshot_preserves_mixed_cell_types() {
     assert_eq!(cells[13]["value"], false);
 }
 
+/// Settings that keep no undo steps.
+pub(super) const UNDO_OFF: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+<item oor:path="/org.openoffice.Office.Common/Undo"><prop oor:name="Steps" oor:op="fuse"><value>0</value></prop></item>
+</oor:items>"#;
+
 #[test]
 fn r_macro_refuses_disabled_undo_before_any_changes() {
     let Some(install) = install() else {
@@ -136,10 +142,7 @@ fn r_macro_refuses_disabled_undo_before_any_changes() {
     let dir = tempfile::tempdir().expect("directory");
     let profile = dir.path().join("profile");
     std::fs::create_dir_all(profile.join("user")).expect("profile");
-    std::fs::write(profile.join("user/registrymodifications.xcu"), r#"<?xml version="1.0" encoding="UTF-8"?>
-<oor:items xmlns:oor="http://openoffice.org/2001/registry">
-<item oor:path="/org.openoffice.Office.Common/Undo"><prop oor:name="Steps" oor:op="fuse"><value>0</value></prop></item>
-</oor:items>"#).expect("disable undo");
+    std::fs::write(profile.join("user/registrymodifications.xcu"), UNDO_OFF).expect("disable undo");
     let mut worker = Worker::spawn(&install, &profile).expect("worker");
     let source = dir.path().join("demo.fods");
     std::fs::write(

@@ -397,6 +397,17 @@ fn spacing_reaches_a_selection_past_the_lookup_and_stays_when_the_same() {
         .expect("the size is set");
     let loose = saved(&dir, &mut worker, &doc, "long.fodt");
     assert!(loose.contains("fo:font-size=\"17pt\""), "the size is in");
+    for (id, value) in [("format.color", "16711680"), ("format.highlight", "65535")] {
+        worker
+            .run(&doc, id, &[value])
+            .unwrap_or_else(|error| panic!("{id}: {error}"));
+    }
+    // View changes leave no step to look for.
+    for (id, value) in [("track.shown", "false"), ("track.hide", "true")] {
+        worker
+            .run(&doc, id, &[value])
+            .unwrap_or_else(|error| panic!("{id}: {error}"));
+    }
     assert!(loose.contains("fo:letter-spacing=\"0.0417in\""), "it is in");
 
     let file = dir.path().join("long.fodt");
@@ -443,4 +454,77 @@ fn a_case_change_of_nothing_keeps_a_full_history() {
     let last = steps(&mut worker);
     assert_eq!(last.len(), 100, "the limit stands");
     assert_ne!(last[0], full[0], "the change is a step");
+}
+
+#[test]
+fn spacing_a_number_has_is_not_set_again_before_it() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let body = "<text:list text:style-name=\"L\"><text:list-item><text:p>One</text:p></text:list-item></text:list>";
+    let flat = text(body)
+        .replace(
+            "office:version",
+            "xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" office:version",
+        )
+        .replace(
+            "<office:body>",
+            "<office:styles><style:style style:name=\"Wide\" style:family=\"text\"><style:text-properties fo:letter-spacing=\"3pt\"/></style:style>\
+             <text:list-style style:name=\"L\"><text:list-level-style-number text:level=\"1\" text:style-name=\"Wide\" style:num-format=\"1\" style:num-suffix=\".\"/></text:list-style></office:styles><office:body>",
+        );
+    let (dir, mut worker, doc) = open(&flat);
+    click(&mut worker, &doc, 150, 150);
+    worker.post_key(&doc, 0, 1028).expect("home posts");
+    worker.post_key(&doc, 0, 1026).expect("left posts");
+    let start = after(&mut worker, &doc, &Events::default());
+    let error = worker.run(&doc, "format.spacing", &["106"]);
+    let error = error.expect_err("the number has that spacing");
+    assert!(crate::is_nothing(&error), "{error}");
+    let seen = after(&mut worker, &doc, &start);
+    assert!(!is_modified(&seen), "nothing to save");
+    // The cursor does stand before the number.
+    worker
+        .run(&doc, "format.spacing", &["212"])
+        .expect("another spacing");
+    let wide = saved(&dir, &mut worker, &doc, "number.fodt");
+    let style = &wide[wide.find("style:name=\"Wide\"").expect("the style")..];
+    let style = &style[..style.find("</style:style>").expect("its end")];
+    assert!(style.contains("fo:letter-spacing=\"0.0835in\""), "{style}");
+}
+
+#[test]
+fn a_clear_with_undo_off_is_still_an_edit() {
+    let Some(install) = install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let profile = dir.path().join("profile");
+    std::fs::create_dir_all(profile.join("user")).expect("the profile");
+    std::fs::write(
+        profile.join("user/registrymodifications.xcu"),
+        super::r_macros::UNDO_OFF,
+    )
+    .expect("undo off");
+    let mut worker = Worker::spawn(&install, &profile).expect("the worker");
+    let source = dir.path().join("bold.fodt");
+    let bold = text("<text:p><text:span text:style-name=\"B\">Bold</text:span></text:p>")
+        .replace(
+            "office:version",
+            "xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" office:version",
+        )
+        .replace(
+            "<office:body>",
+            "<office:automatic-styles><style:style style:name=\"B\" style:family=\"text\"><style:text-properties fo:font-weight=\"bold\"/></style:style></office:automatic-styles><office:body>",
+        );
+    write(&source, &bold);
+    let doc = worker.load(&crate::file_url(&source)).expect("loads");
+    click(&mut worker, &doc, 150, 150);
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    worker
+        .run(&doc, "format.clear", &[])
+        .expect("the bold goes");
+    let clear = saved(&dir, &mut worker, &doc, "clear.fodt");
+    assert!(!clear.contains("fo:font-weight=\"bold\""), "it went");
 }
