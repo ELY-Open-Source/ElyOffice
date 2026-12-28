@@ -7,7 +7,7 @@
 
 上次扫描：2026-12-27T07:15:23Z
 
-Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/2c1e1b98-b94e-4d9a-99a2-4c72a4a89a31?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`（2026-12-26T23:00Z 起；前为 07fad421-27fb-40e8-bc47-30e47676ee9a，历史读取太慢，用户要求换新会话），机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/fb1b6d17-faa3-4e85-abcd-34a1c65bc58d?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
+Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/2c1e1b98-b94e-4d9a-99a2-4c72a4a89a31?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`（2026-12-26T23:00Z 起；前为 07fad421-27fb-40e8-bc47-30e47676ee9a，历史读取太慢，用户要求换新会话），机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/2c5d25fe-1194-4c1d-ba53-e2ff5749c8ac?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`（2026-12-28T00:07Z 重建；前为 fb1b6d17-faa3-4e85-abcd-34a1c65bc58d，连续四次被模型的安全过滤器拒审）；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp；会话已归档）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -5323,7 +5323,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机实测（内核 b6a9da22，269 份补丁，2026-12-27）：引擎相关 52 过、ElyDoc 331 过、ElyTable 204 过、ElyShow 313 过，皆 0 败；clippy 零告警。待办：随第 4 批送审
   - 第 1 轮审查（`tasks/reviews/R31-h-r1.md`）打回，两处已改（补丁 0280）：上下边距只在 LOK 下一并收；新的左右边距保留原有的装订线。测试 `new_margins_keep_the_gutter`（ODF 存盘时左边距含装订线）
   - 第 2 轮审查（`tasks/reviews/R31-h-r2.md`）：PASS
-- [ ] R31.42 外部 PR #292（OmarGonD，2026-12-26T21:43Z，head 4b8b72b3，+287 −1）：域子菜单、分栏符、F9 更新域。域与 #280 重复
+- [!] R31.42 外部 PR #292（OmarGonD，2026-12-26T21:43Z，head 4b8b72b3，+287 −1）：域子菜单、分栏符、F9 更新域。域与 #280 重复
   - 读过 diff（4b8b72b3），不带内核补丁，域命令内核都有。合并时要改：
     - F9、Ctrl+Shift+Enter 绑在整个窗口；改绑到文档画布
     - 去掉新加的 `page.column_break`，改用现有的 `break.column`
@@ -5333,6 +5333,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机实测（内核 b6a9da22）：ElyDoc 相关 14 过、引擎相关 26 过，0 败；clippy 零告警。待办：第 4 批合完跑整套，随批送审
   - 第 1 轮审查（`tasks/reviews/R31-h-r1.md`）打回，一处已改：`field.update_all` 改按内核的答复（`Check::Answered`，原名 `Moved`）判；补丁 0280 比较更新前后每个域在页面上显示的文字与表格公式的结果，没变就不标已修改、不报做成。测试 `fields_that_stay_leave_nothing_to_save`、`a_clock_that_moved_on_is_a_change`
   - 第 2 轮审查（`tasks/reviews/R31-h-r2.md`）打回三处（统计域先已更新、公式的实际数值、隐藏段落），根因是逐类比较前后的值，总有漏的。改法收窄（补丁 0281）：文档里没有域、表格公式与带条件的节时，不标已修改、答没有变化；有就照上游更新并标已修改。取代上一条里的比较。假设：有域而值没变时也标已修改，与 Writer 相同。测试 `updating_no_fields_leaves_nothing_to_save`、`updating_fields_formulas_or_conditions_is_a_change`
+  - 第 3 轮审查（末轮，`tasks/reviews/R31-h-r3.md`）打回一处（旧式子表里的公式），照三轮规则标 `[!]`，余项在 R31.61
 - [ ] R31.43 外部 PR #284（OmarGonD，2026-12-26T18:34Z，head 9395e24f，+319 −17）：移除链接、删除书签、审阅跳转与快捷键
   - 读过 diff（9395e24f），不带内核补丁，命令内核都有。合并时要改：
     - Ctrl+Shift+E、Ctrl+Alt+M、Ctrl+Alt+D、Ctrl+Alt+F 绑在整个窗口；改绑到文档画布
@@ -5356,7 +5357,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 留言已备：`.work/r3144/post/298.md`（本机，未入库）；待办：随第 4 批送审、跑全量，过后推送并留言
   - 第 1 轮审查（`tasks/reviews/R31-h-r1.md`）打回，三处已改：预填的答复只认发问的那个查找框；“原稿”在前时读原稿的选区；第一次查找没有匹配时撤回返回位置。测试 `a_closed_finds_words_never_steer_the_next_one`、`a_find_over_the_original_takes_its_words`、`a_miss_leaves_back_alone_and_a_hit_marks_it_once`
   - 第 2 轮审查（`tasks/reviews/R31-h-r2.md`）打回两处，返回栈会多一条或误删一条。改为查找命中的答复到了才压返回位置，压的是发出时的位置，跟着那次请求走；不再先压后撤。假设：答复回来前改了查询或关了查找框，那次查找算放弃，不记返回位置。测试 `a_search_given_up_leaves_no_place_behind`、`a_miss_leaves_back_alone_and_a_hit_marks_it_once`
-- [ ] R31.45 外部 PR #300（OmarGonD，2026-12-27T01:54Z，head 610c617a，+277 −4）：文字效果、字符间距、切换大小写、拼写检查开关
+- [!] R31.45 外部 PR #300（OmarGonD，2026-12-27T01:54Z，head 610c617a，+277 −4）：文字效果、字符间距、切换大小写、拼写检查开关
   - 读过 diff（610c617a），不带内核补丁。`spell.online`、它的文案与菜单项归 #281，这里去掉。合并时要改：
     - 字符间距的下拉框从不显示当前值，总写着“标准”；内核原来不报 `Spacing`，0277 里已登记（1/100 毫米的整数）；下拉框照它显示
     - `format.spacing` 按“撤销多一步”判成败；核一遍只有光标、没有选区时会不会误报失败
@@ -5370,6 +5371,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 整套测试另查出：第 1 轮把大小写命令改按撤销历史判，ElyShow 与 ElyTable 正在编辑的文字另有自己的历史，改了字却答没有变化。worker 改为两份历史都数（`.uno:ElyEditSteps`，补丁 0281）；`impress_clear_format_and_outline_levels_work` 加字母真的变了的断言
   - 两份历史都数之后又引出一处回归，由 ElyShow 整套的 `a_text_box_takes_character_formats` 抓到（单跑 6 次皆败）：Impress 做完项目符号与编号不报“已完成”，worker 判为失败；编辑框里的那一步以前没数到，这时被撤掉。两条命令改按撤销历史判。测试 `impress_lists_go_on_and_off_in_a_box_and_on_it`
   - 第 2 轮改完后的实测（本机，Windows，内核到 0281）：ElyDoc 348、ElyShow 313、ElyTable 205、`ely-lok` 903 过，皆 0 败；clippy 零告警。变异分六组（应用两组、worker 两组、内核两组）去掉修复，对应的测试皆败，已还原
+  - 第 3 轮审查（末轮，`tasks/reviews/R31-h-r3.md`）打回四处，照三轮规则标 `[!]`，余项在 R31.62
 - [ ] R31.46 外部 PR #301（OmarGonD，2026-12-27T02:22Z，head 67d7960c，+345 −5）：段落上下移动与按结构跳转
   - 读过 diff（67d7960c），不带内核补丁，命令内核都有。合并时要改：
     - Alt+Shift+上、下绑在整个窗口；改绑到文档画布
@@ -5428,6 +5430,28 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.60 ElyShow 只选中文本框、不在编辑时，点项目符号没有反应（编号正常）；查 R31.45 的回归时发现，以前就这样
   - 原因（读源码所得）：`sd/source/ui/view/drtxtob1.cxx` 的 `FN_NUM_BULLET_ON` 只在有编辑视图时转发，没有时什么也不做；编号走 `drviews2.cxx`，会改到选中的框
   - 完成标准：选中一个与多个文本框各点一次项目符号，保存后的文件里有列表，再点一次没有，各一步撤销；去掉补丁即败。要内核补丁，与第 5 批的一起编
+  - 改法（补丁 0283）：LOK 下没有在编辑时，`FN_NUM_BULLET_ON` 转给 `FN_SVX_SET_BULLET`，与编号同样改到选中的框。没等第 5 批，与 0282 一起编。测试 `impress_bullets_reach_every_selected_box_in_one_step`
+  - 变异（本机，2026-12-28）：单独去掉 0283 的分支，测试败在“撤销历史没有动”，已还原
+- [ ] R31.61 F9 与旧式子表里的公式（接 R31.42，末轮 `tasks/reviews/R31-h-r3.md`）
+  - 不改，理由（读源码所得）：审查说只有子表公式的文档按 F9 答“没有变化”是漏判。但内核更新公式时（`sw/source/core/doc/DocumentFieldsManager.cxx:622,721`）取的是同一个 `SwTable::GatherFormulas`，也只走顶层，F9 从来不重算子表里的公式；文档确实没变，这样答是如实
+  - 完成标准：reviewer 核过上面的理由。子表公式不随 F9 更新是上游原有的缺陷，没有用户报告，不在这里修
+- [ ] R31.62 命令失败时只收回自己做的，已有的字距与跨段大小写（接 R31.45，末轮 `tasks/reviews/R31-h-r3.md`）
+  - 自动更新的段落样式：字距与现值相同时，在更新样式之前就停下（补丁 0282）。测试 `a_style_that_updates_itself_keeps_out_of_the_same_spacing`
+  - 开着修订跨段切换大小写：LOK 下单光标也合成一步撤销（补丁 0282）。测试 `changing_the_case_of_tracked_paragraphs_undoes_at_once`
+  - ElyTable 编辑单元格时“清除格式”被收回：内核不报做成、但正在编辑的文字多了一步，就算做成。按内核答复判的命令都适用，不逐条改。测试 `a_format_step_in_a_cell_edit_undoes_and_redoes_at_once`
+  - 命令失败时误撤先前键入的字：内核结束编辑会把键入的字变成文档的一步，这一步不算命令的，不撤；粘贴失败走同一处。测试 `a_failed_command_never_takes_back_what_was_typed`、`a_refused_command_keeps_what_was_typed_before_it`
+  - 完成标准：上面五条测试过，各去掉对应的修复即败；`ely-lok`、ElyDoc、ElyTable、ElyShow 整套 0 败
+  - 变异（本机，2026-12-28）：worker 两处、内核两处去掉后，对应的测试皆败，源码与库已还原
+  - R31.60 至 R31.64 合起来的实测（本机，Windows，内核到 0285，2026-12-28）：ElyDoc 348、ElyShow 313、ElyTable 205、`ely-lok` 909 过，皆 0 败；clippy 零告警。待办：送审
+- [ ] R31.63 ElyShow 插入一个文本框后按 Esc（或正在键入时），再点“插入文本框”没有反应；写 R31.60 的测试时查出，以前就这样
+  - 原因（读源码所得）：`sd/source/ui/view/drviewse.cxx` 的 `FuPermanent` 在文字工具仍在时直接返回，不看“直接插入”的参数；worker 随后报撤销历史没动
+  - 改法（补丁 0284）：LOK 下带“直接插入”时先结束编辑、取消选中，再照常新建
+  - 完成标准：`a_text_box_goes_in_beside_one_selected_or_edited` 过（按 Esc 后与键入中各再插一个），去掉补丁即败
+  - 变异（本机，2026-12-28）：去掉 0284 的分支即败，已还原
+- [ ] R31.64 ElyTable 编辑单元格时“清除格式”后，粗体等按钮仍亮着；写 R31.62 的测试时查出，以前就这样
+  - 改法（补丁 0285）：LOK 下清完即让字符的各个状态重报
+  - 完成标准：`a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 过（清除后粗体报 `false`，撤销报 `true`），去掉补丁即败
+  - 变异（本机，2026-12-28）：去掉 0285 的重报即败，已还原
 
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下

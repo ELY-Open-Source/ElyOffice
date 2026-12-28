@@ -278,6 +278,8 @@ fn run_checked(
     let checked = match command.check {
         Check::Result => match crate::events::take_result(id) {
             Some((_, true)) => Ok(()),
+            // Text being edited changes without the kernel's word.
+            _ if text_steps(&undo_before, &undo_entries(doc)?) > 0 => Ok(()),
             outcome => refuse(format!("the kernel reported {outcome:?}")),
         },
         Check::History => match history_count(doc, &history)? {
@@ -364,10 +366,7 @@ fn run_checked(
         return Err(ipc::nothing(&format!("{}: already so", command.id)));
     }
     if checked.is_err() && command.check != Check::History {
-        let steps = new_steps(&undo_before, &undo_entries(doc)?);
-        for _ in 0..steps {
-            doc.post_uno(".uno:Undo", None)?;
-        }
+        let steps = take_back(doc, &undo_before)?;
         log::warn!("lok-worker: {} failed, {steps} steps undone", command.id);
     }
     checked
@@ -530,6 +529,32 @@ fn new_steps(before: &Histories, after: &Histories) -> usize {
     both.map(|(before, after)| added(before, after)).sum()
 }
 
+/// Steps the text being edited gained.
+fn text_steps(before: &Histories, after: &Histories) -> usize {
+    added(&before[1], &after[1])
+}
+
+/// The steps a failed command left, all its own.
+fn own_steps(before: &Histories, after: &Histories) -> usize {
+    let [document, text] = [0, 1].map(|list| added(&before[list], &after[list]));
+    match (before[1].is_empty(), after[1].is_empty()) {
+        // Undo reaches only the text while it is edited.
+        (_, false) => text,
+        // Ending the edit made what was typed a step.
+        (false, true) => document.saturating_sub(1),
+        (true, true) => document,
+    }
+}
+
+/// Undoes what a failed command did; returns the steps.
+fn take_back(doc: &Document, before: &Histories) -> io::Result<usize> {
+    let steps = own_steps(before, &undo_entries(doc)?);
+    for _ in 0..steps {
+        doc.post_uno(".uno:Undo", None)?;
+    }
+    Ok(steps)
+}
+
 /// Entries added since `before`; a full history drops old ones.
 fn added(before: &[Step], after: &[Step]) -> usize {
     match before.first() {
@@ -586,9 +611,7 @@ pub(super) fn paste(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         if landed {
             return Ok(());
         }
-        for _ in 0..steps {
-            doc.post_uno(".uno:Undo", None)?;
-        }
+        let steps = take_back(doc, &before)?;
         log::warn!("lok-worker: paste of {mime} failed, {steps} steps undone");
         Err(io::Error::other(format!("the engine did not paste {mime}")))
     })??;
@@ -615,6 +638,27 @@ mod tests {
         assert_eq!(new_steps(&[old.clone(), old.clone()], &edited), 1);
         let ended = [grown, Vec::new()];
         assert_eq!(new_steps(&edited, &ended), 1, "the edit became a step");
+    }
+
+    #[test]
+    fn a_failed_command_never_takes_back_what_was_typed() {
+        let none = Vec::new;
+        let old = vec![entry("Insert", "0")];
+        let typed = vec![entry("Typing", "1")];
+        let kept = vec![entry("Edit text", "2"), entry("Insert", "0")];
+        let done = vec![
+            entry("Delete", "3"),
+            entry("Edit text", "2"),
+            entry("Insert", "0"),
+        ];
+        let editing = [old.clone(), typed.clone()];
+        assert_eq!(own_steps(&editing, &[kept.clone(), none()]), 0);
+        assert_eq!(own_steps(&editing, &[done.clone(), none()]), 1);
+        assert_eq!(own_steps(&editing, &[old.clone(), none()]), 0);
+        let more = vec![entry("Attributes", "2"), entry("Typing", "1")];
+        assert_eq!(own_steps(&editing, &[kept.clone(), more]), 1);
+        assert_eq!(own_steps(&[old, none()], &[kept.clone(), none()]), 1);
+        assert_eq!(own_steps(&[kept.clone(), none()], &[kept, typed]), 1);
     }
 
     #[test]

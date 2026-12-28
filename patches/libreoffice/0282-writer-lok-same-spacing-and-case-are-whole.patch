@@ -1,0 +1,77 @@
+From: Ely Office
+Subject: Writer: under LOK, same spacing and a change of case are whole
+
+Spacing the text already has stays before a style that updates itself
+could take it. Changing the case of several tracked paragraphs is one
+undo step.
+
+diff --git a/sw/source/core/edit/editsh.cxx b/sw/source/core/edit/editsh.cxx
+index 286a26e..235c949 100644
+--- a/sw/source/core/edit/editsh.cxx
++++ b/sw/source/core/edit/editsh.cxx
+@@ -23,6 +23,7 @@
+ #include <osl/diagnose.h>
+ #include <vcl/commandevent.hxx>
+ #include <unotools/charclass.hxx>
++#include <comphelper/lok.hxx>
+ #include <comphelper/processfactory.hxx>
+ #include <comphelper/string.hxx>
+ #include <unotools/transliterationwrapper.hxx>
+@@ -1180,7 +1181,15 @@ void SwEditShell::TransliterateText( TransliterationFlags nType )
+         GetDoc()->GetIDocumentUndoRedo().EndUndo(SwUndoId::EMPTY, nullptr);
+     }
+     else
++    {
++        // Ely: in LOK, tracked paragraphs change in one undo step.
++        const bool bGroup = comphelper::LibreOfficeKit::isActive();
++        if (bGroup)
++            GetDoc()->GetIDocumentUndoRedo().StartUndo(SwUndoId::EMPTY, nullptr);
+         GetDoc()->getIDocumentContentOperations().TransliterateText( *pCursor, aTrans );
++        if (bGroup)
++            GetDoc()->GetIDocumentUndoRedo().EndUndo(SwUndoId::EMPTY, nullptr);
++    }
+ 
+     EndAllAction();
+ }
+diff --git a/sw/source/uibase/shells/basesh.cxx b/sw/source/uibase/shells/basesh.cxx
+index 451b890..9635322 100644
+--- a/sw/source/uibase/shells/basesh.cxx
++++ b/sw/source/uibase/shells/basesh.cxx
+@@ -3185,18 +3185,6 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
+ 
+         if( pArgs )
+         {
+-            bool bAuto = false;
+-            if ( !isCHRATR(nWhich) ||
+-                 ( rSh.HasSelection() && rSh.IsSelFullPara() ) )
+-            {
+-                SwTextFormatColl * pColl = rSh.GetCurTextFormatColl();
+-                if ( pColl && pColl->IsAutoUpdateOnDirectFormat() )
+-                {
+-                    rSh.AutoUpdatePara( pColl, *pArgs );
+-                    bAuto = true;
+-                }
+-            }
+-
+             // Ely: in LOK, spacing the text already has stays.
+             bool bSame = false;
+             if (nSlot == SID_ATTR_CHAR_KERNING && comphelper::LibreOfficeKit::isActive())
+@@ -3208,6 +3196,18 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
+                                == static_cast<const SvxKerningItem&>(pArgs->Get(nWhich)).GetValue();
+             }
+ 
++            bool bAuto = false;
++            if ( !bSame && ( !isCHRATR(nWhich) ||
++                 ( rSh.HasSelection() && rSh.IsSelFullPara() ) ) )
++            {
++                SwTextFormatColl * pColl = rSh.GetCurTextFormatColl();
++                if ( pColl && pColl->IsAutoUpdateOnDirectFormat() )
++                {
++                    rSh.AutoUpdatePara( pColl, *pArgs );
++                    bAuto = true;
++                }
++            }
++
+             if (!bAuto && !bSame)
+             {
+                 rSh.SetAttrSet( *pArgs );

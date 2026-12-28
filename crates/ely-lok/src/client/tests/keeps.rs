@@ -309,3 +309,72 @@ fn new_margins_keep_the_gutter() {
     assert!(set.contains("fo:margin-right=\"0.5in\""), "narrow now");
     assert!(gutter(&set), "the gutter stays");
 }
+
+#[test]
+fn a_style_that_updates_itself_keeps_out_of_the_same_spacing() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let body = "<text:p text:style-name=\"Loose\">One</text:p><text:p text:style-name=\"Auto\">Two</text:p>";
+    let flat = text(body)
+        .replace(
+            "office:version",
+            "xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" office:version",
+        )
+        .replace(
+            "<office:body>",
+            "<office:styles><style:style style:name=\"Auto\" style:family=\"paragraph\" style:auto-update=\"true\"/></office:styles>\
+             <office:automatic-styles><style:style style:name=\"Loose\" style:family=\"paragraph\" style:parent-style-name=\"Auto\">\
+             <style:text-properties fo:letter-spacing=\"3pt\"/></style:style></office:automatic-styles><office:body>",
+        );
+    let (dir, mut worker, doc) = open(&flat);
+    click(&mut worker, &doc, 150, 150);
+    worker.post_key(&doc, 0, 1028).expect("home posts");
+    worker.post_key(&doc, 0, 1029 | 0x1000).expect("end posts");
+    let start = after(&mut worker, &doc, &Events::default());
+    let error = worker.run(&doc, "format.spacing", &["106"]);
+    let error = error.expect_err("it has that spacing");
+    assert!(crate::is_nothing(&error), "{error}");
+    assert!(!is_modified(&after(&mut worker, &doc, &start)));
+    // Another value does reach the style, as Writer means it.
+    let spaced = |worker: &mut Worker, name: &str| {
+        let flat = saved(&dir, worker, &doc, name);
+        let style = flat.find("<style:style style:name=\"Auto\"").expect("Auto");
+        let tag = style + flat[style..].find('>').expect("its tag");
+        let end = if flat[..tag].ends_with('/') {
+            tag - style
+        } else {
+            flat[style..].find("</style:style>").expect("its end")
+        };
+        flat[style..style + end].contains("fo:letter-spacing=")
+    };
+    assert!(!spaced(&mut worker, "same.fodt"), "the style is as it was");
+    worker
+        .run(&doc, "format.spacing", &["212"])
+        .expect("another spacing");
+    assert!(
+        spaced(&mut worker, "other.fodt"),
+        "the style updates itself"
+    );
+}
+
+#[test]
+fn changing_the_case_of_tracked_paragraphs_undoes_at_once() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(&text("<text:p>one</text:p><text:p>two</text:p>"));
+    click(&mut worker, &doc, 150, 150);
+    worker.run(&doc, "track.toggle", &[]).expect("tracks");
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    worker
+        .run(&doc, "format.case_upper", &[])
+        .expect("letters change");
+    assert_eq!(changes(&dir, &mut worker, &doc), [2, 2]);
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    assert_eq!(changes(&dir, &mut worker, &doc), [0, 0], "both are back");
+    let undone = saved(&dir, &mut worker, &doc, "undone.fodt");
+    assert_eq!(paragraphs(&undone), ["one", "two"]);
+}

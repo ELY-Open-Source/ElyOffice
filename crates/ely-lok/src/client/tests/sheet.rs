@@ -221,6 +221,14 @@ fn a_format_step_in_a_cell_edit_undoes_and_redoes_at_once() {
     let seen = step(&mut worker, &doc, &typed, "format.bold", "true");
     let seen = step(&mut worker, &doc, &seen, "edit.undo", "false");
     let seen = step(&mut worker, &doc, &seen, "edit.redo", "true");
+    let seen = step(&mut worker, &doc, &seen, "edit.undo", "false");
+    // Undo dropped the selection. Clearing is a step too.
+    worker
+        .post_key(&doc, 0, 1026 | 0x1000)
+        .expect("select the Z again");
+    let seen = step(&mut worker, &doc, &seen, "format.bold", "true");
+    let seen = step(&mut worker, &doc, &seen, "format.clear", "false");
+    let seen = step(&mut worker, &doc, &seen, "edit.undo", "true");
     step(&mut worker, &doc, &seen, "edit.undo", "false");
     // The bold step went; the next undo takes the Z.
     worker.run(&doc, "edit.undo", &[]).expect("undo the Z");

@@ -1,0 +1,31 @@
+From: Ely Office
+Subject: Calc: under LOK, clearing a format in a cell reports the states
+
+The text lost its format while the buttons still showed it.
+
+diff --git a/sc/source/ui/view/editsh.cxx b/sc/source/ui/view/editsh.cxx
+index 9d5de6c..550bb05 100644
+--- a/sc/source/ui/view/editsh.cxx
++++ b/sc/source/ui/view/editsh.cxx
+@@ -246,6 +246,21 @@ void ScEditShell::Execute( SfxRequest& rReq )
+             lcl_RemoveAttribs( *pTableView );
+             if ( pTopView )
+                 lcl_RemoveAttribs( *pTopView );
++            // Ely: in LOK, the states tell the format went.
++            if (comphelper::LibreOfficeKit::isActive())
++            {
++                rBindings.Invalidate( SID_ATTR_CHAR_FONT );
++                rBindings.Invalidate( SID_ATTR_CHAR_FONTHEIGHT );
++                rBindings.Invalidate( SID_ATTR_CHAR_WEIGHT );
++                rBindings.Invalidate( SID_ATTR_CHAR_POSTURE );
++                rBindings.Invalidate( SID_ATTR_CHAR_UNDERLINE );
++                rBindings.Invalidate( SID_ATTR_CHAR_STRIKEOUT );
++                rBindings.Invalidate( SID_ATTR_CHAR_SHADOWED );
++                rBindings.Invalidate( SID_ATTR_CHAR_KERNING );
++                rBindings.Invalidate( SID_ATTR_CHAR_COLOR );
++                rBindings.Invalidate( SID_SET_SUPER_SCRIPT );
++                rBindings.Invalidate( SID_SET_SUB_SCRIPT );
++            }
+             break;
+ 
+         case SID_CLIPBOARD_FORMAT_ITEMS:

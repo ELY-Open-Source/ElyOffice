@@ -1,0 +1,24 @@
+From: Ely Office
+Subject: Impress: under LOK, selected boxes take bullets
+
+The bullet toggle did nothing unless text was being edited, while the
+numbering toggle worked on the selected boxes. Now both do.
+
+diff --git a/sd/source/ui/view/drtxtob1.cxx b/sd/source/ui/view/drtxtob1.cxx
+index d33594b..15514df 100644
+--- a/sd/source/ui/view/drtxtob1.cxx
++++ b/sd/source/ui/view/drtxtob1.cxx
+@@ -468,6 +468,13 @@ void TextObjectBar::Execute(SfxRequest& rReq)
+                 rBindings.Invalidate( FN_NUM_BULLET_ON );
+                 rBindings.Invalidate( FN_NUM_NUMBERING_ON );
+             }
++            else if (comphelper::LibreOfficeKit::isActive())
++            {
++                // Ely: selected boxes take bullets, as they take numbers.
++                SfxUInt16Item aItem(FN_SVX_SET_BULLET, FuBulletAndPosition::BULLET_TOGGLE);
++                mrViewShell.GetViewFrame()->GetDispatcher()->ExecuteList(
++                    FN_SVX_SET_BULLET, SfxCallMode::RECORD, { &aItem });
++            }
+             break;
+         }
+         case SID_GROW_FONT_SIZE:

@@ -694,3 +694,92 @@ fn impress_clear_format_and_outline_levels_work() {
     let after = std::fs::read_to_string(&after_path).expect("reads after");
     assert!(!after.contains(r#"fo:font-style="italic""#));
 }
+
+#[test]
+fn a_refused_command_keeps_what_was_typed_before_it() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open_deck();
+    worker.run(&doc, "draw.text", &["true"]).expect("text");
+    for ch in "Sample".chars() {
+        worker.post_key(&doc, ch as u32, 0).expect("type");
+    }
+    worker
+        .run(&doc, "slide.clear", &["99"])
+        .expect_err("no such slide");
+    let path = dir.path().join("typed.fodp");
+    doc.save_as(&mut worker, &crate::file_url(&path), "fodp")
+        .expect("saves");
+    let text = std::fs::read_to_string(&path).expect("reads");
+    assert!(text.contains("Sample"), "the typed text stays");
+}
+
+#[test]
+fn impress_bullets_reach_every_selected_box_in_one_step() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open_deck();
+    for word in ["Plum", "Quince"] {
+        worker.run(&doc, "draw.text", &["true"]).expect("text");
+        for ch in word.chars() {
+            worker.post_key(&doc, ch as u32, 0).expect("type");
+        }
+        // Escape leaves the box selected, not edited.
+        worker.post_key(&doc, 0, 1281).expect("escape");
+    }
+    let listed = |worker: &mut Worker| {
+        let path = dir.path().join("bullets.fodp");
+        doc.save_as(worker, &crate::file_url(&path), "fodp")
+            .expect("saves");
+        let text = std::fs::read_to_string(&path).expect("reads");
+        ["Plum", "Quince"].map(|word| {
+            let at = text.find(word).expect("the text is there");
+            let open = text[..at].rfind("<draw:text-box").expect("its box");
+            text[open..at].contains("<text:list ")
+        })
+    };
+    one_step(&mut worker, &doc, "list.bullets", &[]);
+    assert_eq!(listed(&mut worker), [false, true], "the selected box");
+    one_step(&mut worker, &doc, "list.bullets", &[]);
+    assert_eq!(listed(&mut worker), [false, false]);
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    one_step(&mut worker, &doc, "list.bullets", &[]);
+    assert_eq!(listed(&mut worker), [true, true], "every selected box");
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    assert_eq!(listed(&mut worker), [false, false]);
+}
+
+#[test]
+fn a_text_box_goes_in_beside_one_selected_or_edited() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open_deck();
+    for (word, escape) in [("Plum", true), ("Quince", false), ("Walnut", false)] {
+        worker
+            .run(&doc, "draw.text", &["true"])
+            .expect("another box");
+        for ch in word.chars() {
+            worker.post_key(&doc, ch as u32, 0).expect("type");
+        }
+        if escape {
+            worker.post_key(&doc, 0, 1281).expect("escape");
+        }
+    }
+    let path = dir.path().join("boxes.fodp");
+    doc.save_as(&mut worker, &crate::file_url(&path), "fodp")
+        .expect("saves");
+    let text = std::fs::read_to_string(&path).expect("reads");
+    let boxes = ["Plum", "Quince", "Walnut"].map(|word| {
+        assert_eq!(text.matches(word).count(), 1, "{word} is there once");
+        text[..text.find(word).expect("the text is there")]
+            .rfind("<draw:text-box")
+            .expect("its box")
+    });
+    assert!(boxes[0] != boxes[1] && boxes[1] != boxes[2]);
+}

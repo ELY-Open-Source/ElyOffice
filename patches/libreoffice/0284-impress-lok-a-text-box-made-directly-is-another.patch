@@ -1,0 +1,29 @@
+From: Ely Office
+Subject: Impress: under LOK, a text box made directly is always another
+
+While the text tool was active, after Escape or while typing, the
+command only went back to that tool and made nothing.
+
+diff --git a/sd/source/ui/view/drviewse.cxx b/sd/source/ui/view/drviewse.cxx
+index 6d3684d..976bb65 100644
+--- a/sd/source/ui/view/drviewse.cxx
++++ b/sd/source/ui/view/drviewse.cxx
+@@ -182,7 +182,17 @@ void DrawViewShell::FuPermanent(SfxRequest& rReq)
+         return;
+     }
+ 
+-    if( HasCurrentFunction() &&
++    // Ely: in LOK, a box made directly is another one.
++    const SfxBoolItem* pDirect = rReq.GetArg<SfxBoolItem>(FN_PARAM_1);
++    const bool bAnother = nSId == SID_ATTR_CHAR && comphelper::LibreOfficeKit::isActive()
++                          && pDirect && pDirect->GetValue();
++    if (bAnother && mpDrawView)
++    {
++        mpDrawView->SdrEndTextEdit();
++        mpDrawView->UnmarkAll();
++    }
++
++    if( !bAnother && HasCurrentFunction() &&
+         ( nSId == SID_TEXTEDIT || nSId == SID_ATTR_CHAR || nSId == SID_TEXT_FITTOSIZE ||
+           nSId == SID_ATTR_CHAR_VERTICAL || nSId == SID_TEXT_FITTOSIZE_VERTICAL ) )
+     {
