@@ -5477,13 +5477,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - `Check::Result` 把“编辑中的文字多了一步”当成做成；命令之外的步骤落在这段时间里也会被算进去
   - 完成标准：每处一条测试，去掉修复即败
 
-- [ ] R31.66 接 R31.62（末轮 `tasks/reviews/R31-i-r3.md`）：撤销关不掉，命令做没做成不再靠“历史为空”猜
+- [x] R31.66 接 R31.62（末轮 `tasks/reviews/R31-i-r3.md`）：撤销关不掉，命令做没做成不再靠“历史为空”猜
   - 原因：R31.62 第 2 轮加的分支把“历史为空而文档已改动”当成撤销关着；更新过域的文档也是这样，被拒的公式因此答做成。撤销关着时长选区的字号又反过来报失败
   - 改法：`packaging/libreoffice/ely.xcd` 把撤销步数锁在 100（内核自己的默认值），用户配置里写 0 也不生效；上面的分支删去。R 宏“撤销关闭即拒绝”的内核检查留着，只是走不到了
   - 完成标准：`a_profile_cannot_turn_undo_off`、`a_refused_formula_in_a_changed_document_is_no_edit`、`r_macro_undoes_whatever_the_profile_says` 过；去掉锁定前后两条败，放回那个分支中间一条败
   - 变异（本机，2026-12-28）：两处皆败在对应的测试，已还原
   - 实测（本机，Windows，内核到 0289，2026-12-28）：ElyDoc 348、ElyTable 205、`ely-lok` 916 过，皆 0 败；fmt、clippy、`scripts/check.sh` 皆过。ElyShow 与 ElyDoc 同跑时 311 过 2 败（`inserted_media_reads_back_and_is_picked`、`a_click_on_media_finds_it_and_elsewhere_does_not`，the state never settled）；2026-12-29 同一份改动单跑这两条 3 次皆过，整套 313 过 0 败。根因未查，再见即立条
   - 内核（ely-windows，2026-12-29）：12-28 的重建败于源码树还带着旧的 0287 至 0289。已按 467ebfa7b 的三份退回，10:43Z 起按 6d106578f 重建，补丁已对上，结果待记。6d106578f 的 `packaging/libreoffice/ely.xcd` 没有锁，补丁同到 0289 也不算含锁：R31.66 提交后在这棵树与各共享内核上重装这个文件、重算内核编号，再验三条测试
+  - 达标：带锁的内核上三条测试在 `ely-windows` 与 arm64 主机都随整套过（见 R31.72、R31.70）
 
 - [ ] R31.67 #303（ltznhy-dev，2026-12-28T15:57Z，macOS，无版本、无日志、无样本）：ElyTable 对 CSV 筛选时黑屏卡死
   - 先在 Mac 上用几种大小与编码的 CSV 复现；复现不了，再一次问清版本、文件大小与行列数、编码、点了哪一步，保持开放
@@ -5500,7 +5501,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 补冻时先记下最新 head，再拿它证明截止时的 head；只有截止前已有的观测才可作证
     - 一次补冻两节时，“晚于的进后一节”与收件节的定义相冲；已冻结而在排队的节，其条目收到回复会被移走。新事按唯一对应的截止分，已属某批的条目不因排队转批
   - 这四处解决之前：冻结与归批以状态库为准，遇到这四种情形逐件核对时刻，并记在条目下。余项在 R31.71
-- [ ] R31.72 `ely-windows` 全量测试（9633e1764，2026-12-29T11:06Z 至 11:45Z，`scripts/release-tests.sh` 退出 101）：`ely-lok` 914 过 2 败 2 忽略，此前各组 489 过 0 败，其后各组未跑
+- [x] R31.72 `ely-windows` 全量测试（9633e1764，2026-12-29T11:06Z 至 11:45Z，`scripts/release-tests.sh` 退出 101）：`ely-lok` 914 过 2 败 2 忽略，此前各组 489 过 0 败，其后各组未跑
   - `a_shape_reports_its_line_and_transparency`：`.uno:LineWidth` 报 310，应为 176；`a_picture_reports_its_turns_and_wrap`：`.uno:WrapThroughTransparent` 没报。本机 12-28 整套 916 过
   - 已排除：两台的相关源码与 `unoctitm.cxx` 逐字节相同，都含补丁 0279。310 正是 176 缇换成的百分之一毫米
   - 线宽那条的根因（2026-12-29，本机 8 次 4 败，可复现）：不是测试不稳，是内核把宽度用错单位。`.uno:LineWidth` 带形参表，`sfx2/source/appl/appuno.cxx` 收参数时不带换算标志，1/100 毫米当成了缇，存盘宽 1.76 倍；设 1000 存 0.6945 英寸。先到的 176 只是命令的回声，随后才是真实值 310
@@ -5509,10 +5510,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 环绕那条的根因（2026-12-29，本机单跑 7 次皆败，可复现）：测试写错，产品没错。内核只在状态变化时报一次，`.uno:WrapThroughTransparent` 的 false 常在第一段等待里就报了，第二段从空白开始收，等不到。改为没有新报的沿用上一段最后的值；改后本机单跑 12 次、并跑 6 次皆过
   - 其余各组补跑（`ely-windows`，同一提交，`cargo test --workspace --no-fail-fast`，至 12:54Z）：5164 过 1 败 10 忽略，败的即线宽那条；vendor 四包过；像素核对只在 macOS 跑
   - 完成标准：查出根因并修好，不加重试、不放宽断言；该机 `scripts/release-tests.sh` 退出 0
+  - 达标：`ely-windows`（53a666dfd 的内容，内核 48dfb1ed，2026-12-29T15:10Z 至 16:03Z）`scripts/release-tests.sh` 退出 0，5166 过 0 败 10 忽略，vendor 四包过，像素核对只在 macOS 跑
 - [ ] R31.73 Linux 编不过补丁 0287（2026-12-29T14:04Z，Omarchy arm64 主机，AlmaLinux 8 容器，GCC）：`sw/source/uibase/shells/basesh.cxx` 用了 `SvxKerningItem` 却没有包含 `editeng/kernitem.hxx`，Windows 靠预编译头编过
   - 改法：在引入它的 0287 里补上头文件（该补丁还没推送），整串 282 个补丁仍能依次套上。已有的内核树照改这一行，不必退补丁
   - 完成标准：该机、`ely-linux` 与 Mac 都编成，`scripts/share-check.sh` 皆过
-- [ ] R31.74 ElyDoc 测试 `an_object_not_laid_out_hides_the_bar_and_leads_the_panel` 偶发败（`ely-windows`，2026-12-29T14:57Z，db2d021aa 的内容，发布门停在这里：347 过 1 败，其后未跑）
+- [x] R31.74 ElyDoc 测试 `an_object_not_laid_out_hides_the_bar_and_leads_the_panel` 偶发败（`ely-windows`，2026-12-29T14:57Z，db2d021aa 的内容，发布门停在这里：347 过 1 败，其后未跑）
   - 本机加压 80 次没复现；注入时输入都已收尾（48 次），所以不是少等一步
   - 根因（读源码所得）：内核每批消息都带“有没有选中对象”的现状。测试注入“选中了”，再让后台跑一轮才检查，其间来一批真实消息就把它盖掉。产品没错
   - 改法：注入与重画在同一步。改后本机 36 次皆过；去掉 `minibar.rs` 里对 `view.object()` 的判断，12 次皆败
