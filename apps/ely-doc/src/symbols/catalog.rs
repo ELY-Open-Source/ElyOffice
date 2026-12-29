@@ -53,7 +53,7 @@ const SYMBOLS: [(Group, &str); 6] = [
 
 /// The symbols of `group` that `query` names, in the dialog's order.
 pub fn filtered(group: Group, query: &str, cx: &App) -> Vec<char> {
-    let needle = query.trim().to_lowercase();
+    let needle = folded(query.trim());
     SYMBOLS
         .into_iter()
         .filter(|(each, _)| group == Group::All || *each == group)
@@ -62,21 +62,29 @@ pub fn filtered(group: Group, query: &str, cx: &App) -> Vec<char> {
         .collect()
 }
 
-/// Whether lower-case `needle` is `symbol`, its code or in its name.
+/// `text` in one case: ß reads as ss, a final ς as σ.
+fn folded(text: &str) -> String {
+    text.chars()
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Whether folded `needle` is `symbol`, its code or in its name.
 fn matches(symbol: char, needle: &str, cx: &App) -> bool {
     let code = format!("{:04x}", symbol as u32);
     let coded = match needle.strip_prefix("u+") {
-        Some(start) => code.starts_with(start),
+        Some(start) => !start.is_empty() && code.starts_with(start),
         None => code == needle,
     };
     coded
-        || symbol.to_lowercase().eq(needle.chars())
+        || folded(&symbol.to_string()) == needle
         || [
             name(symbol, |key, args| spoken(key, args, cx)),
             name(symbol, english),
         ]
         .iter()
-        .any(|name| name.to_lowercase().contains(needle))
+        .any(|name| folded(name).contains(needle))
 }
 
 type Args<'a> = &'a [(&'a str, &'a str)];

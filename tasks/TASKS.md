@@ -5439,6 +5439,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 打开即可键入搜索：对话框原先把焦点收走，搜索框收不到键；照水印、公式对话框设 `focus_first`
   - 测试：`a_name_in_either_language_a_letter_or_a_code_finds_a_symbol`、`symbols_are_searched_grouped_and_picked_with_keys_and_mouse`（真画对话框，按键搜索，真点符号、分类与最近使用，存 DOCX 读回）、`the_last_symbols_stay_once_each`。变异四处（编码按包含匹配、只折叠 ASCII、不认英文名、不记最近使用）与去掉 `focus_first` 都败，已还原
   - 本机（Windows）：ElyDoc 351、`ely-ui` 182 过，0 败；clippy 零告警。最近使用只记到应用关闭，与 PR 相同
+  - 第 1 轮审查打回两处（2026-12-29），已改：越南语单引号误用圆括号的叫法，writer 重写 5 条；大小写原只转小写，改为先转大写再转小写，ß 与 ss、ς 与 σ 归一，只转小写即败。另：光一个 U+ 不再列出全部；英文分数名加回 Fraction，便于搜索
 - [ ] R31.59 接 R31.52：`vendor/zbus` 收到未知消息类型（5 以上）时 `PrimaryHeader::read` 报错，读取连接就停下；D-Bus 规范要求忽略。只影响 Linux，本地拒绝服务
   - 完成标准：一条测试向连接先发未知类型、再发一条正常的消息，后者收得到；去掉修复即败；Linux 上 `tests/scripts/vendor-tests.sh` 过。改好后告诉 Ely-GPUI-Components 会话，它的副本同病
 - [ ] R31.60 ElyShow 只选中文本框、不在编辑时，点项目符号没有反应（编号正常）；查 R31.45 的回归时发现，以前就这样

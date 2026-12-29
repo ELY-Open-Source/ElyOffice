@@ -58,6 +58,8 @@ fn a_name_in_either_language_a_letter_or_a_code_finds_a_symbol(cx: &mut TestAppC
             ("section sign", "§"),
             ("≠", "≠"),
             ("Σ", "σΣ"),
+            ("ς", "σΣ"),
+            ("u+", ""),
             ("大写字母 西格玛", "Σ"),
             ("small letter sigma", "σ"),
             ("u+00be", "¾"),
@@ -68,6 +70,19 @@ fn a_name_in_either_language_a_letter_or_a_code_finds_a_symbol(cx: &mut TestAppC
             assert_eq!(found(query), symbols, "{query}");
         }
         assert!(catalog::filtered(Group::Math, "euro", cx).is_empty());
+        ely_ui::i18n::install_as("de-DE", cx);
+        assert_eq!(catalog::filtered(Group::Math, "GRÖSSER", cx), ['≥']);
+        assert_eq!(
+            catalog::filtered(Group::Greek, "GROSSBUCHSTABE PI", cx),
+            ['Π']
+        );
+        ely_ui::i18n::install_as("vi-VN", cx);
+        assert_eq!(
+            catalog::filtered(Group::All, "nháy đơn", cx),
+            ['‹', '›', '‘', '’', '‚']
+        );
+        assert_eq!(catalog::filtered(Group::All, "fraction", cx).len(), 9);
+        ely_ui::i18n::install_as("zh-CN", cx);
         assert_eq!(catalog::tip('€', cx), "欧元符号 (U+20AC)");
         assert_eq!(catalog::tip('Ω', cx), "希腊大写字母 欧米伽 (U+03A9)");
         for symbol in catalog::filtered(Group::All, "", cx) {
