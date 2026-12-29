@@ -5412,7 +5412,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 补丁 0279（本批共用，R31.47 至 R31.50）：`unoctitm.cxx` 登记垂直对齐三项、`TableStyle`、文字与表格互转、`LineWidth`、`FillTransparence`、翻转、旋转与 `WrapThroughTransparent`；套用表格样式、旋转图片后重报状态。`SetOptimalColumnWidth` 不登记：它的状态每次移动光标都扫整张表，改按光标是否在表格里判
   - 合入时改了（2026-12-29，本机，未推送）：段落与表格共用一支笔（`props/borders.rs`），线型、粗细、颜色只定笔，点预设才画；`table.line_style`、`table.line_color`、`table.borders_all`、`table.borders_none` 都不要，边框只走 `table.borders`；垂直对齐三钮按内核状态亮；选择行、列不算编辑
   - 补丁 0291：Writer 收到边框命令时，不论传来什么线都换成表里现有最粗的那条，没有就画黑色细线，所选的线型与颜色全丢；PR 靠再发两条命令补，会改到没选的边、多几步撤销。LOK 下改为传来的线有宽度就照画
-  - 测试：`table_cells_are_picked_aligned_and_bordered_in_one_step_each`、`a_picked_line_waits_for_a_preset_and_alignment_lights_up`（真画侧栏，按键选虚线，真点预设与对齐，存 DOCX 读回）。没有 0291 的内核上两条都败在线没画出来；帮助文字待 writer
+  - 测试：`table_cells_are_picked_aligned_and_bordered_in_one_step_each`、`a_picked_line_waits_for_a_preset_and_alignment_lights_up`（真画侧栏，按键选虚线，真点预设与对齐，存 DOCX 读回）。没有 0291 的内核上两条都败在线没画出来；帮助文字在 `docs/help.md`
 - [ ] R31.48 外部 PR #291（OmarGonD，2026-12-26T21:33Z，head 2ae3af7c，+295 −10）：表格样式选择
   - 读过 diff（2ae3af7c），不带内核补丁；内核 `SwFEShell::SetTableStyle` 套用时只记一步撤销（读源码所得，未实测）。合并时要改：
     - 下拉框总显示“选择”，不显示表格现有的样式：内核 `SID_STYLE_FAMILY6` 有这个值，但 `unoctitm.cxx` 的状态表没有登记 `TableStyle`；登记后照实显示
@@ -5578,6 +5578,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-29，6fac0b0d，负载 30 至 140，机器上有用户自己的 Blender 与 Godot：arm64 1410 过 1 败（前一条，93 毫秒；败在 `ely-lok`，其后的包没跑到），Rosetta 下 Intel 3828 过 1 败（后一条）。都不是整套过
   - 要做：后一条不靠静等，改成确知起监视前的写入都已送到再读；前一条不放宽上限，查能否改量与负载无关的（如扫描的次数）
   - 完成标准：两条在同样的负载下各连跑 20 次不败，去掉各自要防的毛病仍败；Mac 两套 `scripts/release-tests.sh` 退出 0
+  - 2026-12-29 负载降到 12 时重跑 arm64 整套（6fac0b0d，内核 c62fcbb5）：`scripts/release-tests.sh` 退出 0，5150 过 0 败 10 忽略。Intel 那套排在后面，等空闲再起；两条测试仍要改
 
 - [!] R31.71 接 R31.69：改掉上面四处。周五 2027-01-01 12:00 冻结之前做完
   - 完成标准：四种情形各写一例，照文字走得出唯一的做法；过审
