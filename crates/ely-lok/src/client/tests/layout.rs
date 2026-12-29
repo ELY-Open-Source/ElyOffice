@@ -216,6 +216,7 @@ fn table_cells_are_picked_aligned_and_bordered_in_one_step_each() {
     let before = steps(&mut worker, &doc);
     for id in ["table.select_row", "table.select_column", "table.select"] {
         run(&mut worker, &doc, id, &[]);
+        assert!(!crate::commands::edits(id), "{id} is no edit");
     }
     assert_eq!(steps(&mut worker, &doc), before, "a selection is no edit");
     for (at, (id, uno, mark)) in [
@@ -247,13 +248,64 @@ fn table_cells_are_picked_aligned_and_bordered_in_one_step_each() {
     assert_eq!(steps(&mut worker, &doc), before + 3, "all edges at once");
     let text = saved(&dir, &mut worker, &doc, "borders.fodt");
     assert!(
-        text.contains("dashed #ff0000"),
+        text.contains("1.5pt dashed #ff0000"),
         "the line keeps its style and color"
     );
     assert!(
         text.contains("fo:border-left=\"none\""),
         "the sides are clear"
     );
+}
+
+/// Two by two: a wide line on each far side of the inner edges, unlike padding.
+const WIDE_INSIDE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles>
+ <style:style style:name="T.A1" style:family="table-cell"><style:table-cell-properties fo:padding="0.2in"
+  fo:border-left="3pt solid #0000ff" fo:border-right="6pt solid #000000" fo:border-top="none" fo:border-bottom="none"/></style:style>
+ <style:style style:name="T.A2" style:family="table-cell"><style:table-cell-properties fo:padding="0.1in"
+  fo:border-left="none" fo:border-right="6pt solid #000000" fo:border-top="6pt solid #000000" fo:border-bottom="none"/></style:style>
+ </office:automatic-styles>
+ <office:body><office:text><table:table table:name="T"><table:table-column table:number-columns-repeated="2"/>
+ <table:table-row><table:table-cell table:style-name="T.A1"><text:p>A1</text:p></table:table-cell><table:table-cell><text:p>B1</text:p></table:table-cell></table:table-row>
+ <table:table-row><table:table-cell table:style-name="T.A2"><text:p>A2</text:p></table:table-cell><table:table-cell><text:p>B2</text:p></table:table-cell></table:table-row>
+ </table:table><text:p/></office:text></office:body>
+</office:document>"#;
+
+#[test]
+fn inner_borders_replace_both_sides_and_leave_the_rest() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(WIDE_INSIDE);
+    worker.post_key(&doc, 0, 1028).expect("home");
+    run(&mut worker, &doc, "table.select", &[]);
+    let (keep, thin) = ("keep", "0:18:16711680");
+    run(
+        &mut worker,
+        &doc,
+        "table.borders",
+        &[keep, keep, keep, keep, thin, thin],
+    );
+    let text = saved(&dir, &mut worker, &doc, "inner.fodt");
+    assert!(!text.contains("6pt solid"), "no wide line is left inside");
+    assert!(
+        text.contains("0.5pt solid #ff0000"),
+        "the new line is drawn"
+    );
+    for kept in [
+        "3pt solid #0000ff",
+        "fo:padding=\"0.2in\"",
+        "fo:padding=\"0.1in\"",
+    ] {
+        assert!(text.contains(kept), "{kept} stays");
+    }
 }
 
 #[test]

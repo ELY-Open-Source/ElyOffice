@@ -7,7 +7,7 @@ use gpui::{Entity, IntoElement, ParentElement as _, Render, Styled as _, TestApp
 
 use super::Props;
 use super::bar_tests::{click, typed};
-use super::tests::panel;
+use super::tests::{panel, run};
 use crate::tests::{settle, settled, text_of, with_window, written};
 
 /// A window root that shows the table group alone.
@@ -50,17 +50,16 @@ fn a_picked_line_waits_for_a_preset_and_alignment_lights_up() {
     let (_, shown) = cx.add_window_view(|_, _| Shown(props.clone()));
     shown.update(|window, _| window.activate_window());
 
+    click(shown, "table.format.borders_outer");
+    settled(shown, &docs);
     let before = shown.update(|_, app| view.read(app).edited());
+    run(shown, &props, "table.select", &[]);
     click(shown, "doc-table-line-style");
     shown.simulate_keystrokes("down down enter");
     settled(shown, &docs);
     let after = shown.update(|_, app| view.read(app).edited());
-    assert_eq!(after, before, "a picked line draws nothing yet");
-    for button in [
-        "table.format.borders_outer",
-        "table.format.borders_inner_v",
-        "table.vert_center",
-    ] {
+    assert_eq!(after, before, "picking cells and a line draws nothing yet");
+    for button in ["table.format.borders_inner_v", "table.vert_center"] {
         click(shown, button);
         settled(shown, &docs);
     }
@@ -72,7 +71,14 @@ fn a_picked_line_waits_for_a_preset_and_alignment_lights_up() {
     });
     written(&cx, &path, None);
     let text = text_of(&mut cx, &docs, &path);
-    assert!(text.contains("dashed #000000"), "the picked line is drawn");
+    assert!(
+        text.contains("solid #000000"),
+        "the outer edges keep theirs"
+    );
+    assert!(
+        text.contains("dashed #000000"),
+        "the inner edge takes the picked line"
+    );
     assert!(
         text.contains("style:vertical-align=\"middle\""),
         "the cell is centered"

@@ -31,7 +31,7 @@ pub(super) fn panel(cx: &mut TestAppContext, docs: &Entity<Docs>) -> Entity<Prop
     props
 }
 
-fn run(cx: &mut TestAppContext, props: &Entity<Props>, id: &str, values: &[&str]) {
+pub(super) fn run(cx: &mut TestAppContext, props: &Entity<Props>, id: &str, values: &[&str]) {
     cx.update(|app| props.update(app, |props, cx| props.run(id, values, cx)));
 }
 

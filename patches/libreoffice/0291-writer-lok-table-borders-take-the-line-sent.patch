@@ -4,7 +4,77 @@ Subject: Writer: under LOK, a table border is drawn with the line sent
 .uno:SetBorderStyle gave every edge the table's widest present line, or a
 thin black one, whatever line came with it: the desktop's toolbar only says
 which edges to draw. A line with a width of its own is now drawn as it came.
+Inner lines alone left the other cell's side of the edge, whose wider line
+still showed, and each request reset the cells' padding: both now hold.
 
+diff --git a/sw/source/core/docnode/ndtbl1.cxx b/sw/source/core/docnode/ndtbl1.cxx
+index 958ce825f..1f6bd4da5 100644
+--- a/sw/source/core/docnode/ndtbl1.cxx
++++ b/sw/source/core/docnode/ndtbl1.cxx
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include <hintids.hxx>
++#include <comphelper/lok.hxx>
+ #include <editeng/boxitem.hxx>
+ #include <editeng/brushitem.hxx>
+ #include <editeng/frmdiritem.hxx>
+@@ -808,6 +809,9 @@ void SwDoc::SetTabBorders( const SwCursor& rCursor, const SfxItemSet& rSet )
+ 
+             sal_Int16 nType = 0;
+ 
++            // Ely: inner lines alone also clear the other side of the edge.
++            const bool bLOK = comphelper::LibreOfficeKit::isActive();
++
+             // Top Border
+             if( bTopValid )
+             {
+@@ -822,6 +826,11 @@ void SwDoc::SetTabBorders( const SwCursor& rCursor, const SfxItemSet& rSet )
+                     nType |= 0x0002;
+                 }
+             }
++            else if( bLOK && bHoriValid && !bTopOver )
++            {
++                aBox.SetLine( nullptr, SvxBoxItemLine::TOP );
++                nType |= 0x0002;
++            }
+ 
+             // Fix fdo#62470 correct the input for RTL table
+             if (bRTL)
+@@ -849,6 +858,11 @@ void SwDoc::SetTabBorders( const SwCursor& rCursor, const SfxItemSet& rSet )
+                             else
+                                 nType |= 0x0010;
+                         }
++                        else if ( bLOK && bVertValid && !bRightOver )
++                        {
++                            aBox.SetLine( nullptr, SvxBoxItemLine::RIGHT );
++                            nType |= 0x0020;
++                        }
+                         if ( bLeftOver )
+                         {
+                             if ( bRightValid )
+@@ -895,6 +909,11 @@ void SwDoc::SetTabBorders( const SwCursor& rCursor, const SfxItemSet& rSet )
+                         nType |= 0x0020;
+                     }
+                 }
++                else if( bLOK && bVertValid && !bRightOver )
++                {
++                    aBox.SetLine( nullptr, SvxBoxItemLine::RIGHT );
++                    nType |= 0x0020;
++                }
+             }
+ 
+             // Bottom Border
+@@ -912,7 +931,8 @@ void SwDoc::SetTabBorders( const SwCursor& rCursor, const SfxItemSet& rSet )
+                 nType |= 0x0080;
+             }
+ 
+-            if( pSetBox )
++            // Ely: in LOK, each cell keeps its padding unless the request sets one.
++            if( pSetBox && ( !bLOK || !pSetBoxInfo || pSetBoxInfo->IsValid(SvxBoxInfoItemValidFlags::DISTANCE) ) )
+             {
+                for( SvxBoxItemLine k : o3tl::enumrange<SvxBoxItemLine>() )
+                     aBox.SetDistance( pSetBox->GetDistance( k ), k );
 diff --git a/sw/source/uibase/shells/tabsh.cxx b/sw/source/uibase/shells/tabsh.cxx
 index 9bb829d24..2998521cd 100644
 --- a/sw/source/uibase/shells/tabsh.cxx

@@ -89,6 +89,7 @@ pub fn edits(id: &str) -> bool {
         "table.previous",
         "bookmark.next",
         "bookmark.previous",
+        "table.select",
         "table.select_row",
         "table.select_column",
     ]
