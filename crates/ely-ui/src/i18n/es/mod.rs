@@ -30,16 +30,18 @@ mod refs;
 mod secure;
 mod settings;
 mod show;
+mod symbols;
 mod table;
 mod tools;
 mod tree;
 mod tree_ops;
 mod tree_places;
 
-pub(super) const ES: [&[(&str, &str)]; 35] = [
+pub(super) const ES: [&[(&str, &str)]; 36] = [
     base::ES,
     office::ES,
     doc::ES,
+    symbols::ES,
     refs::ES,
     mail::ES,
     mail_write::ES,

@@ -5435,6 +5435,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 查询转成小写后只与符号的小写比：键入大写希腊字母（如 Α）本身搜不到；非 ASCII 的查询也要按同一规则折叠
     - 编码按“包含”匹配：键入 be 会带出 U+00BE 的 ¾；改为有 U+ 前缀或整串相等才按编码认
     - 测试直接调 `type_symbol`；补真画对话框、真点符号与分类、在搜索框键入的，并核“最近使用”的次序
+  - 合入时改了（2026-12-29，本机，未推送）：172 个符号的名称由 writer 写成八种语言（`crates/ely-ui/src/i18n/symbols.rs` 与各语言的同名文件），文案键由编码推出，PR 的英文名表不再要；提示用界面语言的名称，搜索同时认界面语言与英文名；大小写照 Unicode 折叠；编码须带 U+ 前缀（按开头匹配）或整串相等
+  - 打开即可键入搜索：对话框原先把焦点收走，搜索框收不到键；照水印、公式对话框设 `focus_first`
+  - 测试：`a_name_in_either_language_a_letter_or_a_code_finds_a_symbol`、`symbols_are_searched_grouped_and_picked_with_keys_and_mouse`（真画对话框，按键搜索，真点符号、分类与最近使用，存 DOCX 读回）、`the_last_symbols_stay_once_each`。变异四处（编码按包含匹配、只折叠 ASCII、不认英文名、不记最近使用）与去掉 `focus_first` 都败，已还原
+  - 本机（Windows）：ElyDoc 351、`ely-ui` 182 过，0 败；clippy 零告警。最近使用只记到应用关闭，与 PR 相同
 - [ ] R31.59 接 R31.52：`vendor/zbus` 收到未知消息类型（5 以上）时 `PrimaryHeader::read` 报错，读取连接就停下；D-Bus 规范要求忽略。只影响 Linux，本地拒绝服务
   - 完成标准：一条测试向连接先发未知类型、再发一条正常的消息，后者收得到；去掉修复即败；Linux 上 `tests/scripts/vendor-tests.sh` 过。改好后告诉 Ely-GPUI-Components 会话，它的副本同病
 - [ ] R31.60 ElyShow 只选中文本框、不在编辑时，点项目符号没有反应（编号正常）；查 R31.45 的回归时发现，以前就这样

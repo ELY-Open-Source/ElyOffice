@@ -30,16 +30,18 @@ mod refs;
 mod secure;
 mod settings;
 mod show;
+mod symbols;
 mod table;
 mod tools;
 mod tree;
 mod tree_ops;
 mod tree_places;
 
-pub(super) const KO: [&[(&str, &str)]; 35] = [
+pub(super) const KO: [&[(&str, &str)]; 36] = [
     base::KO,
     office::KO,
     doc::KO,
+    symbols::KO,
     refs::KO,
     mail::KO,
     mail_write::KO,

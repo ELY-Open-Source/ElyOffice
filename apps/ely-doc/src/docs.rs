@@ -57,6 +57,8 @@ pub struct Docs {
     dialog_seen: Seen,
     /// Undo, Redo and page items, as the menus show.
     menu_state: MenuState,
+    /// Symbols inserted since the start, the last first.
+    pub(crate) recent_symbols: Vec<char>,
 }
 
 /// Undo/Redo, pages, back, marks, auto spellcheck, Edit items.
@@ -343,6 +345,7 @@ impl Docs {
             dialog_asked: 0,
             dialog_seen: (None, None, None),
             menu_state: ((false, false), false, false, false, false, false),
+            recent_symbols: Vec::new(),
         }
     }
 

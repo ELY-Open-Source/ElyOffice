@@ -30,16 +30,18 @@ mod refs;
 mod secure;
 mod settings;
 mod show;
+mod symbols;
 mod table;
 mod tools;
 mod tree;
 mod tree_ops;
 mod tree_places;
 
-pub(super) const JA: [&[(&str, &str)]; 35] = [
+pub(super) const JA: [&[(&str, &str)]; 36] = [
     base::JA,
     office::JA,
     doc::JA,
+    symbols::JA,
     refs::JA,
     mail::JA,
     mail_write::JA,

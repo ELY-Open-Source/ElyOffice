@@ -42,6 +42,8 @@ pub enum Dialog {
         count: usize,
     },
     Symbols {
+        query: Entity<TextInput>,
+        group: crate::symbols::Group,
         over: Over,
     },
     Ask {
@@ -137,7 +139,7 @@ impl Dialog {
         match self {
             Dialog::Table { over, .. }
             | Dialog::Section { over }
-            | Dialog::Symbols { over }
+            | Dialog::Symbols { over, .. }
             | Dialog::Ask { over, .. }
             | Dialog::Formula { over, .. }
             | Dialog::Watermark { over, .. }
@@ -155,7 +157,7 @@ impl Dialog {
             | Dialog::Link { tab, view, .. } => Some((*tab, view)),
             Dialog::Table { over, .. }
             | Dialog::Section { over }
-            | Dialog::Symbols { over }
+            | Dialog::Symbols { over, .. }
             | Dialog::Ask { over, .. }
             | Dialog::Formula { over, .. }
             | Dialog::Watermark { over, .. }
@@ -220,7 +222,12 @@ impl Docs {
                 crate::stand_ins::dialog(this, (view, &self.props), dismiss, cx)
             }
             Dialog::Tint { color } => crate::tint::tint_dialog(this, *color, dismiss, cx),
-            Dialog::Symbols { over } => crate::symbols::symbol_dialog(this, over, dismiss, cx),
+            Dialog::Symbols { query, group, over } => crate::symbols::symbol_dialog(
+                this,
+                (query, *group, &self.recent_symbols, over),
+                dismiss,
+                cx,
+            ),
             Dialog::Ask { ask, field, over } => {
                 let prompt = crate::refs::ask_dialog(this, (ask, field, over), dismiss, cx);
                 return Some(prompt.into_any_element());

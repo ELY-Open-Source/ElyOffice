@@ -30,16 +30,18 @@ mod refs;
 mod secure;
 mod settings;
 mod show;
+mod symbols;
 mod table;
 mod tools;
 mod tree;
 mod tree_ops;
 mod tree_places;
 
-pub(super) const VI: [&[(&str, &str)]; 35] = [
+pub(super) const VI: [&[(&str, &str)]; 36] = [
     base::VI,
     office::VI,
     doc::VI,
+    symbols::VI,
     refs::VI,
     mail::VI,
     mail_write::VI,

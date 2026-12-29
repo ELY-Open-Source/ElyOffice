@@ -46,6 +46,7 @@ mod settings;
 mod show;
 #[cfg(test)]
 mod spanish_tests;
+mod symbols;
 mod table;
 mod tools;
 mod tree;
@@ -59,6 +60,7 @@ mod wording_tests;
 use ely_ipc::{Then, Worded};
 use ely_platform::settings::{LANGUAGES, Language};
 use gpui::{App, SharedString};
+use std::{collections::HashMap, sync::LazyLock};
 
 const EN: &[(&str, &str)] = &[
     ("menu.app.quit", "Quit {app}"),
@@ -267,10 +269,11 @@ pub fn install_as(locale: &'static str, cx: &mut App) {
 /// Keys and messages of one language.
 type Catalog = Vec<(&'static str, &'static str)>;
 
-const EN_MODULES: [&[(&str, &str)]; 35] = [
+const EN_MODULES: [&[(&str, &str)]; 36] = [
     EN,
     office::EN,
     doc::EN,
+    symbols::EN,
     refs::EN,
     mail::EN,
     mail_write::EN,
@@ -305,10 +308,11 @@ const EN_MODULES: [&[(&str, &str)]; 35] = [
     settings::EN,
 ];
 
-const ZH_MODULES: [&[(&str, &str)]; 35] = [
+const ZH_MODULES: [&[(&str, &str)]; 36] = [
     ZH_CN,
     office::ZH_CN,
     doc::ZH_CN,
+    symbols::ZH_CN,
     refs::ZH_CN,
     mail::ZH_CN,
     mail_write::ZH_CN,
@@ -374,6 +378,17 @@ fn locale_tag(cx: &App) -> String {
 
 pub fn text(cx: &App, key: &str, args: &[(&str, &str)]) -> SharedString {
     cx.global::<I18n>().text(key, args)
+}
+
+/// The English message for `key`, which a search takes in any language.
+pub fn english(key: &str) -> Option<&'static str> {
+    static ENGLISH: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+        EN_MODULES
+            .iter()
+            .flat_map(|module| module.iter().copied())
+            .collect()
+    });
+    ENGLISH.get(key).copied()
 }
 
 /// `error` in the window's language when Ely worded it.
