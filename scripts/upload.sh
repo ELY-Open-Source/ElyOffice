@@ -96,15 +96,54 @@ on_tag() {
     exit 1
   }
 }
-# A pre-release, made by whichever platform comes first.
-release_id() { curl -fsS "${auth[@]}" "$api/releases/tags/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' | tr -d '\r'; }
-if ! id=$(release_id 2>/dev/null); then
+# The tag's one draft, or nothing; releases/tags hides drafts.
+draft() {
+  local page got all=
+  for ((page = 1; ; page++)); do
+    # One line a page: its length, the tag's releases.
+    got=$(curl -fsS "${auth[@]}" "$api/releases?per_page=100&page=$page" |
+      python3 -c 'import json, sys
+r = json.load(sys.stdin)
+if not isinstance(r, list):
+    sys.exit("upload.sh: the releases are no list")
+print(len(r), *("%d:%s" % (x["id"], "draft" if x["draft"] else "public") for x in r if x["tag_name"] == sys.argv[1]))' "$tag" | tr -d '\r') &&
+      [[ $got =~ ^[0-9]+(\ [0-9]+:(draft|public))*$ ]] || {
+      echo "upload.sh: the releases cannot be read; nothing is uploaded" >&2
+      return 1
+    }
+    [ "$got" != 0 ] || break
+    all+=${got#"${got%% *}"}
+  done
+  [ -n "$all" ] || return 0
+  [[ $all =~ ^\ ([0-9]+):draft$ ]] || {
+    echo "upload.sh: $tag has$all, not one draft; nothing is uploaded" >&2
+    return 1
+  }
+  echo "${BASH_REMATCH[1]}"
+}
+# Made by whichever platform comes first.
+id=$(draft)
+if [ -z "$id" ]; then
   on_tag
-  body="{\"tag_name\": \"$tag\", \"target_commitish\": \"$sha\", \"name\": \"Ely Office $version\", \"prerelease\": true}"
-  # Another platform may make it first (422); the read decides.
-  curl -fsS "${auth[@]}" -H "Content-Type: application/json" -d "$body" "$api/releases" >/dev/null || true
-  id=$(release_id)
+  body="{\"tag_name\": \"$tag\", \"target_commitish\": \"$sha\", \"name\": \"Ely Office $version\", \"draft\": true}"
+  made=$(curl -fsS "${auth[@]}" -H "Content-Type: application/json" -d "$body" "$api/releases" |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' | tr -d '\r')
+  id=$(draft)
+  [ "$id" = "$made" ] || {
+    echo "upload.sh: made draft $made of $tag, the list has ${id:-none}; nothing is uploaded" >&2
+    exit 1
+  }
 fi
+# Before each upload: still this tag's draft, not published.
+on_draft() {
+  local now
+  now=$(curl -fsS "${auth[@]}" "$api/releases/$id" |
+    python3 -c 'import json, sys; r = json.load(sys.stdin); print(r["tag_name"], r["draft"])' | tr -d '\r')
+  [ "$now" = "$tag True" ] || {
+    echo "upload.sh: release $id is no longer the draft of $tag ($now); nothing more is uploaded" >&2
+    exit 1
+  }
+}
 names=()
 for file in "$dist"/*; do
   [ -f "$file" ] || continue
@@ -140,6 +179,7 @@ for name in "${names[@]}"; do
 done
 for name in ${send[@]+"${send[@]}"}; do
   on_tag
+  on_draft
   echo "upload.sh: uploading $name"
   curl -fsS "${auth[@]}" -H "Content-Type: application/octet-stream" --data-binary "@$name" \
     "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$name" >/dev/null

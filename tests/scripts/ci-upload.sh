@@ -24,7 +24,7 @@ echo "glibc 2.28" >"$work/share/engines/openssl/glibc"
 printf '#!/usr/bin/env bash\necho "glibc 2.28"\n' >"$work/bin/getconf"
 chmod +x "$work/bin/getconf"
 export STATE=$work/uploads
-: >"$STATE"
+: >"$STATE" && : >"$STATE.made"
 
 # Fake release API; $TAG_MOVES (listed, uploaded) moves the tag.
 cat >"$work/bin/curl" <<'EOF'
@@ -34,9 +34,21 @@ case "$* " in *" -X DELETE "*) method=DELETE ;; *" -d "*) method=POST ;; *) meth
 case $method:$url in
   GET:*/actions/workflows/pr.yml/runs\?head_sha=*\&status=success) echo "{\"total_count\": ${PR_PASSED:-1}}" ;;
   GET:*/commits/refs/tags/*) if [ -e "$STATE.moved" ]; then echo '{"sha": "moved"}'; else echo "{\"sha\": \"$TAG_AT\"}"; fi ;;
-  GET:*/releases/tags/*) [ -s "$STATE.made" ] || exit 22; echo '{"id": 1}' ;;
+  # As GitHub does, no draft is read by its tag.
+  GET:*/releases/tags/*) exit 22 ;;
+  GET:*/releases\?per_page=100\&page=1)
+    [ "${LIST_FAILS:-}" != 1 ] || exit 22
+    [ -z "${LIST_SAYS:-}" ] || { echo "$LIST_SAYS"; exit 0; }
+    python3 -c 'import json, sys; print(json.dumps([dict(json.loads(l), id=n, **({"draft": False} if sys.argv[2] else {})) for n, l in enumerate(open(sys.argv[1]), 1) if l.strip()]))' "$STATE.made" "${PUBLIC:-}" ;;
+  GET:*/releases\?per_page=100\&page=*)
+    [ "${LIST_FAILS:-}" != 2 ] || exit 22
+    if [ -n "${LIST_SAYS:-}" ] && [ "${url##*=}" = 2 ]; then LIST_SAYS='' exec "$0" "${url%2}1"; fi
+    echo '[]' ;;
+  GET:*/releases/1)
+    python3 -c 'import json, sys; print(json.dumps(dict(json.loads(open(sys.argv[1]).readline()), id=1, **({"draft": False} if sys.argv[2] else {}))))' "$STATE.made" "${PUBLISHED:-}" ;;
   POST:*/releases)
-    for arg; do [ "${prev:-}" != -d ] || echo "$arg" >>"$STATE.made"; prev=$arg; done ;;
+    for arg; do [ "${prev:-}" != -d ] || echo "$arg" >>"$STATE.made"; prev=$arg; done
+    echo "{\"id\": ${MADE_ID:-1}}" ;;
   GET:*/releases/1/assets\?per_page=100\&page=1)
     python3 -c 'import json, sys; print(json.dumps([dict(zip(("id", "name", "os", "state", "digest"), l.split())) for l in open(sys.argv[1]) if l.strip()]))' "$STATE" ;;
   GET:*/releases/1/assets\?per_page=100\&page=*)
@@ -234,9 +246,9 @@ run macos
 [ "$(uploads 'source' macos)" -eq 0 ] || fail "macOS uploaded source: $(cat "$STATE")"
 [ "$(uploads 'App-macos.pkg' macos)" -eq 1 ] || fail "macOS skipped its pkg"
 [ "$(uploads 'app-macos.json.sig' macos)" -eq 1 ] || fail "macOS left its manifest unsigned: $(cat "$STATE")"
-# Made once, as a pre-release.
+# Made once, as a draft.
 [ "$(wc -l <"$STATE.made")" -eq 1 ] || fail "releases made: $(cat "$STATE.made")"
-python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["prerelease"] is True' "$STATE.made" ||
+python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["draft"] is True' "$STATE.made" ||
   fail "a public release from one platform: $(cat "$STATE.made")"
 python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["target_commitish"] == sys.argv[2]' "$STATE.made" "$(git -C "$work/macos" rev-parse HEAD)" ||
   fail "the release names no commit: $(cat "$STATE.made")"
@@ -264,10 +276,36 @@ refused() { # why, then VAR=value for this run
   if [ -n "${2:-}" ]; then unset "${2%%=*}"; fi
   [ "$(cat "$STATE")" = "$before" ] || fail "linux wrote the release $1: $(cat "$STATE")"
 }
+# Two drafts of one tag: neither is guessed at.
+cp "$STATE.made" "$STATE.one" && cat "$STATE.one" >>"$STATE.made"
+refused "with two releases of its tag"
+grep -q "v$version has 1:draft 2:draft, not one draft" "$work/linux.out" || fail "two releases: $(cat "$work/linux.out")"
+mv "$STATE.one" "$STATE.made"
+# An unread list is no empty list: no second draft.
+made=$(cat "$STATE.made")
+for page in 1 2; do
+  refused "with page $page of the releases unread" LIST_FAILS=$page
+  grep -q "the releases cannot be read" "$work/linux.out" || fail "page $page unread: $(cat "$work/linux.out")"
+  [ "$(cat "$STATE.made")" = "$made" ] || fail "a second release after page $page failed: $(cat "$STATE.made")"
+done
+refused "with no list for an answer" LIST_SAYS={}
+grep -q "the releases cannot be read" "$work/linux.out" || fail "no list: $(cat "$work/linux.out")"
+[ "$(cat "$STATE.made")" = "$made" ] || fail "a second release after no list: $(cat "$STATE.made")"
+# Another tag's release first; the draft on page 2.
+rm -rf "$work/linux"
+clone linux
+LIST_SAYS='[{"id": 9, "tag_name": "v0.0.1", "draft": false}]' go linux || fail "the draft on page 2: $(cat "$work/linux.out")"
+[ "$(cat "$STATE.made")" = "$made" ] && [ "$(cat "$STATE")" = "$before" ] || fail "page 2's draft was not used: $(cat "$STATE.made")"
 # Changed bytes or a half upload stop before any upload.
 full=$(cat "$STATE")
 grep -v ' ely-doc-linux.json ' "$STATE" >"$STATE.new" && mv "$STATE.new" "$STATE"
 before=$(cat "$STATE")
+# A public release takes nothing, though a file is missing.
+refused "into a public release" PUBLIC=1
+grep -q "v$version has 1:public, not one draft" "$work/linux.out" || fail "public release: $(cat "$work/linux.out")"
+[ "$(cat "$STATE.made")" = "$made" ] || fail "a second release beside the public one: $(cat "$STATE.made")"
+refused "into a draft published meanwhile" PUBLISHED=1
+grep -q "is no longer the draft of v$version" "$work/linux.out" || fail "published meanwhile: $(cat "$work/linux.out")"
 refused "other bytes under a published name" BYTES=b
 grep -q "ely-office-linux.deb is in v$version as uploaded sha256:" "$work/linux.out" || fail "other bytes: $(cat "$work/linux.out")"
 awk '$2 == "ely-office-linux.deb" { $4 = "starter" } 1' "$STATE" >"$STATE.new" && mv "$STATE.new" "$STATE"
@@ -301,6 +339,10 @@ made_none() { [ ! -s "$STATE.made" ] || fail "a release made $1: $(cat "$STATE.m
 refused "with its tag elsewhere" TAG_AT=0000000000000000000000000000000000000000
 grep -q "nothing more is written" "$work/linux.out" || fail "tag elsewhere: $(cat "$work/linux.out")"
 made_none "with the tag elsewhere"
+# The list names another draft than the one just made.
+refused "into another draft than it made" MADE_ID=7
+grep -q "made draft 7 of v$version, the list has 1" "$work/linux.out" || fail "another draft: $(cat "$work/linux.out")"
+: >"$STATE.made"
 # What arrives must be what the build's log names.
 refused "with a changed package" 'TAMPER=echo b >ely-office-linux.deb'
 grep -q "ely-office-linux.deb: FAILED" "$work/linux.out" || fail "changed package: $(cat "$work/linux.out")"

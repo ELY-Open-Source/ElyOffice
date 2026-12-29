@@ -34,6 +34,7 @@ jobs:
           git -C "$dir" remote set-url origin https://github.com/ELY-Open-Source/ElyOffice.git
           git -C "$dir" fetch --force --tags origin
           git -C "$dir" checkout --force "${{ github.sha }}"
+          "$dir/scripts/release-window.sh"
           /opt/homebrew/bin/bash "$dir/scripts/ci.sh" macos "${{ github.ref_name }}"
   macos-intel:
     # The same Mac under Rosetta, own clone and engines.
@@ -60,4 +61,5 @@ jobs:
           git -C "$dir" remote set-url origin https://github.com/ELY-Open-Source/ElyOffice.git
           git -C "$dir" fetch --force --tags origin
           git -C "$dir" checkout --force "${{ github.sha }}"
+          "$dir/scripts/release-window.sh"
           arch -x86_64 /Users/zacharyzhang/ely-share/bash-x86_64/bin/bash "$dir/scripts/ci.sh" macos "${{ github.ref_name }}"
