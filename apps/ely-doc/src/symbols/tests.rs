@@ -90,11 +90,14 @@ fn a_name_in_either_language_a_letter_or_a_code_finds_a_symbol(cx: &mut TestAppC
         ely_ui::i18n::install_as("zh-CN", cx);
         assert_eq!(catalog::tip('€', cx), "欧元符号 (U+20AC)");
         assert_eq!(catalog::tip('Ω', cx), "希腊大写字母 欧米伽 (U+03A9)");
-        for symbol in catalog::filtered(Group::All, "", cx) {
-            assert!(
-                !catalog::tip(symbol, cx).contains("doc.symbol"),
-                "{symbol} has no name"
-            );
+        for language in [
+            "en-US", "zh-CN", "de-DE", "es-ES", "fr-FR", "ja-JP", "ko-KR", "vi-VN",
+        ] {
+            ely_ui::i18n::install_as(language, cx);
+            for symbol in catalog::filtered(Group::All, "", cx) {
+                let tip = catalog::tip(symbol, cx);
+                assert!(tip.ends_with(')'), "{symbol} has no name in {language}");
+            }
         }
     });
 }

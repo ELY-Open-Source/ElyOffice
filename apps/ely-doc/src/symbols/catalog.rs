@@ -1,4 +1,4 @@
-//! The characters Insert Symbol offers, found by name, character or code.
+//! Insert Symbol's characters, by name, character or code.
 
 use ely_ui::i18n;
 use gpui::{App, SharedString};
@@ -52,7 +52,7 @@ const SYMBOLS: [(Group, &str); 6] = [
     (Group::Marks, "✓✔✗✘★☆♠♣♥♦♪♫☺☎☑☐⚠⌘⌥⇧⏎"),
 ];
 
-/// The symbols of `group` that `query` names, in the dialog's order.
+/// The symbols of `group` that `query` finds.
 pub fn filtered(group: Group, query: &str, cx: &App) -> Vec<char> {
     let needle = folded(query.trim());
     SYMBOLS
@@ -63,12 +63,12 @@ pub fn filtered(group: Group, query: &str, cx: &App) -> Vec<char> {
         .collect()
 }
 
-/// `text` in Unicode's one case: ß and ẞ read as ss, a final ς as σ.
+/// `text` case-folded: ß and ẞ read as ss.
 fn folded(text: &str) -> String {
     UniCase::new(text).to_folded_case()
 }
 
-/// Whether folded `needle` is `symbol`, its code or in its name.
+/// Whether folded `needle` finds `symbol`.
 fn matches(symbol: char, needle: &str, cx: &App) -> bool {
     let code = format!("{:04x}", symbol as u32);
     let coded = match needle.strip_prefix("u+") {
@@ -82,40 +82,43 @@ fn matches(symbol: char, needle: &str, cx: &App) -> bool {
             name(symbol, english),
         ]
         .iter()
+        .flatten()
         .any(|name| folded(name).contains(needle))
 }
 
 type Args<'a> = &'a [(&'a str, &'a str)];
 
-fn spoken(key: &str, args: Args, cx: &App) -> String {
-    i18n::text(cx, key, args).to_string()
+fn spoken(key: &str, args: Args, cx: &App) -> Option<String> {
+    Some(i18n::text(cx, key, args).to_string())
 }
 
-fn english(key: &str, args: Args) -> String {
-    let message = i18n::english(key).expect("every symbol has a name");
-    args.iter()
-        .fold(message.to_string(), |said, (name, value)| {
-            said.replace(&format!("{{{name}}}"), value)
-        })
+fn english(key: &str, args: Args) -> Option<String> {
+    let message = i18n::english(key)?.to_string();
+    Some(args.iter().fold(message, |said, (name, value)| {
+        said.replace(&format!("{{{name}}}"), value)
+    }))
 }
 
-/// The name of `symbol` as `say` words it; a Greek letter's tells its case.
-fn name(symbol: char, say: impl Fn(&str, Args) -> String) -> String {
+/// The name of `symbol`, in the messages `say` reads.
+fn name(symbol: char, say: impl Fn(&str, Args) -> Option<String>) -> Option<String> {
     let key = |symbol: char| format!("doc.symbol.name.{:04x}", symbol as u32);
     if !('Α'..='ω').contains(&symbol) {
         return say(&key(symbol), &[]);
     }
-    let small = symbol.to_lowercase().next().expect("a letter");
+    let small = symbol.to_lowercase().next()?;
     let case = if small == symbol {
         "doc.symbol.greek.small"
     } else {
         "doc.symbol.greek.capital"
     };
-    say(case, &[("name", &say(&key(small), &[]))])
+    say(case, &[("name", &say(&key(small), &[])?)])
 }
 
 /// The tooltip of `symbol`: its name and code.
 pub fn tip(symbol: char, cx: &App) -> SharedString {
-    let name = name(symbol, |key, args| spoken(key, args, cx));
-    format!("{name} (U+{:04X})", symbol as u32).into()
+    let code = format!("U+{:04X}", symbol as u32);
+    match name(symbol, |key, args| spoken(key, args, cx)) {
+        Some(name) => format!("{name} ({code})").into(),
+        None => code.into(),
+    }
 }

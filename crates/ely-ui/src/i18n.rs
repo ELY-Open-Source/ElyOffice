@@ -380,7 +380,7 @@ pub fn text(cx: &App, key: &str, args: &[(&str, &str)]) -> SharedString {
     cx.global::<I18n>().text(key, args)
 }
 
-/// The English message for `key`, which a search takes in any language.
+/// The English message for `key`, for searches in any language.
 pub fn english(key: &str) -> Option<&'static str> {
     static ENGLISH: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
         EN_MODULES
