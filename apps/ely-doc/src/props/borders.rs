@@ -1,4 +1,4 @@
-//! Paragraph and table borders: one line, and the edges it draws.
+//! Paragraph and table borders: a line and its edges.
 
 use ely_gpui_component::{
     buttons::{Button, ToggleButton, ToggleItem},
@@ -54,7 +54,7 @@ const PRESETS: [(&str, &str); 6] = [
     ("xxxx", "doc.props.borders_none"),
 ];
 
-/// Marks for a table's Left, Right, Top, Bottom, inner rows' and columns' edges.
+/// Marks: left, right, top, bottom, inner rows, inner columns.
 const TABLE_PRESETS: [(&str, &str); 12] = [
     ("111111", "table.format.borders_all"),
     ("111100", "table.format.borders_outer"),

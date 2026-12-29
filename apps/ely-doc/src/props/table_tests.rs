@@ -1,4 +1,4 @@
-//! The table group's borders and alignment, clicked as drawn (GitHub #279).
+//! The table group's borders and alignment, clicked (GitHub #279).
 
 use ely_gpui_component::data_display::PropertyGrid;
 use ely_office::panel::Panel as _;

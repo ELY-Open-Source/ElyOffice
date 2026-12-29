@@ -199,7 +199,7 @@ fn tables_edit_and_land() {
     assert!(!text.contains("<table:table "), "the table is gone");
 }
 
-/// GitHub #279: each is one undo step, and picking cells is none.
+/// GitHub #279: each is one undo step; picking is none.
 #[test]
 fn table_cells_are_picked_aligned_and_bordered_in_one_step_each() {
     use super::analysis::steps;
@@ -257,7 +257,7 @@ fn table_cells_are_picked_aligned_and_bordered_in_one_step_each() {
     );
 }
 
-/// Two by two: a wide line on each far side of the inner edges, unlike padding.
+/// Wide lines on the inner edges' far sides; uneven padding.
 const WIDE_INSIDE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"

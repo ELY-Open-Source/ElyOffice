@@ -23,7 +23,7 @@ index 958ce825f..1f6bd4da5 100644
  
              sal_Int16 nType = 0;
  
-+            // Ely: inner lines alone also clear the other side of the edge.
++            // Ely: inner lines clear the edge's other side too.
 +            const bool bLOK = comphelper::LibreOfficeKit::isActive();
 +
              // Top Border
@@ -70,7 +70,7 @@ index 958ce825f..1f6bd4da5 100644
              }
  
 -            if( pSetBox )
-+            // Ely: in LOK, each cell keeps its padding unless the request sets one.
++            // Ely: in LOK, padding stays unless the request sets it.
 +            if( pSetBox && ( !bLOK || !pSetBoxInfo || pSetBoxInfo->IsValid(SvxBoxInfoItemValidFlags::DISTANCE) ) )
              {
                 for( SvxBoxItemLine k : o3tl::enumrange<SvxBoxItemLine>() )
@@ -83,7 +83,7 @@ index 9bb829d24..2998521cd 100644
                  aBorderLine.SetWidth( SvxBorderLineWidth::VeryThin );
              }
  
-+            // Ely: in LOK, a line that comes with a width is drawn as it came.
++            // Ely: in LOK, a line with a width is kept.
 +            const auto aDrawn = [&aBorderLine](const SvxBorderLine* pSent) {
 +                const bool bOwn = comphelper::LibreOfficeKit::isActive() && pSent->GetWidth() > 0;
 +                return bOwn ? pSent : &aBorderLine;
