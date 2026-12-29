@@ -169,7 +169,8 @@ fn an_object_not_laid_out_hides_the_bar_and_leads_the_panel() {
     let (view, _, _, shown) = typed(&mut cx, &docs, "Alpha beta");
     select_all(shown, &view);
     for object in [false, true, false] {
-        shown.update(|_, app| {
+        // One step: no kernel batch comes between.
+        shown.update(|window, app| {
             view.update(app, |view, cx| {
                 let batch = ely_lok::Events {
                     object,
@@ -178,9 +179,9 @@ fn an_object_not_laid_out_hides_the_bar_and_leads_the_panel() {
                 };
                 view.told(batch, cx);
                 assert!(view.graphic().is_none(), "it has no place");
-            })
+            });
+            window.refresh();
         });
-        frame(shown);
         assert_eq!(shows(shown), !object, "the bar, an object {object}");
         let led = shown.update(|_, app| props.read(app).on_object(app));
         assert_eq!(led, object, "the panel, an object {object}");
