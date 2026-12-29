@@ -1,7 +1,7 @@
 //! Insert Symbol finds, groups, types and remembers characters (GitHub #287).
 
 use gpui::{
-    Entity, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
+    App, Entity, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
     VisualTestContext, Window,
 };
 
@@ -90,13 +90,35 @@ fn a_name_in_either_language_a_letter_or_a_code_finds_a_symbol(cx: &mut TestAppC
         ely_ui::i18n::install_as("zh-CN", cx);
         assert_eq!(catalog::tip('€', cx), "欧元符号 (U+20AC)");
         assert_eq!(catalog::tip('Ω', cx), "希腊大写字母 欧米伽 (U+03A9)");
+        let named = |symbol: char, cx: &App| {
+            let tip = catalog::tip(symbol, cx);
+            let code = format!(" (U+{:04X})", symbol as u32);
+            tip.strip_suffix(&code)
+                .expect("a name and code")
+                .to_string()
+        };
         for language in [
             "en-US", "zh-CN", "de-DE", "es-ES", "fr-FR", "ja-JP", "ko-KR", "vi-VN",
         ] {
+            ely_ui::i18n::install_as("en-US", cx);
+            let symbols = catalog::filtered(Group::All, "", cx);
+            let english: Vec<_> = symbols.iter().map(|&s| named(s, cx)).collect();
             ely_ui::i18n::install_as(language, cx);
-            for symbol in catalog::filtered(Group::All, "", cx) {
-                let tip = catalog::tip(symbol, cx);
-                assert!(tip.ends_with(')'), "{symbol} has no name in {language}");
+            for (&symbol, english) in symbols.iter().zip(&english) {
+                let mut name = named(symbol, cx);
+                if ('Α'..='ω').contains(&symbol) {
+                    let small: String = symbol
+                        .to_lowercase()
+                        .map(|small| format!("doc.symbol.name.{:04x}", small as u32))
+                        .collect();
+                    let letter = ely_ui::i18n::text(cx, &small, &[]);
+                    assert!(name.contains(&*letter), "{symbol} in {language}");
+                    name = letter.to_string();
+                }
+                assert!(!name.trim().is_empty(), "{symbol} in {language}");
+                assert!(!name.contains("doc.symbol"), "{symbol} in {language}");
+                let found = catalog::filtered(Group::All, english, cx);
+                assert!(found.contains(&symbol), "{english} in {language}");
             }
         }
     });

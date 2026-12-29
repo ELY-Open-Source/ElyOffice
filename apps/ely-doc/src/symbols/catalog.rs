@@ -77,48 +77,45 @@ fn matches(symbol: char, needle: &str, cx: &App) -> bool {
     };
     coded
         || folded(&symbol.to_string()) == needle
-        || [
-            name(symbol, |key, args| spoken(key, args, cx)),
-            name(symbol, english),
-        ]
-        .iter()
-        .flatten()
-        .any(|name| folded(name).contains(needle))
+        || folded(&spoken(symbol, cx)).contains(needle)
+        || english(symbol).is_some_and(|name| folded(&name).contains(needle))
 }
 
-type Args<'a> = &'a [(&'a str, &'a str)];
-
-fn spoken(key: &str, args: Args, cx: &App) -> Option<String> {
-    Some(i18n::text(cx, key, args).to_string())
-}
-
-fn english(key: &str, args: Args) -> Option<String> {
-    let message = i18n::english(key)?.to_string();
-    Some(args.iter().fold(message, |said, (name, value)| {
-        said.replace(&format!("{{{name}}}"), value)
-    }))
-}
-
-/// The name of `symbol`, in the messages `say` reads.
-fn name(symbol: char, say: impl Fn(&str, Args) -> Option<String>) -> Option<String> {
+/// The key of `symbol`'s name, and a Greek letter's case.
+fn keys(symbol: char) -> (String, Option<&'static str>) {
     let key = |symbol: char| format!("doc.symbol.name.{:04x}", symbol as u32);
     if !('Α'..='ω').contains(&symbol) {
-        return say(&key(symbol), &[]);
+        return (key(symbol), None);
     }
-    let small = symbol.to_lowercase().next()?;
-    let case = if small == symbol {
+    let case = if symbol.is_lowercase() {
         "doc.symbol.greek.small"
     } else {
         "doc.symbol.greek.capital"
     };
-    say(case, &[("name", &say(&key(small), &[])?)])
+    (symbol.to_lowercase().map(key).collect(), Some(case))
+}
+
+/// The name of `symbol` in the interface's language.
+fn spoken(symbol: char, cx: &App) -> SharedString {
+    let (key, case) = keys(symbol);
+    let name = i18n::text(cx, &key, &[]);
+    match case {
+        Some(case) => i18n::text(cx, case, &[("name", &name)]),
+        None => name,
+    }
+}
+
+/// The English name of `symbol`.
+fn english(symbol: char) -> Option<String> {
+    let (key, case) = keys(symbol);
+    let name = i18n::english(&key)?;
+    Some(match case {
+        Some(case) => i18n::english(case)?.replace("{name}", name),
+        None => name.to_string(),
+    })
 }
 
 /// The tooltip of `symbol`: its name and code.
 pub fn tip(symbol: char, cx: &App) -> SharedString {
-    let code = format!("U+{:04X}", symbol as u32);
-    match name(symbol, |key, args| spoken(key, args, cx)) {
-        Some(name) => format!("{name} ({code})").into(),
-        None => code.into(),
-    }
+    format!("{} (U+{:04X})", spoken(symbol, cx), symbol as u32).into()
 }
