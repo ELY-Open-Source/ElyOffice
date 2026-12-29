@@ -2,6 +2,7 @@
 
 use ely_ui::i18n;
 use gpui::{App, SharedString};
+use unicase::UniCase;
 
 /// Symbol categories shown in the Insert Symbol dialog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,12 +63,9 @@ pub fn filtered(group: Group, query: &str, cx: &App) -> Vec<char> {
         .collect()
 }
 
-/// `text` in one case: ß reads as ss, a final ς as σ.
+/// `text` in Unicode's one case: ß and ẞ read as ss, a final ς as σ.
 fn folded(text: &str) -> String {
-    text.chars()
-        .flat_map(char::to_uppercase)
-        .flat_map(char::to_lowercase)
-        .collect()
+    UniCase::new(text).to_folded_case()
 }
 
 /// Whether folded `needle` is `symbol`, its code or in its name.

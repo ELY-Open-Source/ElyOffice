@@ -2111,6 +2111,7 @@ dependencies = [
  "ratex-parser",
  "serde_json",
  "tempfile",
+ "unicase",
  "zip",
 ]
 

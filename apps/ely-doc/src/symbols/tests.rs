@@ -59,6 +59,9 @@ fn a_name_in_either_language_a_letter_or_a_code_finds_a_symbol(cx: &mut TestAppC
             ("≠", "≠"),
             ("Σ", "σΣ"),
             ("ς", "σΣ"),
+            ("ı", ""),
+            // Unicode reads the micro sign as mu.
+            ("µ", "µμΜ"),
             ("u+", ""),
             ("大写字母 西格玛", "Σ"),
             ("small letter sigma", "σ"),
@@ -71,11 +74,13 @@ fn a_name_in_either_language_a_letter_or_a_code_finds_a_symbol(cx: &mut TestAppC
         }
         assert!(catalog::filtered(Group::Math, "euro", cx).is_empty());
         ely_ui::i18n::install_as("de-DE", cx);
-        assert_eq!(catalog::filtered(Group::Math, "GRÖSSER", cx), ['≥']);
-        assert_eq!(
-            catalog::filtered(Group::Greek, "GROSSBUCHSTABE PI", cx),
-            ['Π']
-        );
+        for query in ["GRÖSSER", "GRÖẞER", "größer"] {
+            assert_eq!(catalog::filtered(Group::Math, query, cx), ['≥'], "{query}");
+        }
+        for query in ["GROSSBUCHSTABE PI", "GROẞBUCHSTABE PI"] {
+            assert_eq!(catalog::filtered(Group::Greek, query, cx), ['Π'], "{query}");
+        }
+        assert!(catalog::filtered(Group::Greek, "pı", cx).is_empty());
         ely_ui::i18n::install_as("vi-VN", cx);
         assert_eq!(
             catalog::filtered(Group::All, "nháy đơn", cx),

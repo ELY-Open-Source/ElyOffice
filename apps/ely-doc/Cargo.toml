@@ -28,6 +28,7 @@ ely-ipc.workspace = true
 ely-platform.workspace = true
 ely-ui.workspace = true
 serde_json.workspace = true
+unicase.workspace = true
 
 [dev-dependencies]
 ely-platform = { workspace = true, features = ["test-support"] }
