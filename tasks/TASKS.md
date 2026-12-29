@@ -5517,18 +5517,20 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 其余各组补跑（`ely-windows`，同一提交，`cargo test --workspace --no-fail-fast`，至 12:54Z）：5164 过 1 败 10 忽略，败的即线宽那条；vendor 四包过；像素核对只在 macOS 跑
   - 完成标准：查出根因并修好，不加重试、不放宽断言；该机 `scripts/release-tests.sh` 退出 0
   - 达标：`ely-windows`（53a666dfd 的内容，内核 48dfb1ed，2026-12-29T15:10Z 至 16:03Z）`scripts/release-tests.sh` 退出 0，5166 过 0 败 10 忽略，vendor 四包过，像素核对只在 macOS 跑
-- [ ] R31.73 Linux 编不过补丁 0287（2026-12-29T14:04Z，Omarchy arm64 主机，AlmaLinux 8 容器，GCC）：`sw/source/uibase/shells/basesh.cxx` 用了 `SvxKerningItem` 却没有包含 `editeng/kernitem.hxx`，Windows 靠预编译头编过
+- [x] R31.73 Linux 编不过补丁 0287（2026-12-29T14:04Z，Omarchy arm64 主机，AlmaLinux 8 容器，GCC）：`sw/source/uibase/shells/basesh.cxx` 用了 `SvxKerningItem` 却没有包含 `editeng/kernitem.hxx`，Windows 靠预编译头编过
   - 改法：在引入它的 0287 里补上头文件（该补丁还没推送），整串 282 个补丁仍能依次套上。已有的内核树照改这一行，不必退补丁
   - 完成标准：该机、`ely-linux` 与 Mac 都编成，`scripts/share-check.sh` 皆过
+  - Mac 的 Intel 内核也编成了（2026-12-29T20:04Z，94afb7c0），`scripts/share-check.sh` 过；三台机器至此都编成
 - [x] R31.74 ElyDoc 测试 `an_object_not_laid_out_hides_the_bar_and_leads_the_panel` 偶发败（`ely-windows`，2026-12-29T14:57Z，db2d021aa 的内容，发布门停在这里：347 过 1 败，其后未跑）
   - 本机加压 80 次没复现；注入时输入都已收尾（48 次），所以不是少等一步
   - 根因（读源码所得）：内核每批消息都带“有没有选中对象”的现状。测试注入“选中了”，再让后台跑一轮才检查，其间来一批真实消息就把它盖掉。产品没错
   - 改法：注入与重画在同一步。改后本机 36 次皆过；去掉 `minibar.rs` 里对 `view.object()` 的判断，12 次皆败
   - 完成标准：过审；`ely-windows` 的 `scripts/release-tests.sh` 退出 0
-- [ ] R31.75 Mac 的 Intel 共享引擎树没了：`~/ely-share-x86_64` 与 `~/ely-ci-x86_64` 整个不在（2026-12-29 查）
+- [x] R31.75 Mac 的 Intel 共享引擎树没了：`~/ely-share-x86_64` 与 `~/ely-ci-x86_64` 整个不在（2026-12-29 查）
   - 查明：2026-12-27T20:49Z 用户在 Mac 上让 Claude 深度清理电脑，会话 2c039c12 删的；2026-12-16 的同类清理也删过 `lo-src`，R30.13 当时没查到的就是它
   - 改法：从头重建；四个目录（另有 `~/ely-share`、`~/ely-ci`）看着像构建缓存，清理那台时要留着
   - 完成标准：两棵 Mac 树都在 282 个补丁上，`scripts/share-check.sh` 皆过
+  - 重建完（2026-12-29T17:20Z 至 20:04Z）：Intel 树内核 94afb7c0，282 个补丁，`scripts/share-check.sh` 过，`tests/scripts/engine-arch.sh x86_64` 核 188 个文件皆 x86_64；arm64 树内核 c62fcbb5，20:07Z 再核 `scripts/share-check.sh` 过
 - [ ] R31.76 接 R31.71：改掉末轮剩下的六处，推 v0.1.24 的标签之前过审。01-01 的冻结按时做，截止与基线不改，清单照下面的读法逐号人工核，核不清的不宣布对齐
   - 归口：只取该工作条负责的本库编号；标题里的引述与别库的编号（R31.7 的 #38、#44，R31.41 与 R31.42 互相提到的）不算。同一编号有几条未完的，分清是接替还是并行，并行的都算（#236 的 R31.6 与 R31.10）
   - 补冻：先按截止时刻与当时的例外定下清单，再处理截止之后的事。同号下提出的另一件新需求是新事，归收件节
