@@ -1,13 +1,13 @@
 # Tasks
 
-目标（R28，用户 2026-12-06 定）：全自动合并新 PR、解决新议题，每条回复并关闭；每 4 小时扫描议题、PR、用户与报告者的回复、gpui-pre 与组件库版本；main 的 CI 全绿；纽约时间周五 12:00 冻结，修完即发当前版本加 1。当前节是文件里最后一个 `## R` 节，续跑以它为准；扫描的时刻以 `docs/standing.md` 为准（现为纽约时间每天 01:00）。
+目标（R28，用户 2026-12-06 定）：全自动合并新 PR、解决新议题，每条回复并关闭；定时扫描议题、PR、用户与报告者的回复、gpui-pre 与组件库版本；main 的 CI 全绿；纽约时间周五 12:00 冻结，按批修完即发。节、批、版本与各时刻的规定只在 `docs/standing.md`。
 - 基线（2026-12-07T02:00Z）：开着的议题 14 个（未答复的新议题 3 个：#204、#205、#206），开着的 PR 1 个（#182，等作者）；main 9ca1cee6 的 pr 与 CodeQL 皆绿；`gpui-pre` 0.3.15 即 crates.io 最新，组件库 pin a1de65b 即其 main；verify 命令未定；最新发布 v0.1.20
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
-- 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
+- 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过，或空批的发布与验收；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-27T07:15:23Z
+上次扫描：2026-12-27T07:15:23Z（2026-12-29 起由维护会话的状态库记，不再更新这行）
 
-Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/2c1e1b98-b94e-4d9a-99a2-4c72a4a89a31?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`（2026-12-26T23:00Z 起；前为 07fad421-27fb-40e8-bc47-30e47676ee9a，历史读取太慢，用户要求换新会话），机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/2c5d25fe-1194-4c1d-ba53-e2ff5749c8ac?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`（2026-12-28T00:07Z 重建；前为 fb1b6d17-faa3-4e85-abcd-34a1c65bc58d，连续四次被模型的安全过滤器拒审）；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
+协作（2026-12-29 起，用户定，取代 Lody）：五仓库维护的 Cindy 会话为 lead，advisor、reviewer、writer 是它的 Orca Worker；见 `docs/standing.md` 的执行者与审查两行。以下为沿革，不再执行：Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/2c1e1b98-b94e-4d9a-99a2-4c72a4a89a31?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`（2026-12-26T23:00Z 起；前为 07fad421-27fb-40e8-bc47-30e47676ee9a，历史读取太慢，用户要求换新会话），机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/2c5d25fe-1194-4c1d-ba53-e2ff5749c8ac?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`（2026-12-28T00:07Z 重建；前为 fb1b6d17-faa3-4e85-abcd-34a1c65bc58d，连续四次被模型的安全过滤器拒审）；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp；会话已归档）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -5488,10 +5488,27 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.67 #303（ltznhy-dev，2026-12-28T15:57Z，macOS，无版本、无日志、无样本）：ElyTable 对 CSV 筛选时黑屏卡死
   - 先在 Mac 上用几种大小与编码的 CSV 复现；复现不了，再一次问清版本、文件大小与行列数、编码、点了哪一步，保持开放
   - 完成标准：有失败在先的测试并修好；或已问清、标等报告者
+- [!] R31.68 待用户定 #304（shadapang，2026-12-29T04:55Z，功能请求）：ElyMark 标题栏加“整篇复制为 Markdown”按钮
+  - PRD 没有这一项，现有“编辑 → 复制为 Markdown”在没有选区时已是整篇。尚未接受的提议，议题保持开启，照 `docs/standing.md` 的发布条前置不挡 0.1.24
+- [!] R31.69 流程文字随 2026-12-29 的接管改（自 R31.66 拆出，三轮用尽）：`docs/standing.md`、`AGENTS.md`、`docs/decisions.md`、本文件顶部
+  - 原因：旧流程以本文件为状态、一次一批、冻结期不收新条；新流程以状态库为状态、多批排队。前两轮只逐句换了时刻与执行者，两套同时生效
+  - 改法：每项状态只有一个属主；“当前节”拆成“本批”与“收件节”；水位 T、建节时移交、标签必败即加 1 都删去；Linux arm64 改到 Omarchy arm64 主机
+  - 完成标准：`docs/standing.md`、`AGENTS.md` 与本文件顶部搜不到“当前节”；`tests/scripts/records.py` 与 `scripts/agent-text.py --check` 退出 0；过审
+  - 第 3 轮（2026-12-29）仍未过。已闭合：逐节建节、轮到再定版本、空批结束、移交、CI 锚点、Linux arm64、标签必败停报。改后的文字先提交，因为旧文字仍写 Lody 会话执行、01:00 扫描；未解决的四处在 `docs/standing.md`：
+    - 第 3 步只认留言 id，已记过的留言被编辑、或已 `[x]` 的议题直接重开时没有判定；判定与落表都要认事件版本
+    - #304 若在冻结后才被接受，条目移到后一节，R31.90 却不再有例外，两节互等；发布门要以截止时的清单与当时的例外判
+    - 补冻时先记下最新 head，再拿它证明截止时的 head；只有截止前已有的观测才可作证
+    - 一次补冻两节时，“晚于的进后一节”与收件节的定义相冲；已冻结而在排队的节，其条目收到回复会被移走。新事按唯一对应的截止分，已属某批的条目不因排队转批
+  - 这四处解决之前：冻结与归批以状态库为准，遇到这四种情形逐件核对时刻，并记在条目下。余项在 R31.71
+- [ ] R31.71 接 R31.69：改掉上面四处。周五 2027-01-01 12:00 冻结之前做完
+  - 完成标准：四种情形各写一例，照文字走得出唯一的做法；过审
+- [ ] R31.70 0.1.24 的发布前置里还缺的三项：`scripts/upload.sh` 改成先建草稿、窗口内再公开；两个 macOS 任务共用一台运行器，保证第二个也在窗口内起；Omarchy arm64 主机的 AlmaLinux 8 容器与共享引擎树
+  - 完成标准：前两项有失败在先的检查并过审；第三项在该机跑过 `scripts/share-check.sh` 与 `scripts/release-tests.sh`。建不成就报告用户：少一端发版由用户定
+- 接管（用户 2026-12-29）：五个仓库的维护归到一个 Cindy 会话，见 `docs/decisions.md`。接手时 HEAD 6d106578f，6 个未提交文件即 R31.66
 
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
-  - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.24 的两份
+  - 依赖：冻结前开的议题所属条目 `[x]`，例外只有 `docs/standing.md` 发布条前置所列的（如尚未接受的 #304）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.24 的两份
 - [ ] R31.91 0.1.24 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R31.90。文件：`docs/acceptance.md`
