@@ -1,0 +1,32 @@
+From: Ely Office
+Subject: Writer: under LOK, a line width is taken in the unit its state has
+
+.uno:LineWidth takes named arguments, and a simple one was read without its
+unit: 1/100 mm became twips, 1.76 times as wide. The desktop toolbar sends
+twips of its own and stays as it was.
+
+diff --git a/sfx2/source/appl/appuno.cxx b/sfx2/source/appl/appuno.cxx
+index 8e11aeace..b2cd999cd 100644
+--- a/sfx2/source/appl/appuno.cxx
++++ b/sfx2/source/appl/appuno.cxx
+@@ -24,6 +24,8 @@
+ #include <sfx2/msg.hxx>
+ #include <sfx2/msgpool.hxx>
+ #include <sfx2/sfxsids.hrc>
++#include <svx/svxids.hrc>
++#include <comphelper/lok.hxx>
+ #include <sfx2/sfxuno.hxx>
+ #include <sfxslots.hxx>
+ 
+@@ -302,7 +304,10 @@ void TransformParameters( sal_uInt16 nSlotId, const uno::Sequence<beans::Propert
+ #ifdef DBG_UTIL
+                 ++nFoundArgs;
+ #endif
+-                if( pItem->PutValue( pProp->Value, 0 ) )
++                // Ely: in LOK, a line's width comes in 1/100 mm.
++                const bool bTwips = bConvertTwips && rArg.nSlotId == SID_ATTR_LINE_WIDTH
++                                    && comphelper::LibreOfficeKit::isActive();
++                if( pItem->PutValue( pProp->Value, bTwips ? CONVERT_TWIPS : 0 ) )
+                     // only use successfully converted items
+                     rSet.Put( std::move(pItem) );
+                 else

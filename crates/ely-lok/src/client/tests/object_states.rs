@@ -16,14 +16,19 @@ fn run(worker: &mut Worker, doc: &Doc, id: &str, values: &[&str]) {
         .unwrap_or_else(|error| panic!("{id}: {error}"));
 }
 
-/// Waits until every state in `want` is as given.
+/// Waits for `want`; a state is sent once per change.
 fn reports(worker: &mut Worker, doc: &Doc, from: &Events, want: &[(&str, &str)]) -> Events {
+    let last = |seen: &Events, uno: &str| {
+        state(seen, uno)
+            .or_else(|| state(from, uno))
+            .map(str::to_owned)
+    };
     let seen = poll_until(worker, doc, from, HANG, |seen| {
         want.iter()
-            .all(|(uno, value)| state(seen, uno) == Some(*value))
+            .all(|(uno, value)| last(seen, uno).as_deref() == Some(*value))
     });
     for (uno, value) in want {
-        assert_eq!(state(&seen, uno), Some(*value), "{uno}");
+        assert_eq!(last(&seen, uno).as_deref(), Some(*value), "{uno}");
     }
     seen
 }
@@ -59,6 +64,26 @@ fn a_shape_reports_its_line_and_transparency() {
 }
 
 #[test]
+fn a_line_is_as_wide_as_asked() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    run(&mut worker, &doc, "draw.shape", &["rectangle", "true"]);
+    run(&mut worker, &doc, "object.line_width", &["1000"]);
+    let flat = super::input::saved(&dir, &mut worker, &doc, "wide.fodt");
+    let inches = flat
+        .split("svg:stroke-width=\"")
+        .nth(1)
+        .and_then(|rest| rest.split("in\"").next())
+        .and_then(|width| width.parse::<f64>().ok())
+        .expect("a width in inches");
+    assert!((inches * 2540.0 - 1000.0).abs() < 2.0, "{inches} in");
+}
+
+#[test]
 fn a_picture_reports_its_turns_and_wrap() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");
@@ -68,7 +93,7 @@ fn a_picture_reports_its_turns_and_wrap() {
     let blue = super::layout::png(dir.path(), "blue.png", [0, 0, 255, 255]);
     click(&mut worker, &doc, 150, 150);
     run(&mut worker, &doc, "image.insert", &[&blue]);
-    reports(
+    let placed = reports(
         &mut worker,
         &doc,
         &Events::default(),
@@ -85,7 +110,7 @@ fn a_picture_reports_its_turns_and_wrap() {
     reports(
         &mut worker,
         &doc,
-        &Events::default(),
+        &placed,
         &[
             (".uno:WrapThrough", "true"),
             (".uno:WrapThroughTransparent", "false"),

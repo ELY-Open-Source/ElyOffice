@@ -8,7 +8,15 @@ diff --git a/sw/source/uibase/shells/basesh.cxx b/sw/source/uibase/shells/basesh
 index 9635322..619e1bb 100644
 --- a/sw/source/uibase/shells/basesh.cxx
 +++ b/sw/source/uibase/shells/basesh.cxx
-@@ -3068,6 +3068,42 @@ SwBaseShell::~SwBaseShell()
+@@ -35,6 +35,7 @@
+ #include <svl/whiter.hxx>
+ #include <svl/visitem.hxx>
+ #include <editeng/langitem.hxx>
++#include <editeng/kernitem.hxx>
+ #include <svx/clipfmtitem.hxx>
+ #include <svx/contdlg.hxx>
+ #include <vcl/graph.hxx>
+@@ -3068,6 +3069,42 @@ SwBaseShell::~SwBaseShell()
          m_rView.GetWrtShell().SetGrfArrivedLnk( Link<SwCursorShell&,void>() );
  }
  
@@ -51,7 +59,7 @@ index 9635322..619e1bb 100644
  void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
  {
      const SfxItemSet *pArgs = rReq.GetArgs();
-@@ -3186,15 +3222,10 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
+@@ -3186,15 +3223,10 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
          if( pArgs )
          {
              // Ely: in LOK, spacing the text already has stays.
@@ -71,7 +79,7 @@ index 9635322..619e1bb 100644
  
              bool bAuto = false;
              if ( !bSame && ( !isCHRATR(nWhich) ||
-@@ -3219,6 +3250,9 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
+@@ -3219,6 +3251,9 @@ void SwBaseShell::ExecTextCtrl( SfxRequest& rReq )
                  rBindings.Invalidate(SID_ATTR_CHAR_KERNING);
                  rBindings.Update(SID_ATTR_CHAR_KERNING);
              }
