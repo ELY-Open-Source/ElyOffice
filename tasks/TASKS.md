@@ -5413,6 +5413,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 合入时改了（2026-12-29，本机，未推送）：段落与表格共用一支笔（`props/borders.rs`），线型、粗细、颜色只定笔，点预设才画；`table.line_style`、`table.line_color`、`table.borders_all`、`table.borders_none` 都不要，边框只走 `table.borders`；垂直对齐三钮按内核状态亮；选择行、列不算编辑
   - 补丁 0291：Writer 收到边框命令时，不论传来什么线都换成表里现有最粗的那条，没有就画黑色细线，所选的线型与颜色全丢；PR 靠再发两条命令补，会改到没选的边、多几步撤销。LOK 下改为传来的线有宽度就照画
   - 测试：`table_cells_are_picked_aligned_and_bordered_in_one_step_each`、`a_picked_line_waits_for_a_preset_and_alignment_lights_up`（真画侧栏，按键选虚线，真点预设与对齐，存 DOCX 读回）。没有 0291 的内核上两条都败在线没画出来；帮助文字在 `docs/help.md`
+  - `ely-linux`（2026-12-29，内核 167b4e07，283 个补丁，`scripts/share-check.sh` 过）：ElyDoc 354、`ely-ui` 185 过；`ely-lok` 912 过 1 败，是命令总数的登记，新增 6 条、去掉 2 条，376 改 380。其余四棵引擎树还没有 0291，随这批 PR 的内核改动一起编
 - [ ] R31.48 外部 PR #291（OmarGonD，2026-12-26T21:33Z，head 2ae3af7c，+295 −10）：表格样式选择
   - 读过 diff（2ae3af7c），不带内核补丁；内核 `SwFEShell::SetTableStyle` 套用时只记一步撤销（读源码所得，未实测）。合并时要改：
     - 下拉框总显示“选择”，不显示表格现有的样式：内核 `SID_STYLE_FAMILY6` 有这个值，但 `unoctitm.cxx` 的状态表没有登记 `TableStyle`；登记后照实显示
