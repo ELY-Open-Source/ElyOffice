@@ -494,7 +494,7 @@ fn spacing_a_number_has_is_not_set_again_before_it() {
 }
 
 #[test]
-fn a_clear_with_undo_off_is_still_an_edit() {
+fn a_profile_cannot_turn_undo_off() {
     let Some(install) = install() else {
         eprintln!("SKIP: no pinned LOK build");
         return;
@@ -527,4 +527,31 @@ fn a_clear_with_undo_off_is_still_an_edit() {
         .expect("the bold goes");
     let clear = saved(&dir, &mut worker, &doc, "clear.fodt");
     assert!(!clear.contains("fo:font-weight=\"bold\""), "it went");
+    worker.run(&doc, "edit.undo", &[]).expect("a step to undo");
+    let back = saved(&dir, &mut worker, &doc, "back.fodt");
+    assert!(back.contains("fo:font-weight=\"bold\""), "it is back");
+}
+
+#[test]
+fn a_refused_formula_in_a_changed_document_is_no_edit() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open(&text(
+        "<text:p><text:word-count>9</text:word-count></text:p>",
+    ));
+    click(&mut worker, &doc, 150, 150);
+    let start = after(&mut worker, &doc, &Events::default());
+    worker
+        .run(&doc, "field.update_all", &[])
+        .expect("the count updates");
+    assert!(is_modified(&after(&mut worker, &doc, &start)));
+    let list = worker.values(&doc, ".uno:Undo").expect("the history");
+    let steps = crate::history::steps(&list).expect("its steps");
+    assert!(steps.is_empty(), "updating fields is no step");
+    let deep = format!("{}a{}", "{".repeat(800), "}".repeat(800));
+    let error = worker.run(&doc, "text.formula", &[&deep, "", ""]);
+    let error = error.expect_err("the kernel refuses it");
+    assert!(crate::is_refused(&error), "{error}");
 }

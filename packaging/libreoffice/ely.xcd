@@ -91,5 +91,11 @@
         <value>false</value>
       </prop>
     </node>
+    <!-- Commands are judged by their undo steps; no profile turns them off. -->
+    <node oor:name="Undo">
+      <prop oor:name="Steps" oor:finalized="true">
+        <value>100</value>
+      </prop>
+    </node>
   </oor:component-data>
 </oor:data>

@@ -127,14 +127,14 @@ fn r_snapshot_preserves_mixed_cell_types() {
     assert_eq!(cells[13]["value"], false);
 }
 
-/// Settings that keep no undo steps.
+/// Settings that ask for no undo steps.
 pub(super) const UNDO_OFF: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry">
 <item oor:path="/org.openoffice.Office.Common/Undo"><prop oor:name="Steps" oor:op="fuse"><value>0</value></prop></item>
 </oor:items>"#;
 
 #[test]
-fn r_macro_refuses_disabled_undo_before_any_changes() {
+fn r_macro_undoes_whatever_the_profile_says() {
     let Some(install) = install() else {
         eprintln!("SKIP: no pinned LOK build");
         return;
@@ -156,10 +156,16 @@ fn r_macro_refuses_disabled_undo_before_any_changes() {
         .expect("selection");
     let before = snapshot(&mut worker, &doc);
     let geometry = worker.values(&doc, crate::sheet::GEOMETRY).expect("widths");
-    let batch = json!({"snapshot":before,"writes":[{"index":0,"kind":"text","value":"must not appear"}],"bold":true,"autofit":true}).to_string();
+    let batch = json!({"snapshot":before,"writes":[{"index":0,"kind":"text","value":"written"}],"bold":true,"autofit":true}).to_string();
     let at = worker.now(&doc).expect("revision");
-    assert!(worker.run(&at, "macro.apply", &[&batch]).is_err());
-    assert_eq!(reason(&mut worker, &doc)["refused"], "undo_off");
+    worker
+        .run(&at, "macro.apply", &[&batch])
+        .expect("undo stays on");
+    assert_ne!(snapshot(&mut worker, &doc), before);
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    worker
+        .run(&doc, "cell.goto", &["A1:E3"])
+        .expect("selects again");
     assert_eq!(snapshot(&mut worker, &doc), before);
     assert_eq!(
         worker.values(&doc, crate::sheet::GEOMETRY).expect("widths"),

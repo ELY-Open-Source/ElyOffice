@@ -292,8 +292,6 @@ fn run_checked(
         },
         Check::Changed => match new_steps(&undo_before, &undo_entries(doc)?) {
             0 => match crate::events::take_result(id) {
-                // With undo off, no step tells what changed.
-                Some((_, true)) if undo_off(doc, &undo_before)? && modified(doc)? => Ok(()),
                 Some((_, true)) => Err(io::Error::other(format!(
                     "{}{}: no change",
                     ipc::NOTHING,
@@ -396,13 +394,6 @@ fn unmoved(doc: &Document, command: &Command) -> io::Result<()> {
         command.id,
         ipc::UNMOVED
     )))
-}
-
-/// Whether no step shows before or now: undo is off.
-fn undo_off(doc: &Document, before: &Histories) -> io::Result<bool> {
-    let now = undo_entries(doc)?;
-    let mut all = [before, &now].into_iter();
-    Ok(all.all(|steps| steps.document.is_empty() && steps.text.is_empty()))
 }
 
 /// Whether the document has changes to save, asked now.

@@ -5435,7 +5435,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.61 F9 与旧式子表里的公式（接 R31.42，末轮 `tasks/reviews/R31-h-r3.md`）
   - 不改，理由（读源码所得）：审查说只有子表公式的文档按 F9 答“没有变化”是漏判。但内核更新公式时（`sw/source/core/doc/DocumentFieldsManager.cxx:622,721`）取的是同一个 `SwTable::GatherFormulas`，也只走顶层，F9 从来不重算子表里的公式；文档确实没变，这样答是如实
   - 完成标准：reviewer 核过上面的理由。子表公式不随 F9 更新是上游原有的缺陷，没有用户报告，不在这里修
-- [ ] R31.62 命令失败时只收回自己做的，已有的字距与跨段大小写（接 R31.45，末轮 `tasks/reviews/R31-h-r3.md`）
+- [!] R31.62 命令失败时只收回自己做的，已有的字距与跨段大小写（接 R31.45，末轮 `tasks/reviews/R31-h-r3.md`）
   - 自动更新的段落样式：字距与现值相同时，在更新样式之前就停下（补丁 0282）。测试 `a_style_that_updates_itself_keeps_out_of_the_same_spacing`
   - 开着修订跨段切换大小写：LOK 下单光标也合成一步撤销（补丁 0282）。测试 `changing_the_case_of_tracked_paragraphs_undoes_at_once`
   - ElyTable 编辑单元格时“清除格式”被收回：内核不报做成、但正在编辑的文字多了一步，就算做成。按内核答复判的命令都适用，不逐条改。测试 `a_format_step_in_a_cell_edit_undoes_and_redoes_at_once`
@@ -5459,6 +5459,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 假设：多段选区里一段在编号前、又有一段超过上限时，相同字距仍会多一步撤销；历史为空且文档已改动时，什么也没清也算做成。两者都不丢内容
     - 变异（本机，2026-12-28）：`edits` 的限定、撤销关闭的判法、超过上限的判法、编号前的读法，各去掉后对应的测试皆败，源码与库已还原
     - 实测（本机，Windows，内核到 0289，0287 已改，2026-12-28）：ElyDoc 348、ElyShow 313、ElyTable 205、`ely-lok` 915 过，皆 0 败；clippy 零告警。待办：送审第 3 轮
+  - 审查末轮仍打回两处（`tasks/reviews/R31-i-r3.md`），照三轮规则标 `[!]`，余项在 R31.66
 - [ ] R31.63 ElyShow 插入一个文本框后按 Esc（或正在键入时），再点“插入文本框”没有反应；写 R31.60 的测试时查出，以前就这样
   - 原因（读源码所得）：`sd/source/ui/view/drviewse.cxx` 的 `FuPermanent` 在文字工具仍在时直接返回，不看“直接插入”的参数；worker 随后报撤销历史没动
   - 改法（补丁 0284）：LOK 下带“直接插入”时先结束编辑、取消选中，再照常新建
@@ -5470,11 +5471,23 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 变异（本机，2026-12-28）：去掉 0285 的重报即败，已还原
   - 审查第 1 轮打回：漏了空心字的状态，补上（补丁 0288）。测试 `clearing_a_cell_edit_reports_the_outline_gone`
 
-- [ ] R31.65 接 R31.62（advisor 2026-12-28）：命令做没做成的判法还有三处靠替身
-  - 撤销步数为 0 时，`Check::Undoable`、`Check::Offered` 的命令做成了也报失败。Ely 的设置里没有这一项，只有手改内核配置才会到 0；定一种：worker 起来时核步数、为 0 即明说，或在 `packaging/libreoffice/ely.xcd` 里钉住
+- [ ] R31.65 接 R31.62（advisor 2026-12-28）：命令做没做成的判法还有两处靠替身
+  - 撤销步数为 0 时 `Check::Undoable`、`Check::Offered` 报失败：由 R31.66 了结
   - `crates/ely-lok/src/worker/input.rs` 的 `added` 在步骤改名后只按时间认；同一时间戳里又多一步时会少算。连同它下面的步骤一起比
   - `Check::Result` 把“编辑中的文字多了一步”当成做成；命令之外的步骤落在这段时间里也会被算进去
   - 完成标准：每处一条测试，去掉修复即败
+
+- [ ] R31.66 接 R31.62（末轮 `tasks/reviews/R31-i-r3.md`）：撤销关不掉，命令做没做成不再靠“历史为空”猜
+  - 原因：R31.62 第 2 轮加的分支把“历史为空而文档已改动”当成撤销关着；更新过域的文档也是这样，被拒的公式因此答做成。撤销关着时长选区的字号又反过来报失败
+  - 改法：`packaging/libreoffice/ely.xcd` 把撤销步数锁在 100（内核自己的默认值），用户配置里写 0 也不生效；上面的分支删去。R 宏“撤销关闭即拒绝”的内核检查留着，只是走不到了
+  - 完成标准：`a_profile_cannot_turn_undo_off`、`a_refused_formula_in_a_changed_document_is_no_edit`、`r_macro_undoes_whatever_the_profile_says` 过；去掉锁定前后两条败，放回那个分支中间一条败
+  - 变异（本机，2026-12-28）：两处皆败在对应的测试，已还原
+  - 实测（本机，Windows，内核到 0289，2026-12-28）：ElyDoc 348、ElyTable 205、`ely-lok` 916 过，皆 0 败；fmt、clippy、`scripts/check.sh` 皆过。ElyShow 与 ElyDoc 同跑时 311 过 2 败（`inserted_media_reads_back_and_is_picked`、`a_click_on_media_finds_it_and_elsewhere_does_not`，the state never settled）；2026-12-29 同一份改动单跑这两条 3 次皆过，整套 313 过 0 败。根因未查，再见即立条
+  - 内核（ely-windows，2026-12-29）：12-28 的重建败于源码树还带着旧的 0287 至 0289。已按 467ebfa7b 的三份退回，10:43Z 起按 6d106578f 重建，补丁已对上，结果待记。6d106578f 的 `packaging/libreoffice/ely.xcd` 没有锁，补丁同到 0289 也不算含锁：R31.66 提交后在这棵树与各共享内核上重装这个文件、重算内核编号，再验三条测试
+
+- [ ] R31.67 #303（ltznhy-dev，2026-12-28T15:57Z，macOS，无版本、无日志、无样本）：ElyTable 对 CSV 筛选时黑屏卡死
+  - 先在 Mac 上用几种大小与编码的 CSV 复现；复现不了，再一次问清版本、文件大小与行列数、编码、点了哪一步，保持开放
+  - 完成标准：有失败在先的测试并修好；或已问清、标等报告者
 
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
