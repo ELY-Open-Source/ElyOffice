@@ -1,0 +1,52 @@
+From: Ely Office
+Subject: Writer: under LOK, a table border is drawn with the line sent
+
+.uno:SetBorderStyle gave every edge the table's widest present line, or a
+thin black one, whatever line came with it: the desktop's toolbar only says
+which edges to draw. A line with a width of its own is now drawn as it came.
+
+diff --git a/sw/source/uibase/shells/tabsh.cxx b/sw/source/uibase/shells/tabsh.cxx
+index 9bb829d24..2998521cd 100644
+--- a/sw/source/uibase/shells/tabsh.cxx
++++ b/sw/source/uibase/shells/tabsh.cxx
+@@ -561,29 +561,34 @@ void SwTableShell::Execute(SfxRequest &rReq)
+                 aBorderLine.SetWidth( SvxBorderLineWidth::VeryThin );
+             }
+ 
++            // Ely: in LOK, a line that comes with a width is drawn as it came.
++            const auto aDrawn = [&aBorderLine](const SvxBorderLine* pSent) {
++                const bool bOwn = comphelper::LibreOfficeKit::isActive() && pSent->GetWidth() > 0;
++                return bOwn ? pSent : &aBorderLine;
++            };
+             if( aBox->GetTop() != nullptr )
+             {
+-                aBox->SetLine(&aBorderLine, SvxBoxItemLine::TOP);
++                aBox->SetLine(aDrawn(aBox->GetTop()), SvxBoxItemLine::TOP);
+             }
+             if( aBox->GetBottom() != nullptr )
+             {
+-                aBox->SetLine(&aBorderLine, SvxBoxItemLine::BOTTOM);
++                aBox->SetLine(aDrawn(aBox->GetBottom()), SvxBoxItemLine::BOTTOM);
+             }
+             if( aBox->GetLeft() != nullptr )
+             {
+-                aBox->SetLine(&aBorderLine, SvxBoxItemLine::LEFT);
++                aBox->SetLine(aDrawn(aBox->GetLeft()), SvxBoxItemLine::LEFT);
+             }
+             if( aBox->GetRight() != nullptr )
+             {
+-                aBox->SetLine(&aBorderLine, SvxBoxItemLine::RIGHT);
++                aBox->SetLine(aDrawn(aBox->GetRight()), SvxBoxItemLine::RIGHT);
+             }
+             if( aInfo->GetHori() != nullptr )
+             {
+-                aInfo->SetLine(&aBorderLine, SvxBoxInfoItemLine::HORI);
++                aInfo->SetLine(aDrawn(aInfo->GetHori()), SvxBoxInfoItemLine::HORI);
+             }
+             if( aInfo->GetVert() != nullptr )
+             {
+-                aInfo->SetLine(&aBorderLine, SvxBoxInfoItemLine::VERT);
++                aInfo->SetLine(aDrawn(aInfo->GetVert()), SvxBoxInfoItemLine::VERT);
+             }
+ 
+             aCoreSet.Put( *aBox  );

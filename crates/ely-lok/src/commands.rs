@@ -89,6 +89,8 @@ pub fn edits(id: &str) -> bool {
         "table.previous",
         "bookmark.next",
         "bookmark.previous",
+        "table.select_row",
+        "table.select_column",
     ]
     .contains(&id)
 }
@@ -505,12 +507,12 @@ mod tests {
 
     #[test]
     fn border_lines_take_no_values() {
-        let all = find("table.borders_all").expect("mapped");
+        let all = find("cells.borders_all").expect("mapped");
         let json = all.args_json(&[]).expect("no values").expect("lines");
         let parsed: serde_json::Value = serde_json::from_str(&json).expect("json");
         assert_eq!(parsed["OuterBorder.LeftBorder"]["type"], "[]any");
         assert_eq!(parsed["InnerBorder.Vertical"]["value"][2]["value"], "18");
-        let none = find("table.borders_none").expect("mapped");
+        let none = find("cells.borders_none").expect("mapped");
         let json = none.args_json(&[]).expect("no values").expect("lines");
         assert!(json.contains("\"value\":\"0\""), "none is width 0");
         assert!(all.args_json(&["x"]).is_err(), "lines refuse values");

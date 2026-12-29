@@ -23,6 +23,8 @@ mod sheet;
 mod styles;
 mod table;
 #[cfg(test)]
+mod table_tests;
+#[cfg(test)]
 mod tests;
 
 use std::{
@@ -76,7 +78,7 @@ pub struct Props {
     locked: bool,
     /// Which paragraph styles the style pickers show.
     style_filter: styles::StyleFilter,
-    /// The line the paragraph border buttons draw.
+    /// The line the border buttons draw, paragraphs' and tables'.
     border_line: borders::Line,
     tab_at: f64,
     /// Two-value edits awaiting the kernel's echo.

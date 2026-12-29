@@ -1,4 +1,4 @@
-//! Paragraph borders: line style, width, color and edges.
+//! Paragraph and table borders: one line, and the edges it draws.
 
 use ely_gpui_component::{
     buttons::{Button, ToggleButton, ToggleItem},
@@ -7,7 +7,10 @@ use ely_gpui_component::{
     theme::ControlSize,
 };
 use ely_office::panel::{Panel as _, row};
-use gpui::{AnyElement, Context, Hsla, IntoElement as _, SharedString, rgb};
+use gpui::{
+    AnyElement, Context, Hsla, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, div, rgb,
+};
 
 use super::Props;
 use crate::docs::Docs;
@@ -51,6 +54,22 @@ const PRESETS: [(&str, &str); 6] = [
     ("xxxx", "doc.props.borders_none"),
 ];
 
+/// Marks for a table's Left, Right, Top, Bottom, inner rows' and columns' edges.
+const TABLE_PRESETS: [(&str, &str); 12] = [
+    ("111111", "table.format.borders_all"),
+    ("111100", "table.format.borders_outer"),
+    ("000011", "table.format.borders_inner"),
+    ("000010", "table.format.borders_inner_h"),
+    ("000001", "table.format.borders_inner_v"),
+    ("001000", "table.format.borders_top"),
+    ("000100", "table.format.borders_bottom"),
+    ("100000", "table.format.borders_left"),
+    ("010000", "table.format.borders_right"),
+    ("001100", "table.format.borders_rows"),
+    ("110000", "table.format.borders_columns"),
+    ("xxxxxx", "table.format.borders_none"),
+];
+
 /// Parses `.uno:BorderOuter` ("L;R;T;B") into active edge flags.
 pub(super) fn parse_border_edges(state: &str) -> Option<[bool; 4]> {
     let mut parts = state.split(';');
@@ -79,7 +98,7 @@ fn preset_active(marks: &str, edges: [bool; 4]) -> bool {
     }
 }
 
-/// The line the paragraph border buttons draw.
+/// The line the border buttons draw.
 #[derive(Clone, Copy)]
 pub(super) struct Line {
     style: i64,
@@ -126,12 +145,32 @@ impl Props {
             .map(|(marks, key)| self.border_edge_button(marks, key, live, mixed, cx)))
     }
 
-    /// Style, width and color controls for paragraph borders.
-    pub(super) fn border_line_row(&self, cx: &Context<Self>) -> AnyElement {
+    /// The table border preset buttons.
+    pub(super) fn table_border_edges(&self, cx: &Context<Self>) -> AnyElement {
+        row(TABLE_PRESETS.map(|(marks, key)| {
+            let this = cx.entity().downgrade();
+            div()
+                .debug_selector(move || key.into())
+                .child(
+                    Button::new(key, Docs::text(cx, key, &[]))
+                        .size(ControlSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            this.update(cx, |props, cx| {
+                                props.draw_border("table.borders", marks, cx)
+                            })
+                            .ok();
+                        }),
+                )
+                .into_any_element()
+        }))
+    }
+
+    /// The line's style, width and color, in `group`'s row.
+    pub(super) fn border_line_row(&self, group: &'static str, cx: &Context<Self>) -> AnyElement {
         row([
-            self.border_style(cx),
-            self.border_width(cx),
-            self.border_color(cx),
+            self.border_style(group, cx),
+            self.border_width(group, cx),
+            self.border_color(group, cx),
         ])
     }
 
@@ -153,30 +192,34 @@ impl Props {
                 .mixed(mixed)
                 .size(ControlSize::Sm)
                 .on_toggle(move |_, _, cx| {
-                    this.update(cx, |props, cx| props.draw_border(marks, cx))
-                        .ok();
+                    this.update(cx, |props, cx| {
+                        props.draw_border("paragraph.border", marks, cx)
+                    })
+                    .ok();
                 })
                 .into_any_element();
         }
         Button::new(id, label)
             .size(ControlSize::Sm)
             .on_click(move |_, _, cx| {
-                this.update(cx, |props, cx| props.draw_border(marks, cx))
-                    .ok();
+                this.update(cx, |props, cx| {
+                    props.draw_border("paragraph.border", marks, cx)
+                })
+                .ok();
             })
             .into_any_element()
     }
 
-    fn draw_border(&mut self, marks: &str, cx: &mut Context<Self>) {
+    fn draw_border(&mut self, command: &str, marks: &str, cx: &mut Context<Self>) {
         let values: Vec<String> = marks
             .chars()
             .map(|mark| self.border_line.edge(mark))
             .collect();
         let values: Vec<&str> = values.iter().map(String::as_str).collect();
-        self.run("paragraph.border", &values, cx);
+        self.run(command, &values, cx);
     }
 
-    fn border_style(&self, cx: &Context<Self>) -> AnyElement {
+    fn border_style(&self, group: &str, cx: &Context<Self>) -> AnyElement {
         let choices: Vec<Choice> = STYLES
             .iter()
             .map(|(style, sample, key)| {
@@ -185,7 +228,9 @@ impl Props {
             })
             .collect();
         let this = cx.entity().downgrade();
-        Select::new("doc-para-line-style", choices)
+        let id = SharedString::from(format!("doc-{group}-line-style"));
+        let place = id.to_string();
+        let select = Select::new(id, choices)
             .label(Docs::text(cx, "table.format.line_style", &[]))
             .selected(self.border_line.style.to_string())
             .size(ControlSize::Sm)
@@ -197,58 +242,70 @@ impl Props {
                     })
                     .ok();
                 }
-            })
+            });
+        div()
+            .debug_selector(move || place)
+            .child(select)
             .into_any_element()
     }
 
-    fn border_width(&self, cx: &Context<Self>) -> AnyElement {
+    fn border_width(&self, group: &str, cx: &Context<Self>) -> AnyElement {
         let choices: Vec<Choice> = WIDTHS
             .iter()
             .map(|(width, key)| Choice::new(width.to_string(), Docs::text(cx, key, &[])))
             .collect();
         let this = cx.entity().downgrade();
-        Select::new("doc-para-line-width", choices)
-            .label(Docs::text(cx, "table.format.line_width", &[]))
-            .selected(self.border_line.width.to_string())
-            .size(ControlSize::Sm)
-            .on_change(move |value, _, cx| {
-                if let Ok(width) = value.parse() {
-                    this.update(cx, |props, cx| {
-                        props.border_line.width = width;
-                        cx.notify();
-                    })
-                    .ok();
-                }
-            })
-            .into_any_element()
+        Select::new(
+            SharedString::from(format!("doc-{group}-line-width")),
+            choices,
+        )
+        .label(Docs::text(cx, "table.format.line_width", &[]))
+        .selected(self.border_line.width.to_string())
+        .size(ControlSize::Sm)
+        .on_change(move |value, _, cx| {
+            if let Ok(width) = value.parse() {
+                this.update(cx, |props, cx| {
+                    props.border_line.width = width;
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .into_any_element()
     }
 
-    fn border_color(&self, cx: &Context<Self>) -> AnyElement {
+    fn border_color(&self, group: &'static str, cx: &Context<Self>) -> AnyElement {
         let current = self.border_line.color;
         let this = cx.entity().downgrade();
         Popover::with_opener(
-            "doc-para-line-popover",
+            SharedString::from(format!("doc-{group}-line-popover")),
             move |toggle| {
-                ColorSwatch::new("doc-para-line-swatch", Hsla::from(rgb(current)))
-                    .tooltip(format!("#{current:06X}"))
-                    .on_click(move |window, cx| toggle(window, cx))
+                ColorSwatch::new(
+                    SharedString::from(format!("doc-{group}-line-swatch")),
+                    Hsla::from(rgb(current)),
+                )
+                .tooltip(format!("#{current:06X}"))
+                .on_click(move |window, cx| toggle(window, cx))
             },
             move |close, _, _| {
                 let swatches = LINES.map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
                 let this = this.clone();
-                ColorPalette::new("doc-para-line", swatches.clone())
-                    .columns(5)
-                    .selected(rgb(current))
-                    .on_change(move |color, window, cx| {
-                        if let Some(at) = swatches.iter().position(|(_, swatch)| *swatch == color) {
-                            close(window, cx);
-                            this.update(cx, |props, cx| {
-                                props.border_line.color = LINES[at];
-                                cx.notify();
-                            })
-                            .ok();
-                        }
-                    })
+                ColorPalette::new(
+                    SharedString::from(format!("doc-{group}-line")),
+                    swatches.clone(),
+                )
+                .columns(5)
+                .selected(rgb(current))
+                .on_change(move |color, window, cx| {
+                    if let Some(at) = swatches.iter().position(|(_, swatch)| *swatch == color) {
+                        close(window, cx);
+                        this.update(cx, |props, cx| {
+                            props.border_line.color = LINES[at];
+                            cx.notify();
+                        })
+                        .ok();
+                    }
+                })
             },
         )
         .into_any_element()

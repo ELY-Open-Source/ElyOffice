@@ -318,7 +318,10 @@ impl Props {
             .row(tip("doc.props.list_levels"), self.levels_menu(cx))
             .row(tip("doc.props.tabs"), self.tabs(cx))
             .row(tip("doc.props.borders"), self.border_edges(cx))
-            .row(tip("doc.props.border_line"), self.border_line_row(cx))
+            .row(
+                tip("doc.props.border_line"),
+                self.border_line_row("para", cx),
+            )
             .row(
                 tip("doc.props.shading"),
                 palette(

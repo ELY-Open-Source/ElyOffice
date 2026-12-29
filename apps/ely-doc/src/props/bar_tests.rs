@@ -45,7 +45,7 @@ pub(crate) fn frames(shown: &mut VisualTestContext) {
 
 /// Clicks `selector` once a frame shows it; states arrive late.
 #[track_caller]
-fn click(shown: &mut VisualTestContext, selector: &'static str) {
+pub(crate) fn click(shown: &mut VisualTestContext, selector: &'static str) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     let bounds = loop {
         frames(shown);

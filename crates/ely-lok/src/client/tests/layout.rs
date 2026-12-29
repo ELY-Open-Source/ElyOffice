@@ -171,7 +171,7 @@ fn tables_edit_and_land() {
         ("table.row_split", vec!["false"]),
         ("table.split", vec!["2", "false"]),
         ("table.select", vec![]),
-        ("table.borders_all", vec![]),
+        ("table.borders", vec!["0:18:0"; 6]),
         ("table.even_columns", vec![]),
         ("table.optimal_height", vec![]),
         ("table.even_rows", vec![]),
@@ -192,11 +192,68 @@ fn tables_edit_and_land() {
     ] {
         assert!(text.contains(mark), "{mark} lands");
     }
-    run(&mut worker, &doc, "table.borders_none", &[]);
+    run(&mut worker, &doc, "table.borders", &["none"; 6]);
     run(&mut worker, &doc, "table.merge", &[]);
     run(&mut worker, &doc, "table.delete", &[]);
     let text = saved(&dir, &mut worker, &doc, "gone.fodt");
     assert!(!text.contains("<table:table "), "the table is gone");
+}
+
+/// GitHub #279: each is one undo step, and picking cells is none.
+#[test]
+fn table_cells_are_picked_aligned_and_bordered_in_one_step_each() {
+    use super::analysis::steps;
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    run(&mut worker, &doc, "table.insert", &["2", "2"]);
+    let mut seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, ".uno:CellVertTop") == Some("true")
+    });
+    let before = steps(&mut worker, &doc);
+    for id in ["table.select_row", "table.select_column", "table.select"] {
+        run(&mut worker, &doc, id, &[]);
+    }
+    assert_eq!(steps(&mut worker, &doc), before, "a selection is no edit");
+    for (at, (id, uno, mark)) in [
+        ("table.vert_center", ".uno:CellVertCenter", "middle"),
+        ("table.vert_bottom", ".uno:CellVertBottom", "bottom"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        run(&mut worker, &doc, id, &[]);
+        assert_eq!(steps(&mut worker, &doc), before + at + 1, "{id}");
+        seen = poll_until(&mut worker, &doc, &seen, HANG, |seen| {
+            state(seen, uno) == Some("true")
+        });
+        assert_eq!(state(&seen, uno), Some("true"), "{uno} lights up");
+        let text = saved(&dir, &mut worker, &doc, &format!("{mark}.fodt"));
+        assert!(
+            text.contains(&format!("style:vertical-align=\"{mark}\"")),
+            "{mark}"
+        );
+    }
+    let dashed = "2:53:16711680";
+    run(
+        &mut worker,
+        &doc,
+        "table.borders",
+        &["none", "none", dashed, dashed, dashed, "none"],
+    );
+    assert_eq!(steps(&mut worker, &doc), before + 3, "all edges at once");
+    let text = saved(&dir, &mut worker, &doc, "borders.fodt");
+    assert!(
+        text.contains("dashed #ff0000"),
+        "the line keeps its style and color"
+    );
+    assert!(
+        text.contains("fo:border-left=\"none\""),
+        "the sides are clear"
+    );
 }
 
 #[test]
