@@ -208,3 +208,40 @@ fn a_picture_dropped_while_a_cell_is_typed_keeps_the_text() {
         assert!(flat.contains("<text:p>kept</text:p>"), "{at:?}: it is lost");
     }
 }
+
+/// R31.82: X11 drops, then clicks, with no data ever given.
+#[test]
+fn a_click_after_a_drop_without_its_data_puts_nothing_in() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let mut cx = TestAppContext::single();
+    cx.executor().allow_parking();
+    cx.update(ely_gpui_component::init_for_tests);
+    let body = crate::client::tests::reading::THREE;
+    let (view, worker) = cx.update(|app| live_view_of(app, &install, "three.fodt", body));
+    let (_, vcx) = cx.add_window_view(|_, _| Page(view.clone()));
+    vcx.run_until_parked();
+    let position = vcx.update(|_, app| view.read(app).window_point((1500, 6000)));
+    let rev = vcx.update(|_, app| view.read(app).read_at().rev);
+    vcx.simulate_event(FileDropEvent::Pending { position });
+    vcx.simulate_event(FileDropEvent::Submit { position });
+    assert!(!vcx.update(|_, app| app.has_active_drag()), "none began");
+    vcx.simulate_click(position, Default::default());
+    vcx.run_until_parked();
+    let clicked = || {
+        cx.update(|app| {
+            let view = view.read(app);
+            view.settled() && view.read_at().rev > rev
+        })
+    };
+    assert!(until(&cx, clicked), "the click never landed");
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let flat = dir.path().join("flat.fodt");
+    let doc = cx.update(|app| view.read(app).read_at());
+    let mut worker = worker.lock().expect("the worker lock");
+    doc.save_as(&mut worker, &crate::file_url(&flat), "fodt")
+        .expect("saves");
+    let flat = std::fs::read_to_string(&flat).expect("reads");
+    assert_eq!(flat.matches("<draw:image").count(), 0);
+}
