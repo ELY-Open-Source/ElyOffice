@@ -5476,14 +5476,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 补修第 2 轮审查 PASS（2026-12-29），bf99c40a0 已推送到 `main`；CI 运行 52640783040，结果另记
 - [ ] R31.59 接 R31.52：`vendor/zbus` 收到未知消息类型（5 以上）时 `PrimaryHeader::read` 报错，读取连接就停下；D-Bus 规范要求忽略。只影响 Linux，本地拒绝服务
   - 完成标准：一条测试向连接先发未知类型、再发一条正常的消息，后者收得到；去掉修复即败；Linux 上 `tests/scripts/vendor-tests.sh` 过。改好后告诉 Ely-GPUI-Components 会话，它的副本同病
-- [ ] R31.60 ElyShow 只选中文本框、不在编辑时，点项目符号没有反应（编号正常）；查 R31.45 的回归时发现，以前就这样
+- [x] R31.60 ElyShow 只选中文本框、不在编辑时，点项目符号没有反应（编号正常）；查 R31.45 的回归时发现，以前就这样
   - 原因（读源码所得）：`sd/source/ui/view/drtxtob1.cxx` 的 `FN_NUM_BULLET_ON` 只在有编辑视图时转发，没有时什么也不做；编号走 `drviews2.cxx`，会改到选中的框
   - 完成标准：选中一个与多个文本框各点一次项目符号，保存后的文件里有列表，再点一次没有，各一步撤销；去掉补丁即败。要内核补丁，与第 5 批的一起编
   - 改法（补丁 0283）：LOK 下没有在编辑时，`FN_NUM_BULLET_ON` 转给 `FN_SVX_SET_BULLET`，与编号同样改到选中的框。没等第 5 批，与 0282 一起编。测试 `impress_bullets_reach_every_selected_box_in_one_step`
   - 变异（本机，2026-12-28）：单独去掉 0283 的分支，测试败在“撤销历史没有动”，已还原
-- [ ] R31.61 F9 与旧式子表里的公式（接 R31.42，末轮 `tasks/reviews/R31-h-r3.md`）
+  - 达标（2026-12-29 补勾）：审查 PASS（`tasks/reviews/R31-i-r1.md`），已推送；`ely-linux`（57d89807）整套含它的测试，`ely-lok` 921 过 0 败
+- [x] R31.61 F9 与旧式子表里的公式（接 R31.42，末轮 `tasks/reviews/R31-h-r3.md`）
   - 不改，理由（读源码所得）：审查说只有子表公式的文档按 F9 答“没有变化”是漏判。但内核更新公式时（`sw/source/core/doc/DocumentFieldsManager.cxx:622,721`）取的是同一个 `SwTable::GatherFormulas`，也只走顶层，F9 从来不重算子表里的公式；文档确实没变，这样答是如实
   - 完成标准：reviewer 核过上面的理由。子表公式不随 F9 更新是上游原有的缺陷，没有用户报告，不在这里修
+  - 达标（2026-12-29 补勾）：审查核过理由，PASS（`tasks/reviews/R31-i-r1.md`）；不改；`ely-linux`（57d89807）整套含它的测试，`ely-lok` 921 过 0 败
 - [!] R31.62 命令失败时只收回自己做的，已有的字距与跨段大小写（接 R31.45，末轮 `tasks/reviews/R31-h-r3.md`）
   - 自动更新的段落样式：字距与现值相同时，在更新样式之前就停下（补丁 0282）。测试 `a_style_that_updates_itself_keeps_out_of_the_same_spacing`
   - 开着修订跨段切换大小写：LOK 下单光标也合成一步撤销（补丁 0282）。测试 `changing_the_case_of_tracked_paragraphs_undoes_at_once`
@@ -5509,16 +5511,18 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 变异（本机，2026-12-28）：`edits` 的限定、撤销关闭的判法、超过上限的判法、编号前的读法，各去掉后对应的测试皆败，源码与库已还原
     - 实测（本机，Windows，内核到 0289，0287 已改，2026-12-28）：ElyDoc 348、ElyShow 313、ElyTable 205、`ely-lok` 915 过，皆 0 败；clippy 零告警。待办：送审第 3 轮
   - 审查末轮仍打回两处（`tasks/reviews/R31-i-r3.md`），照三轮规则标 `[!]`，余项在 R31.66
-- [ ] R31.63 ElyShow 插入一个文本框后按 Esc（或正在键入时），再点“插入文本框”没有反应；写 R31.60 的测试时查出，以前就这样
+- [x] R31.63 ElyShow 插入一个文本框后按 Esc（或正在键入时），再点“插入文本框”没有反应；写 R31.60 的测试时查出，以前就这样
   - 原因（读源码所得）：`sd/source/ui/view/drviewse.cxx` 的 `FuPermanent` 在文字工具仍在时直接返回，不看“直接插入”的参数；worker 随后报撤销历史没动
   - 改法（补丁 0284）：LOK 下带“直接插入”时先结束编辑、取消选中，再照常新建
   - 完成标准：`a_text_box_goes_in_beside_one_selected_or_edited` 过（按 Esc 后与键入中各再插一个），去掉补丁即败
   - 变异（本机，2026-12-28）：去掉 0284 的分支即败，已还原
-- [ ] R31.64 ElyTable 编辑单元格时“清除格式”后，粗体等按钮仍亮着；写 R31.62 的测试时查出，以前就这样
+  - 达标（2026-12-29 补勾）：审查 PASS（`tasks/reviews/R31-i-r1.md`），已推送；`ely-linux`（57d89807）整套含它的测试，`ely-lok` 921 过 0 败
+- [x] R31.64 ElyTable 编辑单元格时“清除格式”后，粗体等按钮仍亮着；写 R31.62 的测试时查出，以前就这样
   - 改法（补丁 0285）：LOK 下清完即让字符的各个状态重报
   - 完成标准：`a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 过（清除后粗体报 `false`，撤销报 `true`），去掉补丁即败
   - 变异（本机，2026-12-28）：去掉 0285 的重报即败，已还原
   - 审查第 1 轮打回：漏了空心字的状态，补上（补丁 0288）。测试 `clearing_a_cell_edit_reports_the_outline_gone`
+  - 达标（2026-12-29 补勾）：第 2 轮审查 PASS（`tasks/reviews/R31-i-r2.md`），已推送；`ely-linux`（57d89807）整套含它的测试，`ely-lok` 921 过 0 败
 
 - [ ] R31.65 接 R31.62（advisor 2026-12-28）：命令做没做成的判法还有两处靠替身
   - 撤销步数为 0 时 `Check::Undoable`、`Check::Offered` 报失败：由 R31.66 了结
