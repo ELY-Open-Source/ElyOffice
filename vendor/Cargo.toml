@@ -1,11 +1,10 @@
 # Tested apart: dev-dependencies stay out of the apps' lock.
 [workspace]
 resolver = "3"
-members = ["accesskit_atspi_common", "mail-parser", "pulldown-cmark", "xim-ctext", "zbus"]
+members = ["accesskit_atspi_common", "mail-parser", "pulldown-cmark", "xim-ctext"]
 
 [patch.crates-io]
 accesskit_atspi_common = { path = "accesskit_atspi_common" }
 mail-parser = { path = "mail-parser" }
 pulldown-cmark = { path = "pulldown-cmark" }
-zbus = { path = "zbus" }
 xim-ctext = { path = "xim-ctext" }
