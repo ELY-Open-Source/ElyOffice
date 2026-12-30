@@ -292,12 +292,13 @@ pub fn char_fonts(json: &str) -> io::Result<Option<[String; 2]>> {
     Ok(Some([read("western")?, read("asian")?]))
 }
 
-/// One style family: 1 character, 2 paragraph, 8 page.
+/// Family 1 character, 2 paragraph, 8 page, 32 table.
 pub fn styles(json: &str, family: &str) -> io::Result<Vec<String>> {
     let key = match family {
         "1" => "CharacterStyles",
         "2" => "ParagraphStyles",
         "8" => "PageStyles",
+        "32" => "TableStyles",
         _ => return Err(invalid(format!("no style family {family}"))),
     };
     let list = parse(json)?;

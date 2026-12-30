@@ -709,3 +709,31 @@ fn move_paragraph_and_document_jumps_work_in_writer() {
         "jumped forward to second bookmark"
     );
 }
+
+/// GitHub #291: listed, applied in one step and undone.
+#[test]
+fn a_table_style_is_listed_and_applied_in_one_step() {
+    use super::analysis::steps;
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    let json = worker.values(&doc, ".uno:StyleApply").expect("styles");
+    let listed = crate::commands::styles(&json, "32").expect("table styles");
+    assert!(listed.iter().any(|name| name == "Box List Blue"));
+    click(&mut worker, &doc, 150, 150);
+    run(&mut worker, &doc, "table.insert", &["2", "2"]);
+    let before = steps(&mut worker, &doc);
+    let blue = "table:template-name=\"Box List Blue\"";
+    run(
+        &mut worker,
+        &doc,
+        "format.style",
+        &["Box List Blue", "TableStyles"],
+    );
+    assert_eq!(steps(&mut worker, &doc), before + 1, "one step");
+    assert!(saved(&dir, &mut worker, &doc, "blue.fodt").contains(blue));
+    run(&mut worker, &doc, "edit.undo", &[]);
+    assert!(!saved(&dir, &mut worker, &doc, "undone.fodt").contains(blue));
+}

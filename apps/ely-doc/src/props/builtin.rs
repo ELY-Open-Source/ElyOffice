@@ -5,6 +5,9 @@ use gpui::{App, SharedString};
 
 mod body;
 mod parts;
+mod table;
+
+pub(super) use table::TABLE;
 
 /// Kernel, English, then each language's names.
 pub(super) type Builtin = (
@@ -482,11 +485,11 @@ pub(super) const PAGE: [Builtin; 10] = [
 ];
 #[cfg(test)]
 mod tests {
-    use super::{CHARACTER, PAGE, PARAGRAPH};
+    use super::{CHARACTER, PAGE, PARAGRAPH, TABLE};
 
     #[test]
     fn an_english_name_names_one_style() {
-        for styles in [&PARAGRAPH[..], &CHARACTER, &PAGE] {
+        for styles in [&PARAGRAPH[..], &CHARACTER, &PAGE, &TABLE] {
             for (kernel, english, ..) in styles {
                 let other = styles.iter().find(|(name, ..)| name == english);
                 assert!(other.is_none_or(|(name, ..)| name == kernel), "{english}");
@@ -496,7 +499,7 @@ mod tests {
 
     #[test]
     fn each_language_names_each_style_once() {
-        for styles in [&PARAGRAPH[..], &CHARACTER, &PAGE] {
+        for styles in [&PARAGRAPH[..], &CHARACTER, &PAGE, &TABLE] {
             let names = |pick: fn(&super::Builtin) -> &str| {
                 styles
                     .iter()

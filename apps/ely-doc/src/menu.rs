@@ -220,7 +220,10 @@ impl Docs {
             .as_ref()
             .filter(|offer| Some(offer.tab) == self.core.active())?;
         let numbered = self.numbered(cx);
-        Some(offer.host("doc-menu", menu_of(&cx.entity(), &offer.what, numbered, cx)))
+        let this = cx.entity();
+        let styles = self.props.read(cx).table_style_menu(&this, cx);
+        let menu = menu_of(&this, &offer.what, numbered, styles, cx);
+        Some(offer.host("doc-menu", menu))
     }
 
     /// Runs one menu row.
@@ -294,6 +297,7 @@ pub(crate) fn menu_of(
     this: &Entity<Docs>,
     offered: &Offered,
     numbered: Option<Numbered>,
+    styles: MenuItem,
     cx: &App,
 ) -> Menu {
     let item = |pick: Pick| {
@@ -335,7 +339,9 @@ pub(crate) fn menu_of(
         Target::Frame => menu::entries(menu, FRAME, cx, |pick| pick.on(offered), item),
         Target::Table | Target::Text => {
             let mut menu = match offered.target {
-                Target::Table => menu::entries(menu, TABLE, cx, |pick| pick.on(offered), item),
+                Target::Table => {
+                    menu::entries(menu, TABLE, cx, |pick| pick.on(offered), item).item(styles)
+                }
                 _ => menu,
             };
             menu = menu.separator().item(item(Pick::Link));
@@ -351,4 +357,4 @@ pub(crate) fn menu_of(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

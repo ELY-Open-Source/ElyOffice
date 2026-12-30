@@ -219,6 +219,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.props.first_page", "Primera página diferente"),
     ("doc.props.odd_even", "Páginas pares e impares diferentes"),
     ("doc.props.table", "Tabla"),
+    ("doc.props.table_style", "Estilo de tabla"),
     ("doc.props.rows", "Filas"),
     ("doc.props.above_row", "Insertar arriba"),
     ("doc.props.below_row", "Insertar abajo"),

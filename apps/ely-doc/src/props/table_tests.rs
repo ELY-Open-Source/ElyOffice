@@ -1,13 +1,18 @@
 //! The table group's borders and alignment, clicked (GitHub #279).
 
-use ely_gpui_component::data_display::PropertyGrid;
+use ely_gpui_component::{data_display::PropertyGrid, theme::Theme};
 use ely_office::panel::Panel as _;
 use ely_office::prelude::*;
-use gpui::{Entity, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext, Window};
+use gpui::{
+    Entity, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
+    VisualTestContext, Window,
+};
 
 use super::Props;
 use super::bar_tests::{click, typed};
 use super::tests::{panel, run};
+use crate::docs::Docs;
+use crate::menu::tests::{Host, caret, right_click};
 use crate::tests::{settle, settled, text_of, with_window, written};
 
 /// A window root that shows the table group alone.
@@ -22,15 +27,9 @@ impl Render for Shown {
     }
 }
 
-#[test]
-fn a_picked_line_waits_for_a_preset_and_alignment_lights_up() {
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let Some((docs, _)) = typed(&mut cx, dir.path(), "Table") else {
-        return eprintln!("SKIP: no LOK build");
-    };
-    let props = panel(&mut cx, &docs);
-    with_window(&mut cx, &docs, |docs, _, cx| {
+/// A table of two by two, the caret in it.
+fn insert(cx: &mut TestAppContext, docs: &Entity<Docs>) {
+    with_window(cx, docs, |docs, _, cx| {
         let over =
             crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table {
                 columns: 2.0,
@@ -39,6 +38,17 @@ fn a_picked_line_waits_for_a_preset_and_alignment_lights_up() {
             });
         docs.insert_table(2.0, 2.0, &over, cx)
     });
+}
+
+#[test]
+fn a_picked_line_waits_for_a_preset_and_alignment_lights_up() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, _)) = typed(&mut cx, dir.path(), "Table") else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    let props = panel(&mut cx, &docs);
+    insert(&mut cx, &docs);
     let is_on =
         |app: &gpui::App, uno: &str| props.read(app).state(uno, app).as_deref() == Some("true");
     settle(&cx, |app| is_on(app, ".uno:CellVertTop"));
@@ -83,4 +93,54 @@ fn a_picked_line_waits_for_a_preset_and_alignment_lights_up() {
         text.contains("style:vertical-align=\"middle\""),
         "the cell is centered"
     );
+}
+
+/// GitHub #291: picked from the context menu, then the panel.
+#[test]
+fn a_table_style_is_picked_shown_and_kept_in_a_docx() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = crate::tests::docs(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        Theme::update(cx, |theme| theme.reduced_motion = true);
+    });
+    let id = crate::tests::blank(&mut cx, &docs);
+    let props = panel(&mut cx, &docs);
+    insert(&mut cx, &docs);
+    settled(&cx, &docs);
+    let styles = cx.update(|app| props.read(app).table_styles().to_vec());
+    let blue = styles.iter().position(|name| name == "Box List Blue");
+    let next = styles[blue.expect("a built-in style") + 1].to_string();
+    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    let is = |app: &gpui::App, name: &str| {
+        props.read(app).state(".uno:TableStyle", app).as_deref() == Some(name)
+    };
+
+    let window = cx.add_window(|_, _| Host(docs.clone(), view.clone()));
+    let mut page = VisualTestContext::from_window(window.into(), &cx);
+    let cell = caret(&mut page, &view);
+    right_click(&mut page, &docs, cell, ely_lok::menu::Target::Table);
+    click(&mut page, "menu-row-Table Style");
+    click(&mut page, "menu-row-Box List Blue");
+    settle(&page, |app| is(app, "Box List Blue"));
+    settled(&page, &docs);
+
+    let (_, shown) = cx.add_window_view(|_, _| Shown(props.clone()));
+    shown.update(|window, _| window.activate_window());
+    click(shown, "doc-props-table-style");
+    // Opens on the current style; down is the next.
+    shown.simulate_keystrokes("down enter");
+    settle(shown, |app| is(app, &next));
+    settled(shown, &docs);
+
+    let path = dir.path().join("styled.docx");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
+    written(&cx, &path, None);
+    let text = text_of(&mut cx, &docs, &path);
+    assert!(text.contains("fo:background-color=\"#"), "the look is kept");
 }

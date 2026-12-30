@@ -1,12 +1,20 @@
 //! The table group: rows, columns, cells, borders, flow (DOC-07).
 
-use ely_gpui_component::{buttons::Button, data_display::PropertyGroup, theme::ControlSize};
-use ely_office::panel::{button, color_state, palette, row, send, toggle};
+use ely_gpui_component::{
+    buttons::Button,
+    data_display::PropertyGroup,
+    forms::{Choice, Select},
+    menus::{Menu, MenuItem},
+    theme::ControlSize,
+};
+use ely_office::panel::{Panel as _, button, color_state, known, palette, row, send, toggle};
 use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, div,
+    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
+    div,
 };
 
 use super::Props;
+use super::builtin::{self, TABLE};
 use crate::docs::Docs;
 
 impl Props {
@@ -20,6 +28,7 @@ impl Props {
                 .into_any_element()
         };
         PropertyGroup::new(tip("doc.props.table"))
+            .row(tip("doc.props.table_style"), self.table_style(cx))
             .row(
                 tip("doc.props.select"),
                 div()
@@ -162,6 +171,57 @@ impl Props {
                     cx,
                 )]),
             )
+    }
+
+    /// The document's table styles; empty until read.
+    pub(super) fn table_styles(&self) -> &[SharedString] {
+        self.shown.as_ref().map_or(&[], |shown| &shown.tables)
+    }
+
+    /// The table's style, picked from the document's.
+    fn table_style(&self, cx: &Context<Self>) -> AnyElement {
+        let this = cx.entity();
+        let names = self.table_styles();
+        let current = self
+            .state(".uno:TableStyle", cx)
+            .filter(|name| known(name))
+            .map(|name| SharedString::from(builtin::listed(&TABLE, &name)));
+        let mut select = Select::new(
+            "doc-props-table-style",
+            names
+                .iter()
+                .map(|name| Choice::new(name.clone(), builtin::shown(&TABLE, name, cx))),
+        )
+        .label(Docs::text(cx, "doc.props.table_style", &[]))
+        .size(ControlSize::Sm)
+        .disabled(names.is_empty())
+        .placeholder(Docs::text(cx, "doc.props.choose", &[]))
+        .on_change(move |name, _, cx| {
+            send(&this, "format.style", &[name.as_ref(), "TableStyles"], cx)
+        });
+        if let Some(name) = current {
+            select = select.selected(name);
+        }
+        div()
+            .debug_selector(|| "doc-props-table-style".into())
+            .child(select)
+            .into_any_element()
+    }
+
+    /// The table styles as a submenu of the context menu.
+    pub(crate) fn table_style_menu(&self, docs: &Entity<Docs>, cx: &App) -> MenuItem {
+        let names = self.table_styles();
+        let styles = names.iter().fold(Menu::new(), |menu, name| {
+            let (docs, name) = (docs.clone(), name.clone());
+            let label = builtin::shown(&TABLE, &name, cx);
+            menu.item(MenuItem::new(label).on_click(move |_, cx| {
+                docs.update(cx, |docs, cx| {
+                    docs.run_active("format.style", &[&name, "TableStyles"], cx)
+                })
+            }))
+        });
+        MenuItem::submenu(Docs::text(cx, "doc.props.table_style", &[]), styles)
+            .disabled(names.is_empty())
     }
 
     /// A button that runs `commands` in order.

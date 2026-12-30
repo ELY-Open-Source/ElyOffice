@@ -9,7 +9,7 @@ use crate::tests::{blank, docs, settle, settled, text_of, type_into, with_window
 use ely_office::{FindReplace, prelude::*};
 
 /// The view with the menu's host over it.
-struct Host(Entity<Docs>, Entity<LokView>);
+pub(crate) struct Host(pub(crate) Entity<Docs>, pub(crate) Entity<LokView>);
 
 impl gpui::Render for Host {
     fn render(
@@ -35,13 +35,18 @@ fn frames(cx: &mut VisualTestContext) {
 }
 
 /// The caret's middle, in window pixels.
-fn caret(cx: &mut VisualTestContext, view: &Entity<LokView>) -> Point<Pixels> {
+pub(crate) fn caret(cx: &mut VisualTestContext, view: &Entity<LokView>) -> Point<Pixels> {
     frames(cx);
     cx.update(|_, app| view.read(app).cursor_bounds().expect("a caret").center())
 }
 
 /// Right-clicks through the view and waits for the target's menu.
-fn right_click(cx: &mut VisualTestContext, docs: &Entity<Docs>, at: Point<Pixels>, target: Target) {
+pub(crate) fn right_click(
+    cx: &mut VisualTestContext,
+    docs: &Entity<Docs>,
+    at: Point<Pixels>,
+    target: Target,
+) {
     cx.update(|_, app| docs.update(app, |docs, _| docs.offer = None));
     cx.simulate_mouse_move(at, None, Modifiers::none());
     cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());

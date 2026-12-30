@@ -213,6 +213,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.props.first_page", "最初のページを別指定"),
     ("doc.props.odd_even", "奇数/偶数ページを別指定"),
     ("doc.props.table", "表"),
+    ("doc.props.table_style", "表のスタイル"),
     ("doc.props.rows", "行"),
     ("doc.props.above_row", "上に挿入"),
     ("doc.props.below_row", "下に挿入"),

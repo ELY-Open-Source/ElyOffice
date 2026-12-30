@@ -216,6 +216,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.props.first_page", "Trang đầu khác"),
     ("doc.props.odd_even", "Trang lẻ và chẵn khác nhau"),
     ("doc.props.table", "Bảng"),
+    ("doc.props.table_style", "Kiểu bảng"),
     ("doc.props.rows", "Hàng"),
     ("doc.props.above_row", "Chèn phía trên"),
     ("doc.props.below_row", "Chèn phía dưới"),

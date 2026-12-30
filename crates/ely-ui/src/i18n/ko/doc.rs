@@ -216,6 +216,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.props.first_page", "첫 페이지 다르게"),
     ("doc.props.odd_even", "홀수/짝수 페이지 다르게"),
     ("doc.props.table", "표"),
+    ("doc.props.table_style", "표 스타일"),
     ("doc.props.rows", "행"),
     ("doc.props.above_row", "위에 삽입"),
     ("doc.props.below_row", "아래에 삽입"),

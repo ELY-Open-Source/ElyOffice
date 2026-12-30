@@ -57,6 +57,7 @@ struct Shown {
     used_styles: Vec<SharedString>,
     character: Vec<SharedString>,
     pages: Vec<SharedString>,
+    tables: Vec<SharedString>,
     _observe: Subscription,
     _errors: Subscription,
 }
@@ -166,6 +167,7 @@ impl Props {
             used_styles: Vec::new(),
             character: Vec::new(),
             pages: Vec::new(),
+            tables: Vec::new(),
             _observe: observe,
             _errors: errors,
         });
@@ -243,7 +245,7 @@ impl Props {
                 } else {
                     Vec::new()
                 };
-                Ok((list("2")?, used, list("1")?, list("8")?))
+                Ok((list("2")?, used, list("1")?, list("8")?, list("32")?))
             },
             move |props: &mut Props, read, cx| {
                 // Another tab shown since: its own read follows.
@@ -255,11 +257,12 @@ impl Props {
                     return;
                 };
                 match read {
-                    Ok((paragraph, used_styles, character, pages)) => {
+                    Ok((paragraph, used_styles, character, pages, tables)) => {
                         shown.paragraph = paragraph;
                         shown.used_styles = used_styles;
                         shown.character = character;
                         shown.pages = pages;
+                        shown.tables = tables;
                         cx.notify();
                     }
                     Err(error) => {
