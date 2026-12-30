@@ -5035,9 +5035,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试：`a_file_dropped_beside_the_view_moves_no_border_left_held`，边框与手柄各一遍，不发命令；另补没有 Entered 的次序。GPUI 自己的测试 `test_a_file_drag_without_its_data_is_no_left_button` 改前败
   - 完成标准：测试在 14a15b2e 上败、改后过；视图测试、ElyShow 与 `ely-linux` 整套 0 败；过审
   - 第 2 轮审查 PASS（2026-12-30，7164cf31 与 fc2c724c）。待办：`ely-linux` 整套过后随本批推送、勾选
+  - 整套同 R31.80 的那次运行，0 败
 - [ ] R31.82 X11：文件数据在落下之后才到，下一次在正文单击会把那份文件插进去（R31.81 第 2 轮审查查出，0.1.23 就有）
   - 改法（2026-12-30，未送审）：在 `ely-gpui-pre`（2fbb8b3f6ab665bbfebe3e1e8fb06f0893dbbdcd）：落下或移出即结束这次拖动，之后才到的数据丢掉，不再开始一次没有结尾的拖动；本库的 GPUI 移到这一版
   - 完成标准：Linux 上编得过、整套 0 败；在 X11 上真拖一次，正常投放仍插入，数据迟到时下一次单击不插入；过审
+  - Linux 上编得过，整套同 R31.80 的那次运行，0 败；X11 实拖还没做
 - [ ] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
   - 改法（2026-12-29，未送审）：没设“文档”目录时，保存与导出的面板改从用户目录打开，与 ElyMail 同；只有连用户目录都没有才报 `error.no_documents`。各应用都经 `ely_office::folder`，一处改。测试 `a_new_document_starts_at_home_without_a_documents_folder`
   - 完成标准：测试过；Linux 上没有 `user-dirs.dirs` 时，新文档的保存面板真能打开
@@ -5473,6 +5475,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改法（2026-12-29，未送审）：补丁 0292 在清掉选区之前把每一处都记下，被拒后全部放回；表格里选中的单元格原本就能还原，一并补测试；按列选取的块不进不改，与 0281 同。没有照审查的第一种建议“几处选中就一律拒绝”：那样能编辑的页眉也进不去，提示却说此处不能编辑
   - 测试：`a_refused_jump_keeps_every_selection`，页眉与页脚、几处选中与单元格，各核能进与被拒两种
   - 完成标准：`ely-linux` 重编内核后整套 0 败，旧 0292 上新测试败；`share-check.sh` 过；过审
+  - `ely-linux`（8cd231a6，内核 3febcc6d，到 0292 第三版，share-check 过，2026-12-30T05:10Z）：`ely-lok` 928（5 忽略）、ElyDoc 364、ElyShow 314、`ely-ui` 186、`ely-office` 100 过，0 败；旧 0292 上新测试败，只剩一处“pick”。其余各棵内核树仍缺 0291、0292，随本批一起编。待审
 - [ ] R31.50 外部 PR #282（OmarGonD，2026-12-26T17:22Z，head 00698262，+437 −8）：图片与形状的翻转旋转、衬于文字下方、锁定比例、形状样式
   - 读过 diff（00698262），不带内核补丁。合并时要改：
     - 内核的状态表 `unoctitm.cxx` 没有登记 `LineWidth`、`FillTransparence`、`WrapThroughTransparent`、`FlipHorizontal`、`FlipVertical`、`RotateLeft`、`RotateRight`、`RotateReset`：透明度与轮廓宽度只会显示“—”，“衬于文字下方”按下不亮，旋转与翻转该灰时不灰；与 #291 的 `TableStyle` 一起登记进同一份补丁，并核 `LineWidth` 报的单位
