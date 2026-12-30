@@ -221,23 +221,3 @@ takes the cursor out of the body, so every selection is kept and put back.
      if( bSetRetVal )
          rReq.SetReturnValue(SfxBoolItem( nSlot, bRet ));
      rReq.Done();
-            }
-            bRet = rInsDoc.InsCopyOfTable( aPos, aBoxes, nullptr, bCpyTableNm, false, pTableNd->GetTable().GetTableStyleName() );
-        }
-        else
-            bRet = false;
-    }
-    else
-    {
-        bool bColSel = GetCursor_()->IsColumnSelection();
-        if( bColSel && rInsDoc.IsClipBoard() )
-            rInsDoc.SetColumnSelection( true );
-        const ExtendedSelection oSelectAll(StartsWith_() != SwCursorShell::StartsWith::None
-            ? ExtendedSelectedAll()
-            : ExtendedSelection{});
-        {
-            for(SwPaM& rPaM : GetCursor()->GetRingContainer())
-            {
-                if( !rPaM.HasMark() )
-373:    SW_DLLPUBLIC SwCursor* GetCursor( bool bMakeTableCursor = true ) const;
-966:inline Point& SwCursorShell::GetCursorDocPos() const
