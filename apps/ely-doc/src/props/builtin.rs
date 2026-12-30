@@ -5,7 +5,7 @@ use gpui::{App, SharedString};
 
 mod body;
 mod parts;
-mod table;
+pub(super) mod table;
 
 pub(super) use table::TABLE;
 
@@ -514,6 +514,19 @@ mod tests {
             assert_eq!(names(|row| row.6), styles.len(), "Vietnamese");
             assert_eq!(names(|row| row.7), styles.len(), "French");
             assert_eq!(names(|row| row.8), styles.len(), "German");
+        }
+    }
+
+    #[test]
+    fn a_tables_style_name_finds_its_list_name() {
+        for (state, list) in [
+            ("Default Table Style", "Default Style"),
+            ("Default Style", "Default Style (user)"),
+            ("Academic", "Academic"),
+            ("Invoice", "Invoice"),
+            ("Invoice (user)", "Invoice (user) (user)"),
+        ] {
+            assert_eq!(super::table::listed(state), list);
         }
     }
 

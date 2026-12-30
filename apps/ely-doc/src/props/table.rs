@@ -174,7 +174,7 @@ impl Props {
     }
 
     /// The document's table styles; empty until read.
-    pub(super) fn table_styles(&self) -> &[SharedString] {
+    fn table_styles(&self) -> &[SharedString] {
         self.shown.as_ref().map_or(&[], |shown| &shown.tables)
     }
 
@@ -185,7 +185,7 @@ impl Props {
         let current = self
             .state(".uno:TableStyle", cx)
             .filter(|name| known(name))
-            .map(|name| SharedString::from(builtin::listed(&TABLE, &name)));
+            .map(|name| SharedString::from(builtin::table::listed(&name)));
         let mut select = Select::new(
             "doc-props-table-style",
             names

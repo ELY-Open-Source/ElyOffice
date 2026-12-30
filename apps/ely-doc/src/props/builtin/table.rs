@@ -1,17 +1,17 @@
 //! Table styles, named as in LibreOffice.
 
-use super::Builtin;
+use super::{Builtin, USER};
 
 pub(in crate::props) const TABLE: [Builtin; 11] = [
     (
         "Default Style",
-        "Default Style",
-        "默认样式",
-        "Estilo predeterminado",
-        "標準スタイル",
-        "기본 스타일",
-        "Kiểu mặc định",
-        "Style par défaut",
+        "Default Table Style",
+        "默认表格样式",
+        "Estilo de tabla predeterminado",
+        "標準表スタイル",
+        "기본 표 스타일",
+        "Kiểu bảng mặc định",
+        "Style de tableau par défaut",
         "Standard",
     ),
     (
@@ -125,3 +125,15 @@ pub(in crate::props) const TABLE: [Builtin; 11] = [
         "Schlichte Schatten",
     ),
 ];
+
+/// The list name of a table's style, as LibreOffice's FillProgName.
+pub(in crate::props) fn listed(name: &str) -> String {
+    if let Some((kernel, ..)) = TABLE.iter().find(|(_, english, ..)| *english == name) {
+        return kernel.to_string();
+    }
+    // Tables add the suffix where paragraphs drop it.
+    if name.ends_with(USER) || TABLE.iter().any(|(kernel, ..)| *kernel == name) {
+        return format!("{name}{USER}");
+    }
+    name.to_string()
+}

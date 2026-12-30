@@ -111,9 +111,6 @@ fn a_table_style_is_picked_shown_and_kept_in_a_docx() {
     let props = panel(&mut cx, &docs);
     insert(&mut cx, &docs);
     settled(&cx, &docs);
-    let styles = cx.update(|app| props.read(app).table_styles().to_vec());
-    let blue = styles.iter().position(|name| name == "Box List Blue");
-    let next = styles[blue.expect("a built-in style") + 1].to_string();
     let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
     let is = |app: &gpui::App, name: &str| {
         props.read(app).state(".uno:TableStyle", app).as_deref() == Some(name)
@@ -121,20 +118,29 @@ fn a_table_style_is_picked_shown_and_kept_in_a_docx() {
 
     let window = cx.add_window(|_, _| Host(docs.clone(), view.clone()));
     let mut page = VisualTestContext::from_window(window.into(), &cx);
-    let cell = caret(&mut page, &view);
-    right_click(&mut page, &docs, cell, ely_lok::menu::Target::Table);
-    click(&mut page, "menu-row-Table Style");
-    click(&mut page, "menu-row-Box List Blue");
-    settle(&page, |app| is(app, "Box List Blue"));
-    settled(&page, &docs);
-
     let (_, shown) = cx.add_window_view(|_, _| Shown(props.clone()));
-    shown.update(|window, _| window.activate_window());
-    click(shown, "doc-props-table-style");
-    // Opens on the current style; down is the next.
-    shown.simulate_keystrokes("down enter");
-    settle(shown, |app| is(app, &next));
-    settled(shown, &docs);
+    for (row, picked, next) in [
+        (
+            "menu-row-Default Table Style",
+            "Default Table Style",
+            "Academic",
+        ),
+        ("menu-row-Box List Blue", "Box List Blue", "Box List Green"),
+    ] {
+        let cell = caret(&mut page, &view);
+        right_click(&mut page, &docs, cell, ely_lok::menu::Target::Table);
+        click(&mut page, "menu-row-Table Style");
+        click(&mut page, row);
+        settle(&page, |app| is(app, picked));
+        settled(&page, &docs);
+
+        shown.update(|window, _| window.activate_window());
+        click(shown, "doc-props-table-style");
+        // Opens on the current style; down is the next.
+        shown.simulate_keystrokes("down enter");
+        settle(shown, |app| is(app, next));
+        settled(shown, &docs);
+    }
 
     let path = dir.path().join("styled.docx");
     with_window(&mut cx, &docs, |docs, window, cx| {
@@ -142,5 +148,8 @@ fn a_table_style_is_picked_shown_and_kept_in_a_docx() {
     });
     written(&cx, &path, None);
     let text = text_of(&mut cx, &docs, &path);
-    assert!(text.contains("fo:background-color=\"#"), "the look is kept");
+    assert!(
+        text.contains("fo:background-color=\"#009353\""),
+        "it is green"
+    );
 }

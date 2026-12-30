@@ -14,7 +14,7 @@ fails leaves the cursor where it was.
      return false;
  }
 +
-+// Ely: opens the page's header or footer; whether the cursor is in.
++// Ely: opens and enters the part; whether it got in.
 +bool EnterHeaderOrFooter(SwWrtShell& rSh, bool bHeader)
 +{
 +    const auto IsIn = [&rSh, bHeader] {
