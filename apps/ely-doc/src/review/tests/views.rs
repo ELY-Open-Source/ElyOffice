@@ -323,25 +323,21 @@ fn the_markup_switch_strikes_deletions_in_place_or_takes_them_out() {
         "the choice is kept"
     );
     // A document opened later follows the choice.
+    let first = cx.update(|app| docs.read(app).core.active());
     blank(&mut cx, &docs);
     let later = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
     settle(&cx, |app| hide(&later, app).as_deref() == Some("false"));
-    let followed = cx.update(|app| {
-        review
-            .read(app)
-            .shown
-            .as_ref()
-            .expect("a shown tab")
-            .view
-            .clone()
-    });
     cx.update(|app| review.update(app, |review, cx| review.strike_inline(false, cx)));
-    settle(&cx, |app| hide(&followed, app).as_deref() == Some("true"));
-    assert_eq!(
-        cx.update(|app| review.read(app).changes.len()),
-        1,
-        "the deletion stays listed"
-    );
+    settle(&cx, |app| hide(&later, app).as_deref() == Some("true"));
+    // The panel comes back to the first with its tab.
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.core.set_active(first);
+            cx.notify();
+        })
+    });
+    settle(&cx, |app| hide(&view, app).as_deref() == Some("true"));
+    settle(&cx, |app| review.read(app).changes.len() == 1);
     assert_eq!(
         body(&mut cx, &docs, &doc),
         ["Start"],

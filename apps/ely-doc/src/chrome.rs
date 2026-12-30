@@ -125,21 +125,27 @@ impl Docs {
         Some(self.navigator.clone().into())
     }
 
+    /// The review panel follows the active tab.
+    pub(crate) fn show_review(&mut self, cx: &mut Context<Self>) {
+        let shown = self
+            .active_tab()
+            .map(|tab| (tab.view.clone(), tab.doc.clone(), tab.work.clone()));
+        let tab = (shown.as_ref()).map(|(view, doc, work)| (view, doc, work.as_path()));
+        self.review.update(cx, |review, cx| review.show(tab, cx));
+    }
+
     /// The right column for the active tab.
     pub(crate) fn side_view(&mut self, cx: &mut Context<Self>) -> Option<AnyView> {
         let shown = self
             .active_tab()
-            .map(|tab| (tab.view.clone(), tab.doc.clone(), tab.work.clone()));
-        let tab = shown.as_ref().map(|(view, doc, _)| (view, doc));
+            .map(|tab| (tab.view.clone(), tab.doc.clone()));
+        let tab = shown.as_ref().map(|(view, doc)| (view, doc));
         let locked = self.behind_original(cx);
         self.props.update(cx, |props, cx| {
             props.show(tab, cx);
             props.lock(locked, cx);
         });
-        let tab = shown
-            .as_ref()
-            .map(|(view, doc, work)| (view, doc, work.as_path()));
-        self.review.update(cx, |review, cx| review.show(tab, cx));
+        self.show_review(cx);
         self.cover_views(cx);
         shown.as_ref()?;
         Some(self.column.clone().into())

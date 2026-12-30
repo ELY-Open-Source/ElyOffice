@@ -1,10 +1,11 @@
-use std::{fs, thread, time::Duration};
+use std::{fs, path::Path, sync::mpsc, thread, time::Duration};
 
 use ely_gpui_component::theme::{Mix, Mode, Palette, contrast};
 use futures::channel::mpsc::UnboundedReceiver;
 
-use super::{OmarchyTheme, changes, colors::hex, load, parse};
+use super::{OmarchyTheme, changes, colors::hex, load, parse, told};
 use gpui::Hsla;
+use notify::{RecursiveMode, Watcher as _};
 
 const BUNDLED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/omarchy");
 const GENERATED: &str = include_str!("../../../tests/fixtures/omarchy-generated/tokyo-night.toml");
@@ -312,6 +313,19 @@ fn changes_sees_a_theme_swap_in_the_order_omarchy_does_it() {
     );
 }
 
+/// The next event naming `file`, and what came before it.
+fn until(events: &mpsc::Receiver<notify::Event>, file: &Path) -> Vec<notify::Event> {
+    let mut before = Vec::new();
+    loop {
+        let event = (events.recv_timeout(Duration::from_secs(60))).expect("the write is told");
+        if event.paths.iter().any(|path| path.ends_with(file)) {
+            return before;
+        }
+        before.push(event);
+    }
+}
+
+/// Two writes told in order hold the reads between them.
 #[test]
 fn reading_the_theme_is_no_change() {
     let current = tempfile::tempdir().unwrap();
@@ -319,13 +333,44 @@ fn reading_the_theme_is_no_change() {
     fs::create_dir(&theme_dir).unwrap();
     fs::write(theme_dir.join("colors.toml"), LATTE).unwrap();
     fs::write(current.path().join("theme.name"), "catppuccin-latte\n").unwrap();
-    let (_watcher, mut events) = changes(current.path()).unwrap();
-    // Setup writes may come late, once; reads would each count.
-    let quiet = (0..30).any(|_| {
-        load(current.path()).unwrap().expect("a theme");
-        !event_within(&mut events, 10)
-    });
-    assert!(quiet, "a read counted as a change");
+    let (sender, events) = mpsc::channel();
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<_>| {
+        sender.send(event.expect("an event")).ok();
+    })
+    .unwrap();
+    watcher
+        .watch(current.path(), RecursiveMode::NonRecursive)
+        .unwrap();
+
+    fs::write(current.path().join("first"), "1").unwrap();
+    until(&events, Path::new("first"));
+    load(current.path()).unwrap().expect("a theme");
+    fs::write(current.path().join("last"), "2").unwrap();
+    let told = until(&events, Path::new("last"));
+    let changed: Vec<_> = told
+        .iter()
+        .filter(|event| !event.paths.iter().any(|path| path.ends_with("first")))
+        .filter(|event| !crate::watching::only_read(&event.kind))
+        .collect();
+    assert!(
+        changed.is_empty(),
+        "a read counted as a change: {changed:?}"
+    );
+}
+
+#[test]
+fn a_read_event_tells_no_change_and_a_write_does() {
+    use notify::event::{AccessKind, AccessMode, CreateKind};
+    use notify::{Event, EventKind};
+
+    let (sender, mut receiver) = futures::channel::mpsc::unbounded();
+    let tell = told(sender);
+    tell(Ok(Event::new(EventKind::Access(AccessKind::Open(
+        AccessMode::Any,
+    )))));
+    assert!(receiver.try_recv().is_err(), "a read");
+    tell(Ok(Event::new(EventKind::Create(CreateKind::File))));
+    assert!(receiver.try_recv().is_ok(), "a new file");
 }
 
 #[test]

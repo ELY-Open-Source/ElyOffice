@@ -179,6 +179,8 @@ impl Host for Docs {
 
     fn tab_shown(&mut self, id: u64, cx: &mut Context<Self>) {
         self.follow_deletions(id, cx);
+        // The last tab's original goes before Find looks.
+        self.show_review(cx);
         self.follow_front(cx);
     }
 }

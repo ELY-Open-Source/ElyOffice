@@ -6,7 +6,7 @@ use gpui::{Entity, Focusable as _, TestAppContext};
 use super::{finder, total};
 use crate::docs::Docs;
 use crate::props::bar_tests::{frames, typed};
-use crate::tests::{settle, settled, type_into};
+use crate::tests::{blank, settle, settled, type_into};
 
 #[test]
 fn a_closed_finds_words_never_steer_the_next_one() {
@@ -110,9 +110,65 @@ fn a_find_counts_and_steps_in_the_original_while_it_shows() {
         "the document behind stays"
     );
 
+    let left = |cx: &TestAppContext| cx.update(|app| docs.read(app).back.len());
+    assert_eq!(left(&cx), 0, "Back has no place in the original");
+
     show(&mut cx, "markup");
     settle(&cx, |app| total(app, &docs) == Some(2));
     assert!(cx.update(|app| review.read(app).original_view().is_none()));
+    for at in [0, 1] {
+        let before = finder(&cx, &docs, |finder| finder.current);
+        cx.update(|app| docs.update(app, |docs, cx| docs.step(true, cx)));
+        settle(&cx, |app| {
+            let now = finder_at(app, &docs);
+            now.is_some() && now != before
+        });
+        assert_eq!(left(&cx), 1, "step {at} in the document");
+    }
+}
+
+#[test]
+fn another_tabs_original_hears_no_search() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "alpha") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let first = cx.update(|app| docs.read(app).core.active());
+    shown.update(|window, app| docs.update(app, |docs, cx| docs.open_find(false, window, cx)));
+    let query = finder(&cx, &docs, |finder| finder.query.clone());
+    cx.update(|app| query.update(app, |query, cx| query.set_text("alpha", cx)));
+    settle(&cx, |app| total(app, &docs) == Some(1));
+
+    let second = blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "alpha alpha");
+    let review = crate::review::tests::panel(&mut cx, &docs);
+    cx.update(|app| review.update(app, |review, cx| review.show_as("original", cx)));
+    settle(&cx, |app| review.read(app).original_view().is_some());
+    let original = cx.update(|app| review.read(app).original_view().expect("it shows"));
+    settle(&cx, |app| !original.read(app).pages().is_empty());
+    let asked = cx.update(|app| original.read(app).search().0);
+
+    for tab in [first, Some(second), first] {
+        cx.update(|app| {
+            docs.update(app, |docs, cx| {
+                docs.core.set_active(tab);
+                cx.notify();
+            })
+        });
+        settled(&cx, &docs);
+    }
+    settle(&cx, |app| finder_settled(app, &docs));
+    assert_eq!(cx.update(|app| original.read(app).search().0), asked);
+    assert_eq!(cx.update(|app| total(app, &docs)), Some(1));
+    cx.update(|app| docs.update(app, |docs, cx| docs.step(true, cx)));
+    settle(&cx, |app| finder_at(app, &docs) == Some(0));
+}
+
+fn finder_settled(app: &gpui::App, docs: &Entity<Docs>) -> bool {
+    let finder = docs.read(app).core.finder.as_ref();
+    finder.is_some_and(|finder| finder.pending.is_empty() && finder.queued.is_empty())
 }
 
 fn finder_at(app: &gpui::App, docs: &Entity<Docs>) -> Option<usize> {

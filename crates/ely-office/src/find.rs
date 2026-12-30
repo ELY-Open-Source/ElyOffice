@@ -528,9 +528,9 @@ pub trait Finding: Host<Engine = crate::Lok> {
         // Only a hit moved the cursor, so only it marks.
         if asked == Some(Asked::Step)
             && !found.is_empty()
+            && let Some(from) = from.flatten()
             && let Some(finder) = self.core_mut().finder.as_mut()
             && !std::mem::replace(&mut finder.left, true)
-            && let Some(from) = from.flatten()
         {
             self.search_left(from, cx);
         }

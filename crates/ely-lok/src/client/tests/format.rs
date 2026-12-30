@@ -497,11 +497,12 @@ fn a_long_paragraph_of_styles_answers_its_state_at_once() {
     for _ in 0..40 {
         let started = std::time::Instant::now();
         worker.values(&doc, asked).expect("the state");
-        took.push(started.elapsed());
+        let took_now = started.elapsed();
         // A scan per style and attribute took 400 ms.
-        if started.elapsed() < std::time::Duration::from_millis(50) {
+        if took_now < std::time::Duration::from_millis(50) {
             return;
         }
+        took.push(took_now);
     }
     panic!("16000 styled runs took {took:?}");
 }

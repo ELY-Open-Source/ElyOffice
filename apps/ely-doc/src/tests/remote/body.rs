@@ -105,6 +105,7 @@ fn the_body_reads_as_the_flat_copy_does_and_the_cursor_stays() {
         eprintln!("SKIP: no LOK build");
         return;
     };
+    cx.update(ely_gpui_component::init_for_tests);
     // Struck in place, the cursor can enter deleted text.
     cx.update(|app| ely_ui::settings::switches::set(ely_ui::settings::switches::STRUCK, true, app));
     let file = opened(

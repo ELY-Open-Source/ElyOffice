@@ -2,7 +2,7 @@ use std::{fs, io, path::Path};
 
 use anyhow::{Context, Result};
 use ely_gpui_component::theme::{Mode, Palette};
-use futures::channel::mpsc::{self, UnboundedReceiver};
+use futures::channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
 mod colors;
@@ -57,17 +57,20 @@ pub fn parse(text: &str, name: Option<String>, light_file: bool) -> Result<Omarc
 pub fn changes(current: &Path) -> Result<(RecommendedWatcher, UnboundedReceiver<()>)> {
     let (sender, receiver) = mpsc::unbounded();
     let mut watcher =
-        notify::recommended_watcher(move |event: notify::Result<notify::Event>| match event {
-            // Reads, ours included, are no change.
-            Ok(event) if crate::watching::only_read(&event.kind) => {}
-            Ok(_) => {
-                let _ = sender.unbounded_send(());
-            }
-            Err(error) => log::warn!("theme: watching omarchy failed: {error}"),
-        })
-        .context("cannot start the file watcher")?;
+        notify::recommended_watcher(told(sender)).context("cannot start the file watcher")?;
     watcher
         .watch(current, RecursiveMode::NonRecursive)
         .with_context(|| format!("cannot watch {}", current.display()))?;
     Ok((watcher, receiver))
+}
+
+/// Passes on each change; reads, ours included, are none.
+fn told(sender: UnboundedSender<()>) -> impl Fn(notify::Result<notify::Event>) {
+    move |event| match event {
+        Ok(event) if crate::watching::only_read(&event.kind) => {}
+        Ok(_) => {
+            let _ = sender.unbounded_send(());
+        }
+        Err(error) => log::warn!("theme: watching omarchy failed: {error}"),
+    }
 }
