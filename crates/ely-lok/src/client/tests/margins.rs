@@ -536,3 +536,80 @@ fn one_undo_in_an_existing_footer_takes_back_only_the_fields() {
         "the old footer, no field: {first}"
     );
 }
+
+/// GitHub #290: a different first page has its own parts.
+#[test]
+fn a_new_header_or_footer_opens_on_the_cursors_own_page() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    for (jump, new, there) in [
+        ("header.go", "header", "footer"),
+        ("footer.go", "footer", "header"),
+    ] {
+        let parts = format!(
+            "<style:{there}><text:p>Rest</text:p></style:{there}>\
+             <style:{there}-first><text:p>First</text:p></style:{there}-first>"
+        );
+        let body = TWO_STYLES_FODT
+            .replace(
+                "<style:footer><text:p>Internal</text:p></style:footer>",
+                &parts,
+            )
+            .replace(
+                "style:master-page-name=\"Second\"/>",
+                "><style:paragraph-properties fo:break-before=\"page\"/></style:style>",
+            );
+        assert!(body.contains("break-before") && body.contains("-first>"));
+        let (dir, mut worker, doc) = open(&body);
+        worker.post_key(&doc, 0, 0x2000 | 1028).expect("ctrl home");
+        worker.run(&doc, jump, &[]).expect("it opens and enters");
+        for ch in "Mine".chars() {
+            worker.post_key(&doc, ch as u32, 0).expect("type");
+        }
+        let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+        let part = |tag: &str| {
+            let (_, rest) = xml
+                .split_once(&format!("<style:{tag}>"))
+                .unwrap_or_default();
+            rest.split(&format!("</style:{tag}>"))
+                .next()
+                .unwrap_or_default()
+        };
+        let first = part(&format!("{new}-first"));
+        assert!(first.contains("Mine"), "{jump}: {xml}");
+        assert!(!part(new).contains("Mine"), "{jump}: the other pages");
+        assert_eq!(
+            paragraphs(&xml[xml.find("<office:body>").expect("a body")..]),
+            ["one", "two"],
+            "{jump}: the body"
+        );
+    }
+}
+
+/// Web layout has neither; the refusal changes nothing.
+#[test]
+fn a_part_with_no_place_is_refused_and_leaves_the_redo() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    for jump in ["header.go", "footer.go"] {
+        let (dir, mut worker, doc) =
+            open_one_undo("in.html", "<html><body><p>one</p></body></html>");
+        worker.post_key(&doc, 'x' as u32, 535).expect("a typed x");
+        worker.run(&doc, "edit.undo", &[]).expect("the x goes");
+        let refused = worker.run(&doc, jump, &[]).expect_err("no place for it");
+        assert!(crate::is_nothing(&refused), "{jump}: {refused}");
+        worker
+            .run(&doc, "edit.redo", &[])
+            .expect("the x comes back");
+        poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+        let out = dir.path().join("out.html");
+        doc.save_as(&mut worker, &crate::file_url(&out), "html")
+            .expect("saves html");
+        let html = std::fs::read_to_string(&out).expect("the save reads");
+        assert!(html.contains("xone"), "{jump}: {html}");
+    }
+}

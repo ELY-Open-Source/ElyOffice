@@ -5439,6 +5439,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 合入时改了（2026-12-29，未推送）：“编辑页眉”“编辑页脚”各是一条命令、一步撤销，没有就先建再进去；光标没进去时提示。内核原先只有页脚会自动建（0223），页眉跳到页首；新补丁 0292 让两者走同一段，并报出光标在不在里面
   - 自动调整列宽按 `Changed` 算：内容本就放得下时不动，不算出错；插入菜单的“表格工具”按内核状态变灰；PR 的九个处理函数并成一个绑定；文案由 writer 定稿，法语、日语、越南语与自动调整的两条改过
   - 测试：`text_turns_into_a_table_and_typing_lands_in_header_and_footer`、`a_table_splits_and_turns_back_into_text_from_the_menu`（真派发菜单动作，存 DOCX，分别核页眉、页脚与正文）、`a_table_converts_fits_and_splits_in_one_step_each`、`a_jump_opens_a_header_or_footer_and_goes_in`；“原稿”下不改并在 `review/tests/views.rs`。没有 0292 时页眉的两条都败
+  - 第 1 轮审查打回三处（2026-12-29），已改：不带参数的跳转，内核不论返回什么都算成功，进不去的改为先不记撤销地试，确认不行就报没做、文档原样，提示随之改写；“首页不同”时新建后落进普通页的那一份，改为回到原页再进它自己的那一份，页脚的“页码 / 总数”走同一段；“原稿”在前时两项也变灰。测试加 `a_new_header_or_footer_opens_on_the_cursors_own_page`、`a_part_with_no_place_is_refused_and_leaves_the_redo`，拆分表格补核一步撤销
 - [ ] R31.50 外部 PR #282（OmarGonD，2026-12-26T17:22Z，head 00698262，+437 −8）：图片与形状的翻转旋转、衬于文字下方、锁定比例、形状样式
   - 读过 diff（00698262），不带内核补丁。合并时要改：
     - 内核的状态表 `unoctitm.cxx` 没有登记 `LineWidth`、`FillTransparence`、`WrapThroughTransparent`、`FlipHorizontal`、`FlipVertical`、`RotateLeft`、`RotateRight`、`RotateReset`：透明度与轮廓宽度只会显示“—”，“衬于文字下方”按下不亮，旋转与翻转该灰时不灰；与 #291 的 `TableStyle` 一起登记进同一份补丁，并核 `LineWidth` 报的单位

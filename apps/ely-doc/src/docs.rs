@@ -209,7 +209,7 @@ pub(crate) fn menus(
                 ely_ui::commands::right_panel_item(cx),
             ]),
         ),
-        crate::insert::menu(tables, cx),
+        crate::insert::menu(tables, pages, cx),
         crate::format::menu(pages, cx),
         crate::review::menu(pages, spell, cx),
         crate::merge::menu(back, cx),

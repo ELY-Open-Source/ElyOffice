@@ -4,57 +4,154 @@ Subject: Writer LOK: Jump to Header opens a header and says if it got in
 .uno:JumpToFooter turns on a missing footer in LOK (0223), but
 .uno:JumpToHeader went to the start of the page instead, so what was typed
 next landed in the body. Both now open the part when the cursor's page style
-has none, go into it, and report whether the cursor is there; a jump that
-fails leaves the cursor where it was.
+has none and go into the one its own page shows: with a different first page,
+opening alone left the cursor in the part of the other pages. One that cannot
+be entered, as in web layout or when protected, is tried first without undo
+(0223) and then reported as not done, the document as it was.
 
 --- a/sw/source/uibase/shells/txtcrsr.cxx
 +++ b/sw/source/uibase/shells/txtcrsr.cxx
-@@ -203,6 +203,24 @@
-     rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
-     return false;
- }
-+
-+// Ely: opens and enters the part; whether it got in.
-+bool EnterHeaderOrFooter(SwWrtShell& rSh, bool bHeader)
+@@ -124,11 +124,37 @@
+ 
+ namespace
+ {
+-// Ely: tries the footer, recording no undo, moving no view.
+-bool FooterCanBeEntered(SwWrtShell& rSh)
++bool IsInPart(const SwWrtShell& rSh, bool bHeader)
 +{
-+    const auto IsIn = [&rSh, bHeader] {
-+        return bool((bHeader ? FrameTypeFlags::HEADER : FrameTypeFlags::FOOTER)
-+                    & rSh.GetFrameType(nullptr, false));
-+    };
-+    if (IsIn())
-+        return true;
-+    const SwPageDesc& rDesc = rSh.GetPageDesc(rSh.GetCurPageDesc());
-+    const SwFrameFormat& rMaster = rDesc.GetMaster();
-+    const bool bOn = bHeader ? rMaster.GetHeader().IsActive() : rMaster.GetFooter().IsActive();
-+    const bool bMoved = bHeader ? rSh.GotoHeaderText() : rSh.GotoFooterText();
-+    if (!bMoved && !bOn)
-+        rSh.ChangeHeaderOrFooter(rDesc.GetName(), bHeader, true, false);
-+    return IsIn();
++    return bool((bHeader ? FrameTypeFlags::HEADER : FrameTypeFlags::FOOTER)
++                & rSh.GetFrameType(nullptr, false));
 +}
++
++bool HasPart(const SwWrtShell& rSh, bool bHeader)
++{
++    const SwFrameFormat& rMaster = rSh.GetPageDesc(rSh.GetCurPageDesc()).GetMaster();
++    return bHeader ? rMaster.GetHeader().IsActive() : rMaster.GetFooter().IsActive();
++}
++
++// Ely: the page's own header or footer, opened if missing.
++bool GoIntoPart(SwWrtShell& rSh, bool bHeader)
++{
++    if (!HasPart(rSh, bHeader))
++    {
++        // Opening goes to the style's first such page: come back.
++        rSh.Push();
++        rSh.ChangeHeaderOrFooter(rSh.GetPageDesc(rSh.GetCurPageDesc()).GetName(), bHeader, true,
++                                 false);
++        rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
++    }
++    return (bHeader ? rSh.GotoHeaderText() : rSh.GotoFooterText()) && IsInPart(rSh, bHeader);
++}
++
++// Ely: tries the part, recording no undo, moving no view.
++bool PartCanBeEntered(SwWrtShell& rSh, bool bHeader)
+ {
+     const SwPageDesc& rPage = rSh.GetPageDesc(rSh.GetCurPageDesc());
+-    const bool bNew = !rPage.GetMaster().GetFooter().IsActive();
++    const bool bNew = !HasPart(rSh, bHeader);
+     const UIName aStyle = rPage.GetName();
+     const bool bModified = rSh.IsModified();
+     const bool bLocked = rSh.IsViewLocked();
+@@ -137,16 +163,12 @@
+     {
+         ::sw::UndoGuard const aGuard(rSh.GetIDocumentUndoRedo());
+         rSh.Push();
+-        if (bNew)
+-            rSh.ChangeHeaderOrFooter(aStyle, false, true, false);
+-        bOk = rSh.GotoFooterText()
+-              && bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false))
+-              && !rSh.HasReadonlySel();
++        bOk = GoIntoPart(rSh, bHeader) && !rSh.HasReadonlySel();
+         if (rSh.IsHeaderFooterEdit())
+             rSh.ToggleHeaderFooterEdit();
+         rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
+         if (bNew)
+-            rSh.ChangeHeaderOrFooter(aStyle, false, false, false);
++            rSh.ChangeHeaderOrFooter(aStyle, bHeader, false, false);
+     }
+     if (bNew && !bModified)
+         rSh.ResetModified();
+@@ -154,6 +176,20 @@
+     return bOk;
  }
  
- void SwTextShell::ExecMove(SfxRequest &rReq)
-@@ -485,6 +503,11 @@
++// Ely: into the page's header or footer; false changes nothing.
++bool JumpIntoPart(SwWrtShell& rSh, bool bHeader)
++{
++    if (IsInPart(rSh, bHeader))
++    {
++        rSh.MoveCursor();
++        return true;
++    }
++    if (rSh.GetView().GetDocShell()->IsReadOnly() || !PartCanBeEntered(rSh, bHeader))
++        return false;
++    rSh.MoveCursor();
++    return GoIntoPart(rSh, bHeader);
++}
++
+ // Ely: footer "3 / 12" as one undo step.
+ bool PageOfCountInFooter(SwWrtShell& rSh)
+ {
+@@ -163,23 +199,15 @@
+         return false;
+     }
+     rSh.MoveCursor();
+-    const bool bInFooter = bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false));
+-    if (bInFooter ? rSh.HasReadonlySel() : !FooterCanBeEntered(rSh))
++    const bool bInFooter = IsInPart(rSh, false);
++    if (bInFooter ? rSh.HasReadonlySel() : !PartCanBeEntered(rSh, false))
+     {
+         SAL_WARN("sw.ui", "Ely: footer cannot be entered, page of count refused");
+         return false;
+     }
+     rSh.Push();
+     rSh.StartUndo(SwUndoId::INSERT);
+-    bool bIn = bInFooter;
+-    if (!bIn)
+-    {
+-        const SwPageDesc& rDesc = rSh.GetPageDesc(rSh.GetCurPageDesc());
+-        if (!rDesc.GetMaster().GetFooter().IsActive())
+-            rSh.ChangeHeaderOrFooter(rDesc.GetName(), false, true, false);
+-        bIn = rSh.GotoFooterText()
+-              && bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false));
+-    }
++    const bool bIn = bInFooter || GoIntoPart(rSh, false);
+     if (bIn)
+     {
+         SwFieldMgr aMgr(&rSh);
+@@ -425,6 +453,7 @@
+     rSh.addCurrentPosition();
+     const sal_uInt16 nSlot = rReq.GetSlot();
+     bool bSetRetVal = true, bRet = true;
++    bool bElyRefused = false;
+     const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
+     const bool bElyJump = comphelper::LibreOfficeKit::isActive() && lcl_ElyJumps(nSlot);
+     // Ely: several selections stay, and nothing jumps.
+@@ -484,6 +513,13 @@
+             bRet = rSh.GotoPrevFootnoteAnchor();
              break;
          case FN_TO_HEADER:
-             rSh.MoveCursor();
++            // Ely: in LOK, one it cannot enter is not done.
 +            if (comphelper::LibreOfficeKit::isActive())
 +            {
-+                bRet = EnterHeaderOrFooter(rSh, true);
++                bRet = JumpIntoPart(rSh, true);
++                bElyRefused = !bRet;
 +                break;
 +            }
+             rSh.MoveCursor();
              if ( FrameTypeFlags::HEADER & rSh.GetFrameType(nullptr,false) )
                  rSh.SttPg();
-             else
-@@ -505,23 +528,16 @@
+@@ -504,24 +540,18 @@
+                 bRet = PageOfCountInFooter(rSh);
                  break;
              }
-             rSh.MoveCursor();
 +            if (comphelper::LibreOfficeKit::isActive())
 +            {
-+                bRet = EnterHeaderOrFooter(rSh, false);
++                bRet = JumpIntoPart(rSh, false);
++                bElyRefused = !bRet;
 +                break;
 +            }
+             rSh.MoveCursor();
              if ( FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr,false) )
 -            {
 -                // Ely: in LOK, a cursor already in the footer stays.
@@ -76,3 +173,16 @@ fails leaves the cursor where it was.
                  if ( !bMoved )
                      rSh.EndPg();
              }
+@@ -596,6 +626,12 @@
+             rReq.Ignore();
+             return;
+         }
++    }
++
++    if (bElyRefused)
++    {
++        rReq.Ignore();
++        return;
+     }
+ 
+     if( bSetRetVal )

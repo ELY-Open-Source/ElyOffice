@@ -393,6 +393,16 @@ fn nothing_edits_the_document_under_its_original() {
     let (undo, pages, .., shows, tables) = cx.update(|app| docs.read(app).menu_now(app));
     assert_eq!((undo, pages, shows), ((false, false), false, true));
     assert_eq!(tables, Default::default(), "nothing to convert");
+    let greyed = |app: &gpui::App, key: &str| {
+        let label = Docs::text(app, key, &[]);
+        let menus = crate::docs::menus(docs.read(app).menu_now(app), app);
+        menus.into_iter().flat_map(|menu| menu.items).any(|item| {
+            matches!(item, gpui::MenuItem::Action { name, disabled: true, .. } if name == label)
+        })
+    };
+    for key in ["doc.insert.edit_header", "doc.insert.edit_footer"] {
+        assert!(cx.update(|app| greyed(app, key)), "{key} is off");
+    }
     let edited = cx.update(|app| view.read(app).edited());
     shown.dispatch_action(crate::insert::EditHeader);
     shown.dispatch_action(crate::insert::SplitTable);

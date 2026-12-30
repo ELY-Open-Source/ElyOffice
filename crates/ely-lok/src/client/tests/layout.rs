@@ -811,7 +811,9 @@ fn a_table_converts_fits_and_splits_in_one_step_each() {
     pause(&mut worker, &doc);
     worker.post_key(&doc, 0, 1024).expect("down a row");
     pause(&mut worker, &doc);
+    let before = steps(&mut worker, &doc);
     run(&mut worker, &doc, "table.split_table", &["3"]);
+    assert_eq!(steps(&mut worker, &doc), before + 1, "a split is one step");
     let flat = saved(&dir, &mut worker, &doc, "split.fodt");
     assert_eq!(flat.matches("<table:table ").count(), 2, "two tables");
 }

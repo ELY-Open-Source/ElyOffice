@@ -91,7 +91,7 @@ fn table_tools(tables: Tables, cx: &App) -> Menu {
 }
 
 /// ElyDoc's Insert menu, after File.
-pub fn menu(tables: Tables, cx: &App) -> Menu {
+pub fn menu(tables: Tables, pages: bool, cx: &App) -> Menu {
     let label = |key: &str| Docs::text(cx, key, &[]);
     let fields = Menu::new(label("doc.insert.fields")).items([
         MenuItem::action(label("doc.insert.date"), InsertDate),
@@ -115,8 +115,8 @@ pub fn menu(tables: Tables, cx: &App) -> Menu {
         MenuItem::action(label("doc.insert.column_break"), InsertColumnBreak),
         MenuItem::action(label("doc.insert.section_break"), InsertSectionBreak),
         MenuItem::separator(),
-        MenuItem::action(label("doc.insert.edit_header"), EditHeader),
-        MenuItem::action(label("doc.insert.edit_footer"), EditFooter),
+        MenuItem::action(label("doc.insert.edit_header"), EditHeader).disabled(!pages),
+        MenuItem::action(label("doc.insert.edit_footer"), EditFooter).disabled(!pages),
         MenuItem::action(label("doc.insert.page_number"), InsertPageNumber),
         MenuItem::action(label("doc.insert.page_count"), InsertPageCount),
         MenuItem::action(label("doc.insert.page_of_count"), InsertPageOfCount),
@@ -254,8 +254,7 @@ impl Docs {
                 Err(error) if ely_lok::is_nothing(&error) => Ok(false),
                 done => done.map(|()| true),
             },
-            // It may have opened a part.
-            Result::is_ok,
+            |entered| matches!(entered, Ok(true)),
             move |docs, entered, _, cx| match entered {
                 Ok(true) => {}
                 Ok(false) => {
@@ -599,7 +598,7 @@ mod tests {
     /// The Fields submenu's own actions, top to bottom.
     fn field_actions(cx: &gpui::App) -> Vec<Box<dyn gpui::Action>> {
         let name = crate::docs::Docs::text(cx, "doc.insert.fields", &[]);
-        let fields = super::menu(Default::default(), cx)
+        let fields = super::menu(Default::default(), true, cx)
             .items
             .into_iter()
             .find_map(|item| match item {
