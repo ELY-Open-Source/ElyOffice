@@ -1,6 +1,6 @@
 //! Table styles, named as in LibreOffice.
 
-use super::{Builtin, USER};
+use super::{Builtin, USER, unmarked};
 
 pub(in crate::props) const TABLE: [Builtin; 11] = [
     (
@@ -132,7 +132,7 @@ pub(in crate::props) fn listed(name: &str) -> String {
         return kernel.to_string();
     }
     // Tables add the suffix where paragraphs drop it.
-    if name.ends_with(USER) || TABLE.iter().any(|(kernel, ..)| *kernel == name) {
+    if unmarked(name) != name || TABLE.iter().any(|(kernel, ..)| *kernel == name) {
         return format!("{name}{USER}");
     }
     name.to_string()

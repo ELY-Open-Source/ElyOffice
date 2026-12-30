@@ -525,6 +525,8 @@ mod tests {
             ("Academic", "Academic"),
             ("Invoice", "Invoice"),
             ("Invoice (user)", "Invoice (user) (user)"),
+            ("甲 (user)", "甲 (user)"),
+            ("AB (user)", "AB (user) (user)"),
         ] {
             assert_eq!(super::table::listed(state), list);
         }
