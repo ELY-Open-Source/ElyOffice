@@ -87,6 +87,12 @@ fn shown(title: &str, text: &str) {
 pub fn guard(app: AppId) {
     let previous = panic::take_hook();
     panic::set_hook(Box::new(move |info| {
+        // Told first: the log may block.
+        #[cfg(target_os = "linux")]
+        if crate::graphics_lost::is(info) {
+            crate::graphics_lost::tell(app);
+            return previous(info);
+        }
         if STARTED.load(Ordering::Relaxed) {
             previous(info);
         } else {

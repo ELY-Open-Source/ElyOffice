@@ -9,6 +9,8 @@ pub mod env;
 pub mod folder;
 pub mod git;
 pub mod graphics;
+#[cfg(target_os = "linux")]
+mod graphics_lost;
 pub mod install;
 pub mod instance;
 pub mod interface_font;
