@@ -40,8 +40,8 @@ index 855712b..9afea2e 100644
 +void SwView::SelectShellPutOff()
 +{
 +    // Ely: stopped below, so a nested notice ends here.
-+    if (!m_bAttrChgNotified || !m_aTimer.IsActive() || GetDispatcher().IsLocked()
-+        || GetViewFrame().GetBindings().IsInUpdate())
++    if (m_bInDtor || m_bDying || !m_bAttrChgNotified || !m_aTimer.IsActive()
++        || GetDispatcher().IsLocked() || GetViewFrame().GetBindings().IsInUpdate())
 +        return;
 +    m_aTimer.Stop();
 +    TimeoutHdl(&m_aTimer);
