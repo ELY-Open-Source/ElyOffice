@@ -64,7 +64,7 @@ index 7e33ad0..52bc9c8 100644
  
 +void SwXTextDocument::settleViews()
 +{
-+    // Ely: no slot runs yet, so no shell in use goes.
++    // Ely: before any slot, so none loses its shell.
 +    if (SwView* pView = m_pDocShell->GetView())
 +        pView->SelectShellPutOff();
 +}
