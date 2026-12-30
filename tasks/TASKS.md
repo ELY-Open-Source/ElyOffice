@@ -5599,6 +5599,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 要做：后一条不靠静等，改成确知起监视前的写入都已送到再读；前一条不放宽上限，查能否改量与负载无关的（如扫描的次数）
   - 完成标准：两条在同样的负载下各连跑 20 次不败，去掉各自要防的毛病仍败；Mac 两套 `scripts/release-tests.sh` 退出 0
   - 2026-12-29 负载降到 12 时重跑 arm64 整套（6fac0b0d，内核 c62fcbb5）：`scripts/release-tests.sh` 退出 0，5150 过 0 败 10 忽略。Intel 那套排在后面，等空闲再起；两条测试仍要改
+  - 改法（2026-12-29，未送审）：前一条上限仍是 50 毫秒，最多问 40 次，有一次够快即过；真的逐样式扫描时每次都要约 400 毫秒，一次也过不了，空闲时本机实测 8.9 毫秒。后一条反复“读一遍、等半秒”，有一轮安静即过；迟到的旧事件只来一次，读若算改动则轮轮都有。`ely-linux` 整套同跑时前一条也败过一次（b397ebcd）
 - [ ] R31.78 `main` 的 CI 在“许可、公告与来源”一步败：RUSTSEC-2026-0741，`zvariant` 5.15.0 收到含大量小容器的 D-Bus 数据时占用内存过多，个别转换会崩溃；5.15.2 修好。只影响 Linux，数据来自本机总线
   - 做法：锁文件升 `zvariant` 到 5.15.2（连带 `zvariant_utils` 4.2.1），别的不动；`vendor/zbus` 5.19.0 照用
   - 完成标准：`scripts/deny.sh` 过；Linux 上整个工作区编得过，`ely-lok`、ElyDoc、`ely-ui` 与 `tests/scripts/vendor-tests.sh` 过；`main` 的 checks 绿
@@ -5608,6 +5609,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 做法：`vendor/zbus` 删去，改用 crates.io 的 5.19.2。副本带的两处修复上游都有了：移除接口时一并清掉空的上级（5.19.1，#1916），未知的字段码与 flag 不断开连接（5.19.1）；R31.59 的未知消息类型也在 5.19.2 修好，那条随之了结
   - 完成标准：锁文件里只有 crates.io 的 `zbus` 5.19.2；`scripts/deny.sh` 过；Linux 上整个工作区编得过，`ely-platform`、`ely-ui`、`ely-lok`、ElyDoc 与 `tests/scripts/vendor-tests.sh` 过，5.19.2 自带的测试过
   - ELYTerminal 与 Ely-GPUI-Components 的副本同样要换
+  - 审查 PASS（2026-12-29，dfd21bd4）。`ely-linux`（合进本地 main 的 b397ebcd）：整个工作区编得过；ElyDoc 360、`ely-office` 100、`ely-platform`、`ely-ui` 185 过；`ely-lok` 918 过 1 败，是 R31.77 那条限时的；`vendor-tests.sh` 过；5.19.2 自带的单测与 basic、builder_message_stream、connection_closed、issues 四组过，e2e 要 `zbus_xml`，不在发布包里，没跑
 
 - [!] R31.71 接 R31.69：改掉上面四处。周五 2027-01-01 12:00 冻结之前做完
   - 完成标准：四种情形各写一例，照文字走得出唯一的做法；过审

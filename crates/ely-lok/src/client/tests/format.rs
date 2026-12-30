@@ -492,19 +492,18 @@ fn a_long_paragraph_of_styles_answers_its_state_at_once() {
         .expect("select all");
     let asked = ".uno:CommandStates?commands=.uno:FontHeight";
     worker.values(&doc, asked).expect("the state");
-    let fastest = (0..3)
-        .map(|_| {
-            let started = std::time::Instant::now();
-            worker.values(&doc, asked).expect("the state");
-            started.elapsed()
-        })
-        .min()
-        .expect("three asks");
-    // A scan per style and attribute took 400 ms.
-    assert!(
-        fastest < std::time::Duration::from_millis(50),
-        "16000 styled runs took {fastest:?}"
-    );
+    let mut took = Vec::new();
+    // Load delays an ask; a scan slows every one.
+    for _ in 0..40 {
+        let started = std::time::Instant::now();
+        worker.values(&doc, asked).expect("the state");
+        took.push(started.elapsed());
+        // A scan per style and attribute took 400 ms.
+        if started.elapsed() < std::time::Duration::from_millis(50) {
+            return;
+        }
+    }
+    panic!("16000 styled runs took {took:?}");
 }
 
 /// #251: the format panel's states come with the load.
