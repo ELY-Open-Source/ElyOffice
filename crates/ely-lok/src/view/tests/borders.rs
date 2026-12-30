@@ -400,3 +400,53 @@ fn a_still_click_beside_a_border_sends_nothing() {
         "a still click sends no command"
     );
 }
+
+/// A window that lost the mouse sends no release.
+#[test]
+fn a_press_forgets_a_handle_or_border_never_let_go() {
+    let Some(install) = crate::client::tests::install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let mut cx = TestAppContext::single();
+    cx.update(ely_gpui_component::init_for_tests);
+    let (view, _) = cx.update(|app| live_view_of(app, &install, "table.fodt", TABLE));
+    let (_, vcx) = cx.add_window_view(|_, _| Narrow(view.clone()));
+    vcx.run_until_parked();
+    let (on, text) = vcx.update(|_, app| {
+        view.update(app, |view, cx| {
+            let table = borders_read(view);
+            cx.notify();
+            let (left, top) = (table.columns.offset, table.rows.offset);
+            let line = left + table.columns.inner[0].position;
+            let on = view.window_point((line, top + 100));
+            (on, view.window_point((left + line / 2, top + 100)))
+        })
+    });
+    vcx.run_until_parked();
+    let held = |vcx: &mut gpui::VisualTestContext| {
+        vcx.update(|_, app| {
+            let view = view.read(app);
+            (view.holds_border(), view.grip.is_some(), view.sent())
+        })
+    };
+    let handle = super::super::handles::Grip {
+        at: 0,
+        from: (0, 0),
+        to: (0, 0),
+    };
+    for grip in [None, Some(handle)] {
+        match grip {
+            None => vcx.simulate_mouse_down(on, MouseButton::Left, Default::default()),
+            Some(_) => vcx.update(|_, app| view.update(app, |view, _| view.grip = grip)),
+        }
+        let (border, handle, sent) = held(vcx);
+        assert!(border || handle, "one is held");
+        vcx.simulate_mouse_down(text, MouseButton::Left, Default::default());
+        let (border, handle, down) = held(vcx);
+        assert!(!border && !handle, "the new press lets go");
+        vcx.simulate_mouse_up(text, MouseButton::Left, Default::default());
+        assert!(down > sent, "the press reaches the kernel");
+        assert!(held(vcx).2 > down, "and its release");
+    }
+}

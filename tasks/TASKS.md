@@ -5022,6 +5022,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.19 接 R30.58：ElyMark 可视模式，正在编辑的块滚出去再滚回来，键入不再进正文
   - 根因在组件库的可视编辑器：列表不再画滚出视野的块，它的输入框失去焦点，块随之关掉。组件库 T163 已改（正在编辑的块滚出去仍画着），新测试改前败、改后过。待办：组件库合并后移 pin，在 ElyMark 里核一遍
 - [ ] R31.20 接 R30.52：左键松开丢失后，旧的手柄、搬动与表格边框还留着
+  - 改法（2026-12-29，未送审）：左键按下时先忘掉没松开的上一次，除原有的拖选外，连手柄、搬动的对象与表格边框一起清掉，不发命令。测试 `a_press_forgets_a_handle_or_border_never_let_go`（改前败）与 `a_dragged_object_follows_snaps_and_lands_where_dropped` 的末段（去掉清理即败）。本机：视图测试 225、ElyShow 搬动 5 过
 - [ ] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
   - 改法（2026-12-29，未送审）：没设“文档”目录时，保存与导出的面板改从用户目录打开，与 ElyMail 同；只有连用户目录都没有才报 `error.no_documents`。各应用都经 `ely_office::folder`，一处改。测试 `a_new_document_starts_at_home_without_a_documents_folder`
   - 完成标准：测试过；Linux 上没有 `user-dirs.dirs` 时，新文档的保存面板真能打开
@@ -5451,6 +5452,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮审查打回三处（2026-12-29），已改：不带参数的跳转，内核不论返回什么都算成功，进不去的改为先不记撤销地试，确认不行就报没做、文档原样，提示随之改写；“首页不同”时新建后落进普通页的那一份，改为回到原页再进它自己的那一份，页脚的“页码 / 总数”走同一段；“原稿”在前时两项也变灰。测试加 `a_new_header_or_footer_opens_on_the_cursors_own_page`、`a_part_with_no_place_is_refused_and_leaves_the_redo`，拆分表格补核一步撤销
   - `ely-linux`（57d89807，内核 22cec5ea，到 0292）：`ely-lok` 921、ElyDoc 361、`ely-ui` 185 过，0 败；旧 0292 上两条新的 `ely-lok` 测试都败
   - 第 2 轮打回一处（2026-12-29），已改：正文里有选区时，试进页眉的光标与选区跨了两处，内核拒绝，误报不能编辑；改为先记下选区、清掉再试，不成才还原。几处同时选中时，不成只还原最后一处。测试加 `a_selection_in_the_body_does_not_keep_a_jump_out`
+  - `ely-linux`（b28e3577，到 0292 新版的内核，share-check 过）：`ely-lok` 922、ElyDoc 362、`ely-office` 100、`ely-ui` 185 过，0 败；旧 0292 上选区那条新测试败
 - [ ] R31.50 外部 PR #282（OmarGonD，2026-12-26T17:22Z，head 00698262，+437 −8）：图片与形状的翻转旋转、衬于文字下方、锁定比例、形状样式
   - 读过 diff（00698262），不带内核补丁。合并时要改：
     - 内核的状态表 `unoctitm.cxx` 没有登记 `LineWidth`、`FillTransparence`、`WrapThroughTransparent`、`FlipHorizontal`、`FlipVertical`、`RotateLeft`、`RotateRight`、`RotateReset`：透明度与轮廓宽度只会显示“—”，“衬于文字下方”按下不亮，旋转与翻转该灰时不灰；与 #291 的 `TableStyle` 一起登记进同一份补丁，并核 `LineWidth` 报的单位
@@ -5461,6 +5463,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 合入时改了（2026-12-29，未推送）：状态都由已有的补丁 0279、0290 报出，没有新补丁；翻转与“衬于文字下方”按状态亮；旋转只在选中图片时出现，形状只有翻转；锁定比例默认开，取消选中或换文档即恢复，写进 `docs/help.md`；文案由 writer 定稿
   - 测试：`a_picture_turns_flips_goes_behind_and_frees_its_ratio`、`a_shape_flips_and_takes_a_width_and_transparency_but_no_turn`（真点侧栏、真键入数字，存 DOCX 读回；还原旋转随旋转变亮变灰）、`a_picture_turns_and_flips_in_one_step_each`。本机内核没有 0290，形状那条与 `ely-lok` 的两条线宽测试败，要在 Linux 上核
   - 第 1 轮审查打回两处（2026-12-29），已改：旋转改按内核肯不肯旋转（`.uno:RotateLeft` 可用）显示，公式、图表不再被当成图片；形状的翻转内核不记状态，改用普通按钮，图片仍用开关。测试改用直角三角形核存盘后的翻转（翻转空跑即败），加 `only_a_picture_offers_turns` 与按 Esc 恢复锁定；直接换选另一对象沿用，只写进帮助，没有测试
+  - `ely-linux`（b28e3577，到 0292 新版的内核，share-check 过）：`ely-lok` 922、ElyDoc 362、`ely-office` 100、`ely-ui` 185 过，0 败
 - [x] R31.51 外部 PR #287（OmarGonD，2026-12-26T20:00Z，head ef91b528，+563 −22）：插入符号的分类、搜索、提示与最近使用
   - 读过 diff（ef91b528），不带内核补丁。合并时要改：
     - 符号的名称与提示只有英文，违反“每个应用各语言都全”；八种语言各写一份名称，搜索认界面语言的名称与英文名

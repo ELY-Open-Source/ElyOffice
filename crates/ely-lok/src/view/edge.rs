@@ -82,6 +82,8 @@ impl LokView {
             self.end_drag();
             self.edge.unsure = None;
             self.edge.still = false;
+            (self.grip, self.carry) = (None, None);
+            self.let_border_go();
         }
     }
 

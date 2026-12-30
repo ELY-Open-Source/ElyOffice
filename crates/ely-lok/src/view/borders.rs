@@ -287,6 +287,11 @@ impl LokView {
         grip.or_else(|| self.borders.held.as_ref().map(|held| held.page))
     }
 
+    /// Forgets a held border where it was.
+    pub(super) fn let_border_go(&mut self) {
+        self.borders.held = None;
+    }
+
     pub(super) fn holds_border(&self) -> bool {
         self.borders.held.is_some()
     }

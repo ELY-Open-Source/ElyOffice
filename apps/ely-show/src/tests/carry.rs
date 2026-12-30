@@ -203,6 +203,16 @@ fn a_dragged_object_follows_snaps_and_lands_where_dropped() {
     });
     assert_eq!(frame(&mut shown, &deck, b), b_now, "a click moves nothing");
     assert!(carried(&mut shown, &deck).is_none());
+    // Its release lost, a carry ends with the next press.
+    drag(&mut shown, &deck, on_b, (2_000, 1_000), Modifiers::none());
+    let empty = spot(&mut shown, &deck, (500, 500));
+    shown.simulate_mouse_down(empty, MouseButton::Left, Modifiers::none());
+    assert!(carried(&mut shown, &deck).is_none(), "nothing is carried");
+    shown.simulate_mouse_up(empty, MouseButton::Left, Modifiers::none());
+    settle(&cx, |app| {
+        objects(app, &deck).is_some_and(|o| !o.objects[b].selected)
+    });
+    assert_eq!(frame(&mut shown, &deck, b), b_now, "it stays where it was");
 }
 
 /// PAIR and a turned rectangle C.
