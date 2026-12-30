@@ -90,7 +90,9 @@ pub fn guard(app: AppId) {
         // Told first: the log may block.
         #[cfg(target_os = "linux")]
         if crate::graphics_lost::is(info) {
-            crate::graphics_lost::tell(app);
+            if let Err(error) = crate::graphics_lost::tell(app) {
+                log::error!("startup: nothing showed why graphics ended: {error:#}");
+            }
             return previous(info);
         }
         if STARTED.load(Ordering::Relaxed) {

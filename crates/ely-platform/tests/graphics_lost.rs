@@ -19,20 +19,46 @@ const DIR: &str = "ELY_GRAPHICS_LOST_DIR";
 const HEARD: &str = "Graphics stopped responding, so ElyDoc could not restore";
 
 /// Reruns `test` on a private bus, `dir` first in PATH.
-fn on_a_bus(test: &str, dir: &Path) -> String {
+fn on_a_bus(test: &str, dir: &Path) -> Command {
     let path = std::env::var("PATH").unwrap();
-    let out = Command::new("dbus-run-session")
-        .arg("--")
+    let mut run = Command::new("dbus-run-session");
+    run.arg("--")
         .arg(std::env::current_exe().unwrap())
         .args(["--exact", test, "--nocapture"])
         .env("PATH", format!("{}:{path}", dir.display()))
         .env(DIR, dir)
-        .env_remove("ELY_NO_DIALOG")
-        .output()
-        .unwrap();
-    let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        .env_remove("ELY_NO_DIALOG");
+    run
+}
+
+/// The log, once `run` ends well.
+fn ended(mut run: Command, dir: &Path) -> String {
+    let out = run.output().unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{said}");
     std::fs::read_to_string(dir.join("ely.log")).unwrap()
+}
+
+/// A zenity in `dir` that writes down what it shows.
+fn stand_in_zenity(dir: &Path) {
+    let script = "#!/bin/sh\nd=$(dirname \"$0\")\nprintf '%s\\n' \"$@\" > \"$d/new\"\nmv \"$d/new\" \"$d/said\"\n";
+    std::fs::write(dir.join("zenity"), script).unwrap();
+    let runs = std::fs::Permissions::from_mode(0o755);
+    std::fs::set_permissions(dir.join("zenity"), runs).unwrap();
+}
+
+/// What the stand-in showed, once it did.
+fn shown(dir: &Path) -> String {
+    let began = std::time::Instant::now();
+    while !dir.join("said").exists() && began.elapsed().as_secs() < 20 {
+        std::thread::yield_now();
+    }
+    let text = std::fs::read_to_string(dir.join("said")).unwrap();
+    assert!(
+        text.starts_with("--error\n") && text.contains(HEARD),
+        "{text}"
+    );
+    text
 }
 
 /// Loses the graphics in this process, logging into `dir`.
@@ -44,12 +70,17 @@ fn lose(dir: &Path) {
         .unwrap_err();
 }
 
-struct Desktop(Arc<Mutex<Vec<(String, String, i32)>>>);
+type Heard = Arc<Mutex<Vec<(String, String, i32)>>>;
+
+struct Desktop {
+    heard: Heard,
+    answers: bool,
+}
 
 #[zbus::interface(name = "org.freedesktop.Notifications")]
 impl Desktop {
     #[allow(clippy::too_many_arguments)] // the desktop's own call
-    fn notify(
+    async fn notify(
         &self,
         _name: &str,
         _replaces: u32,
@@ -60,63 +91,119 @@ impl Desktop {
         _hints: HashMap<String, OwnedValue>,
         expires: i32,
     ) -> u32 {
-        self.0.lock().unwrap().push((summary, body, expires));
+        self.heard.lock().unwrap().push((summary, body, expires));
+        if !self.answers {
+            futures::future::pending::<()>().await;
+        }
         1
     }
+}
+
+/// A desktop on this bus.
+fn desktop(answers: bool) -> (Heard, zbus::Connection) {
+    let heard = Heard::default();
+    let desktop = Desktop {
+        heard: heard.clone(),
+        answers,
+    };
+    let bus = futures::executor::block_on(async {
+        zbus::connection::Builder::session()?
+            .name("org.freedesktop.Notifications")?
+            .serve_at("/org/freedesktop/Notifications", desktop)?
+            .build()
+            .await
+    });
+    (heard, bus.unwrap())
 }
 
 #[test]
 fn the_desktop_shows_why_and_the_log_keeps_the_cause() {
     let test = "the_desktop_shows_why_and_the_log_keeps_the_cause";
     if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
-        let heard = Arc::new(Mutex::new(Vec::new()));
-        let _desktop = futures::executor::block_on(async {
-            zbus::connection::Builder::session()?
-                .name("org.freedesktop.Notifications")?
-                .serve_at("/org/freedesktop/Notifications", Desktop(heard.clone()))?
-                .build()
-                .await
-        })
-        .unwrap();
+        let (heard, _bus) = desktop(true);
         lose(&dir);
         let heard = heard.lock().unwrap();
         let [(summary, body, 0)] = heard.as_slice() else {
             panic!("{heard:?}");
         };
-        assert_eq!(summary, "ElyDoc");
-        let log = dir.join("ely.log").display().to_string();
-        assert!(body.contains(HEARD) && body.ends_with(&log), "{body}");
+        // Alone where a desktop shows no body.
+        assert!(
+            summary.ends_with("ElyDoc closed: graphics stopped responding"),
+            "{summary}"
+        );
+        assert!(body.contains(HEARD) && !body.contains("ely.log"), "{body}");
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    let log = on_a_bus(test, dir.path());
+    stand_in_zenity(dir.path());
+    let log = ended(on_a_bus(test, dir.path()), dir.path());
     assert!(log.contains("the GPU was lost"), "{log}");
     assert!(!log.contains("cannot start"), "{log}");
+    assert!(!dir.path().join("said").exists(), "one notice is enough");
 }
 
 #[test]
-fn without_a_notifier_a_dialog_of_its_own_shows_why() {
-    let test = "without_a_notifier_a_dialog_of_its_own_shows_why";
+fn without_a_notifier_a_dialog_shows_why() {
+    let test = "without_a_notifier_a_dialog_shows_why";
     if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
         return lose(&dir);
     }
-    let dir = tempfile::tempdir().unwrap();
-    let zenity = dir.path().join("zenity");
-    let said = dir.path().join("said");
-    let script = format!(
-        "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{0}.new'\nmv '{0}.new' '{0}'\n",
-        said.display()
-    );
-    std::fs::write(&zenity, script).unwrap();
-    std::fs::set_permissions(&zenity, std::fs::Permissions::from_mode(0o755)).unwrap();
-    on_a_bus(test, dir.path());
-    let began = std::time::Instant::now();
-    while !said.exists() && began.elapsed().as_secs() < 20 {
-        std::thread::yield_now();
+    let parent = tempfile::tempdir().unwrap();
+    let dir = parent.path().join("A&B <b>");
+    std::fs::create_dir(&dir).unwrap();
+    stand_in_zenity(&dir);
+    ended(on_a_bus(test, &dir), &dir);
+    let text = shown(&dir);
+    let log = dir.join("ely.log").display().to_string();
+    assert!(text.trim_end().ends_with(&log), "{text}");
+}
+
+#[test]
+fn a_notifier_that_never_answers_gives_way_to_a_dialog() {
+    let test = "a_notifier_that_never_answers_gives_way_to_a_dialog";
+    if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
+        let (heard, _bus) = desktop(false);
+        lose(&dir);
+        assert_eq!(heard.lock().unwrap().len(), 1);
+        return;
     }
-    let text = std::fs::read_to_string(&said).unwrap();
-    assert!(
-        text.starts_with("--error\n") && text.contains(HEARD),
-        "{text}"
-    );
+    let dir = tempfile::tempdir().unwrap();
+    stand_in_zenity(dir.path());
+    ended(on_a_bus(test, dir.path()), dir.path());
+    shown(dir.path());
+}
+
+#[test]
+fn a_full_stderr_keeps_neither_the_dialog_nor_the_log_back() {
+    let test = "a_full_stderr_keeps_neither_the_dialog_nor_the_log_back";
+    if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
+        // As GPUI does; the last hook blocks on stderr.
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            std::process::abort();
+        });
+        fill_stderr();
+        return lose(&dir);
+    }
+    let dir = tempfile::tempdir().unwrap();
+    stand_in_zenity(dir.path());
+    let mut run = on_a_bus(test, dir.path());
+    let mut child = run.stderr(std::process::Stdio::piped()).spawn().unwrap();
+    // Open and unread until the child ends.
+    let _unread = child.stderr.take();
+    shown(dir.path());
+    assert!(!child.wait().unwrap().success(), "it ends blocked");
+    let log = std::fs::read_to_string(dir.path().join("ely.log")).unwrap();
+    assert!(log.contains("the GPU was lost"), "{log}");
+}
+
+fn fill_stderr() {
+    // SAFETY: only this process's own stderr and its flags.
+    unsafe {
+        let flags = libc::fcntl(2, libc::F_GETFL);
+        libc::fcntl(2, libc::F_SETFL, flags | libc::O_NONBLOCK);
+        while libc::write(2, [b'x'; 4096].as_ptr().cast(), 4096) > 0 {}
+        while libc::write(2, b"x".as_ptr().cast(), 1) > 0 {}
+        libc::fcntl(2, libc::F_SETFL, flags);
+    }
 }
