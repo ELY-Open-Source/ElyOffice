@@ -661,3 +661,53 @@ fn a_selection_in_the_body_does_not_keep_a_jump_out() {
         }
     }
 }
+
+/// GitHub #290: find all's matches, or cells, stay selected too.
+#[test]
+fn a_refused_jump_keeps_every_selection() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let cell = |text: &str| format!("<table:table-cell><text:p>{text}</text:p></table:table-cell>");
+    let row = |a: &str, b: &str| {
+        let (a, b) = (cell(a), cell(b));
+        format!("<table:table-row>{a}{b}</table:table-row>")
+    };
+    let columns = "<table:table-column table:number-columns-repeated=\"2\"/>";
+    let rows = row("pick", "no") + &row("pick", "nor");
+    let table = format!("<table:table table:name=\"T\">{columns}{rows}</table:table>");
+    let words = "<text:p>pick one, pick two</text:p>";
+    let all = ["pick", "false", "1", "256", "0", "1"];
+    let guard = "<text:section text:name=\"S\" text:protected=\"true\">";
+    for (jump, tag) in [("header.go", "header"), ("footer.go", "footer")] {
+        for (open_tag, close_tag, enters) in [("", "", true), (guard, "</text:section>", false)] {
+            for (body, cells) in [(words, false), (table.as_str(), true)] {
+                let part = format!(
+                    "<style:{tag}>{open_tag}<text:p>Kept</text:p>{close_tag}</style:{tag}>"
+                );
+                let fodt = TWO_STYLES_FODT
+                    .replace("xmlns:text=", "xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=")
+                    .replace("<style:footer><text:p>Internal</text:p></style:footer>", &part)
+                    .replace("<text:p>one</text:p>", body);
+                let (_dir, mut worker, doc) = open(&fodt);
+                worker.post_key(&doc, 0, 0x2000 | 1028).expect("ctrl home");
+                if cells {
+                    // Shift with Down selects the cells of two rows.
+                    worker.post_key(&doc, 0, 1024 | 0x1000).expect("shift down");
+                } else {
+                    worker.run(&doc, "find.run", &all).expect("finds all");
+                }
+                poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+                let picked = doc.selection_text(&mut worker).expect("the selection");
+                assert_eq!(picked.matches("pick").count(), 2, "{picked}");
+                let jumped = worker.run(&doc, jump, &[]);
+                assert_eq!(jumped.is_ok(), enters, "{jump}, cells {cells}");
+                if !enters {
+                    let left = doc.selection_text(&mut worker).expect("the selection");
+                    assert_eq!(left, picked, "{jump}, cells {cells}: all stay");
+                }
+            }
+        }
+    }
+}

@@ -7,11 +7,20 @@ next landed in the body. Both now open the part when the cursor's page style
 has none and go into the one its own page shows: with a different first page,
 opening alone left the cursor in the part of the other pages. One that cannot
 be entered, as in web layout or when protected, is tried first without undo
-(0223) and then reported as not done, the document as it was.
+(0223) and then reported as not done, the document as it was. Trying one
+takes the cursor out of the body, so every selection is kept and put back.
 
 --- a/sw/source/uibase/shells/txtcrsr.cxx
 +++ b/sw/source/uibase/shells/txtcrsr.cxx
-@@ -124,11 +124,37 @@
+@@ -40,6 +40,7 @@
+ #include <edtwin.hxx>
+ #include <doc.hxx>
+ #include <docsh.hxx>
++#include <unotextrange.hxx>
+ 
+ #include <cmdid.h>
+ #include <IDocumentUndoRedo.hxx>
+@@ -124,11 +125,37 @@
  
  namespace
  {
@@ -52,7 +61,7 @@ be entered, as in web layout or when protected, is tried first without undo
      const UIName aStyle = rPage.GetName();
      const bool bModified = rSh.IsModified();
      const bool bLocked = rSh.IsViewLocked();
-@@ -137,16 +163,12 @@
+@@ -137,16 +164,12 @@
      {
          ::sw::UndoGuard const aGuard(rSh.GetIDocumentUndoRedo());
          rSh.Push();
@@ -71,7 +80,7 @@ be entered, as in web layout or when protected, is tried first without undo
      }
      if (bNew && !bModified)
          rSh.ResetModified();
-@@ -154,6 +176,33 @@
+@@ -154,6 +177,40 @@
      return bOk;
  }
  
@@ -83,14 +92,21 @@ be entered, as in web layout or when protected, is tried first without undo
 +        rSh.MoveCursor();
 +        return true;
 +    }
-+    if (rSh.GetView().GetDocShell()->IsReadOnly())
++    // A block selection stays, and nothing jumps.
++    if (rSh.GetView().GetDocShell()->IsReadOnly() || rSh.IsBlockMode())
 +        return false;
 +    // A selection would span body and part: tried without it.
++    SwUnoInternalPaM aSeveral(*rSh.GetDoc());
++    const bool bSeveral = !rSh.IsTableMode() && rSh.IsMultiSelection();
++    if (bSeveral)
++        aSeveral = *rSh.GetCursor();
 +    rSh.Push();
 +    rSh.MoveCursor();
 +    if (!PartCanBeEntered(rSh, bHeader))
 +    {
 +        rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
++        if (bSeveral)
++            rSh.SetSelection(aSeveral);
 +        if (rSh.HasMark())
 +        {
 +            rSh.SttSelect();
@@ -105,7 +121,7 @@ be entered, as in web layout or when protected, is tried first without undo
  // Ely: footer "3 / 12" as one undo step.
  bool PageOfCountInFooter(SwWrtShell& rSh)
  {
-@@ -163,23 +212,15 @@
+@@ -163,23 +220,15 @@
          return false;
      }
      rSh.MoveCursor();
@@ -132,7 +148,7 @@ be entered, as in web layout or when protected, is tried first without undo
      if (bIn)
      {
          SwFieldMgr aMgr(&rSh);
-@@ -425,6 +466,7 @@
+@@ -425,6 +474,7 @@
      rSh.addCurrentPosition();
      const sal_uInt16 nSlot = rReq.GetSlot();
      bool bSetRetVal = true, bRet = true;
@@ -140,7 +156,7 @@ be entered, as in web layout or when protected, is tried first without undo
      const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
      const bool bElyJump = comphelper::LibreOfficeKit::isActive() && lcl_ElyJumps(nSlot);
      // Ely: several selections stay, and nothing jumps.
-@@ -484,6 +526,13 @@
+@@ -484,6 +534,13 @@
              bRet = rSh.GotoPrevFootnoteAnchor();
              break;
          case FN_TO_HEADER:
@@ -154,23 +170,23 @@ be entered, as in web layout or when protected, is tried first without undo
              rSh.MoveCursor();
              if ( FrameTypeFlags::HEADER & rSh.GetFrameType(nullptr,false) )
                  rSh.SttPg();
-@@ -504,24 +553,18 @@
+@@ -504,24 +561,18 @@
                  bRet = PageOfCountInFooter(rSh);
                  break;
              }
+-            rSh.MoveCursor();
+-            if ( FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr,false) )
 +            if (comphelper::LibreOfficeKit::isActive())
-+            {
-+                bRet = JumpIntoPart(rSh, false);
-+                bElyRefused = !bRet;
-+                break;
-+            }
-             rSh.MoveCursor();
-             if ( FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr,false) )
--            {
+             {
 -                // Ely: in LOK, a cursor already in the footer stays.
 -                if (!comphelper::LibreOfficeKit::isActive())
 -                    rSh.EndPg();
--            }
++                bRet = JumpIntoPart(rSh, false);
++                bElyRefused = !bRet;
++                break;
+             }
++            rSh.MoveCursor();
++            if ( FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr,false) )
 +                rSh.EndPg();
              else
              {
@@ -186,16 +202,16 @@ be entered, as in web layout or when protected, is tried first without undo
                  if ( !bMoved )
                      rSh.EndPg();
              }
-@@ -596,6 +639,12 @@
-             rReq.Ignore();
-             return;
+@@ -598,6 +649,12 @@
          }
-+    }
-+
+     }
+ 
 +    if (bElyRefused)
 +    {
 +        rReq.Ignore();
 +        return;
-     }
- 
++    }
++
      if( bSetRetVal )
+         rReq.SetReturnValue(SfxBoolItem( nSlot, bRet ));
+     rReq.Done();
