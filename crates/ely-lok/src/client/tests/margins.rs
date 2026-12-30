@@ -613,3 +613,51 @@ fn a_part_with_no_place_is_refused_and_leaves_the_redo() {
         assert!(html.contains("xone"), "{jump}: {html}");
     }
 }
+
+/// GitHub #290: a selection stays only when nothing is entered.
+#[test]
+fn a_selection_in_the_body_does_not_keep_a_jump_out() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let part = |tag: &str, open: &str, close: &str| {
+        format!("<style:{tag}>{open}<text:p>Kept</text:p>{close}</style:{tag}>")
+    };
+    let guard = "<text:section text:name=\"S\" text:protected=\"true\">";
+    for (jump, tag) in [("header.go", "header"), ("footer.go", "footer")] {
+        for (parts, enters) in [
+            (String::new(), true),
+            (part(tag, "", ""), true),
+            (part(tag, guard, "</text:section>"), false),
+        ] {
+            let old = "<style:footer><text:p>Internal</text:p></style:footer>";
+            let (dir, mut worker, doc) = open(&TWO_STYLES_FODT.replace(old, &parts));
+            worker.post_key(&doc, 0, 0x2000 | 1028).expect("ctrl home");
+            // Shift with End selects the paragraph.
+            worker.post_key(&doc, 0, 1029 | 0x1000).expect("shift end");
+            poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+            let picked = doc.selection_text(&mut worker).expect("the selection");
+            assert_eq!(picked.trim(), "one");
+            let jumped = worker.run(&doc, jump, &[]);
+            assert_eq!(jumped.is_ok(), enters, "{jump}: {parts}");
+            if !enters {
+                let left = doc.selection_text(&mut worker).expect("the selection");
+                assert_eq!(left, picked, "{jump} leaves the selection");
+                continue;
+            }
+            worker.post_key(&doc, 'x' as u32, 535).expect("a typed x");
+            let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+            let (_, rest) = xml.split_once(&format!("<style:{tag}>")).expect("the part");
+            let (inside, _) = rest
+                .split_once(&format!("</style:{tag}>"))
+                .expect("its end");
+            assert!(inside.contains(">x"), "{jump}: {inside}");
+            assert_eq!(
+                paragraphs(&xml[xml.find("<office:body>").expect("a body")..]),
+                ["one", "two"],
+                "{jump}: the body"
+            );
+        }
+    }
+}

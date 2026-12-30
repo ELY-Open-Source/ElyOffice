@@ -5442,6 +5442,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试：`text_turns_into_a_table_and_typing_lands_in_header_and_footer`、`a_table_splits_and_turns_back_into_text_from_the_menu`（真派发菜单动作，存 DOCX，分别核页眉、页脚与正文）、`a_table_converts_fits_and_splits_in_one_step_each`、`a_jump_opens_a_header_or_footer_and_goes_in`；“原稿”下不改并在 `review/tests/views.rs`。没有 0292 时页眉的两条都败
   - 第 1 轮审查打回三处（2026-12-29），已改：不带参数的跳转，内核不论返回什么都算成功，进不去的改为先不记撤销地试，确认不行就报没做、文档原样，提示随之改写；“首页不同”时新建后落进普通页的那一份，改为回到原页再进它自己的那一份，页脚的“页码 / 总数”走同一段；“原稿”在前时两项也变灰。测试加 `a_new_header_or_footer_opens_on_the_cursors_own_page`、`a_part_with_no_place_is_refused_and_leaves_the_redo`，拆分表格补核一步撤销
   - `ely-linux`（57d89807，内核 22cec5ea，到 0292）：`ely-lok` 921、ElyDoc 361、`ely-ui` 185 过，0 败；旧 0292 上两条新的 `ely-lok` 测试都败
+  - 第 2 轮打回一处（2026-12-29），已改：正文里有选区时，试进页眉的光标与选区跨了两处，内核拒绝，误报不能编辑；改为先记下选区、清掉再试，不成才还原。几处同时选中时，不成只还原最后一处。测试加 `a_selection_in_the_body_does_not_keep_a_jump_out`
 - [ ] R31.50 外部 PR #282（OmarGonD，2026-12-26T17:22Z，head 00698262，+437 −8）：图片与形状的翻转旋转、衬于文字下方、锁定比例、形状样式
   - 读过 diff（00698262），不带内核补丁。合并时要改：
     - 内核的状态表 `unoctitm.cxx` 没有登记 `LineWidth`、`FillTransparence`、`WrapThroughTransparent`、`FlipHorizontal`、`FlipVertical`、`RotateLeft`、`RotateRight`、`RotateReset`：透明度与轮廓宽度只会显示“—”，“衬于文字下方”按下不亮，旋转与翻转该灰时不灰；与 #291 的 `TableStyle` 一起登记进同一份补丁，并核 `LineWidth` 报的单位

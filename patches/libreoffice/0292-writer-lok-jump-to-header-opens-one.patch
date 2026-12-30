@@ -71,7 +71,7 @@ be entered, as in web layout or when protected, is tried first without undo
      }
      if (bNew && !bModified)
          rSh.ResetModified();
-@@ -154,6 +176,20 @@
+@@ -154,6 +176,33 @@
      return bOk;
  }
  
@@ -83,16 +83,29 @@ be entered, as in web layout or when protected, is tried first without undo
 +        rSh.MoveCursor();
 +        return true;
 +    }
-+    if (rSh.GetView().GetDocShell()->IsReadOnly() || !PartCanBeEntered(rSh, bHeader))
++    if (rSh.GetView().GetDocShell()->IsReadOnly())
 +        return false;
++    // A selection would span body and part: tried without it.
++    rSh.Push();
 +    rSh.MoveCursor();
++    if (!PartCanBeEntered(rSh, bHeader))
++    {
++        rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
++        if (rSh.HasMark())
++        {
++            rSh.SttSelect();
++            rSh.EndSelect();
++        }
++        return false;
++    }
++    rSh.Pop(SwCursorShell::PopMode::DeleteStack);
 +    return GoIntoPart(rSh, bHeader);
 +}
 +
  // Ely: footer "3 / 12" as one undo step.
  bool PageOfCountInFooter(SwWrtShell& rSh)
  {
-@@ -163,23 +199,15 @@
+@@ -163,23 +212,15 @@
          return false;
      }
      rSh.MoveCursor();
@@ -119,7 +132,7 @@ be entered, as in web layout or when protected, is tried first without undo
      if (bIn)
      {
          SwFieldMgr aMgr(&rSh);
-@@ -425,6 +453,7 @@
+@@ -425,6 +466,7 @@
      rSh.addCurrentPosition();
      const sal_uInt16 nSlot = rReq.GetSlot();
      bool bSetRetVal = true, bRet = true;
@@ -127,7 +140,7 @@ be entered, as in web layout or when protected, is tried first without undo
      const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
      const bool bElyJump = comphelper::LibreOfficeKit::isActive() && lcl_ElyJumps(nSlot);
      // Ely: several selections stay, and nothing jumps.
-@@ -484,6 +513,13 @@
+@@ -484,6 +526,13 @@
              bRet = rSh.GotoPrevFootnoteAnchor();
              break;
          case FN_TO_HEADER:
@@ -141,7 +154,7 @@ be entered, as in web layout or when protected, is tried first without undo
              rSh.MoveCursor();
              if ( FrameTypeFlags::HEADER & rSh.GetFrameType(nullptr,false) )
                  rSh.SttPg();
-@@ -504,24 +540,18 @@
+@@ -504,24 +553,18 @@
                  bRet = PageOfCountInFooter(rSh);
                  break;
              }
@@ -173,7 +186,7 @@ be entered, as in web layout or when protected, is tried first without undo
                  if ( !bMoved )
                      rSh.EndPg();
              }
-@@ -596,6 +626,12 @@
+@@ -596,6 +639,12 @@
              rReq.Ignore();
              return;
          }
