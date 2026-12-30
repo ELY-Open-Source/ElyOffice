@@ -232,18 +232,19 @@ fn a_block_scrolled_away_and_back_still_takes_the_keys(cx: &mut TestAppContext) 
     let (view, cx) = long(Mode::Visual, cx);
     click(cx, point(px(300.0), px(40.0)), MouseButton::Left);
     pass(cx, 50);
-    let text = |cx: &mut VisualTestContext| {
+    let first = |cx: &mut VisualTestContext| {
         view.read_with(cx, |view, _| {
-            view.doc.lock().expect("the text").current.len()
+            let doc = view.doc.lock().expect("the text");
+            doc.current.lines().next().map_or(0, str::len)
         })
     };
-    let before = text(cx);
+    let before = first(cx);
     cx.simulate_input("a");
-    assert_eq!(text(cx), before + 1, "a block is open");
+    assert_eq!(first(cx), before + 1, "the first block is open");
     let at = point(px(300.0), px(300.0));
-    for (lines, typed) in [(-200.0, "b"), (200.0, "c")] {
+    for (lines, key, typed) in [(-200.0, "b", 2), (200.0, "c", 3)] {
         for _ in 0..6 {
-            cx.simulate_event(gpui::ScrollWheelEvent {
+            cx.simulate_event(gpui::ScrollEvent {
                 position: at,
                 delta: gpui::ScrollDelta::Lines(point(0.0, lines)),
                 ..Default::default()
@@ -251,9 +252,13 @@ fn a_block_scrolled_away_and_back_still_takes_the_keys(cx: &mut TestAppContext) 
             pass(cx, 300);
         }
         let scrolled = place(cx, &view).0;
-        assert_eq!(scrolled > 1000.0, lines < 0.0, "{scrolled}");
-        cx.simulate_input(typed);
+        if lines < 0.0 {
+            assert!(scrolled > 1000.0, "{scrolled}");
+        } else {
+            assert_eq!(scrolled, 0.0, "back at the top");
+        }
+        cx.simulate_input(key);
         pass(cx, 50);
+        assert_eq!(first(cx), before + typed, "{key} goes in it");
     }
-    assert_eq!(text(cx), before + 3);
 }
