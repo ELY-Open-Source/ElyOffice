@@ -588,13 +588,18 @@ fn take_back(doc: &Document, before: &Histories) -> io::Result<usize> {
 
 /// Entries added since `before`; a full history drops old ones.
 fn added(before: &[Step], after: &[Step]) -> usize {
-    match before.first() {
-        // A step's name follows its object's text; its time stays.
-        Some(top) => (after.iter().position(|entry| entry == top))
-            .or_else(|| after.iter().position(|entry| entry.1 == top.1))
-            .unwrap_or(after.len()),
-        None => after.len(),
-    }
+    let on_top = |new: usize, same: fn(&Step, &Step) -> bool| {
+        let kept = &after[new..];
+        kept.len() <= before.len() && kept.iter().zip(before).all(|(now, then)| same(now, then))
+    };
+    // A step's name follows its object's text; its time stays.
+    let same_time = |now: &Step, then: &Step| now.1 == then.1;
+    let grown = after.len().checked_sub(before.len());
+    grown
+        .filter(|&new| on_top(new, same_time))
+        .or_else(|| (0..after.len()).find(|&new| on_top(new, |now, then| now == then)))
+        .or_else(|| (0..after.len()).find(|&new| on_top(new, same_time)))
+        .unwrap_or(after.len())
 }
 
 /// The payload the engine gets; refuses what it would drop.
@@ -667,6 +672,18 @@ mod tests {
         assert_eq!(added(&[], &grown), 2);
         let named = vec![entry("Edit text", "2"), entry("Typing 'Plum'", "1")];
         assert_eq!(added(&old, &named), 1, "the step was renamed");
+        let twin = vec![
+            entry("Attributes", "1"),
+            entry("Typing 'Plum'", "1"),
+            entry("Typing", "0"),
+        ];
+        assert_eq!(added(&old, &twin), 1, "renamed, and one more at once");
+        let again = vec![
+            entry("Typing", "1"),
+            entry("Typing", "1"),
+            entry("Typing", "0"),
+        ];
+        assert_eq!(added(&old, &again), 1, "a twin of the last");
         let history = |document: &[Step], text: &[Step]| Histories {
             document: document.to_vec(),
             text: text.to_vec(),
