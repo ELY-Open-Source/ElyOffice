@@ -126,7 +126,10 @@ fn a_shape_flips_and_takes_a_width_and_transparency_but_no_turn() {
     };
     let props = panel(&mut cx, &docs);
     run(&mut cx, &props, "draw.shape", &["rectangle", "true"]);
-    settle(&cx, |app| state(app, &props, ".uno:LineWidth").is_some());
+    settle(&cx, |app| {
+        let line = state(app, &props, ".uno:XLineColor");
+        line.is_some_and(|color| color.parse::<u32>().is_ok())
+    });
     settled(&cx, &docs);
     let (_, shown) = cx.add_window_view(|_, _| Shown(props.clone()));
     shown.update(|window, _| window.activate_window());
