@@ -15,6 +15,8 @@ unsafe extern "C" {
 const ACCESSORY: isize = 1;
 /// NSApplicationActivationPolicyProhibited: an unbundled worker starts so.
 const PROHIBITED: isize = 2;
+/// What a process macOS never registered reads and stays.
+const NONE: isize = -1;
 
 type Id = *mut c_void;
 
@@ -83,6 +85,9 @@ pub fn check() -> io::Result<()> {
                 asked.elapsed()
             ),
         }
+    }
+    if found == NONE {
+        return Err(io::Error::other(crate::Unregistered));
     }
     if found != ACCESSORY {
         return Err(io::Error::other(format!(

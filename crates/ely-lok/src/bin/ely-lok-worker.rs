@@ -30,6 +30,6 @@ fn main() {
         // A record, so the app's relay passes it on.
         log::error!("lok-worker: {error}");
         ely_lok::drain_log();
-        std::process::exit(1);
+        std::process::exit(ely_lok::exit_code(&error));
     }
 }

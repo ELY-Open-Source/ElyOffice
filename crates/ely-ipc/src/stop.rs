@@ -3,16 +3,16 @@
 use std::{
     io,
     sync::{
-        Arc, Mutex, MutexGuard, OnceLock, PoisonError,
-        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
 };
 
 /// A worker's process id, good until anything reaps it.
 #[derive(Clone, Default)]
 pub struct Stopper {
-    /// Set once the spawn returns.
-    pid: Arc<OnceLock<u32>>,
+    /// Set once the spawn returns; 0 until then.
+    pid: Arc<AtomicU32>,
     reaped: Arc<Mutex<bool>>,
     /// A stop came; read and set under the gate.
     asked: Arc<AtomicBool>,
@@ -21,7 +21,7 @@ pub struct Stopper {
 impl Stopper {
     /// The spawn returned this process; `held` is the gate.
     pub fn started(&self, held: &MutexGuard<'_, bool>, pid: u32) -> io::Result<()> {
-        if self.pid.set(pid).is_err() {
+        if self.pid.swap(pid, Ordering::AcqRel) != 0 {
             log::error!("ipc: a worker's process {pid} started twice");
         }
         // A stop before the id still ends it.
@@ -38,11 +38,23 @@ impl Stopper {
         let reaped = self.gate();
         self.asked.store(true, Ordering::Release);
         // No id yet: `started` kills it.
-        let Some(&pid) = self.pid.get().filter(|_| !*reaped) else {
+        let pid = self.pid.load(Ordering::Acquire);
+        if pid == 0 || *reaped {
             return Ok(());
-        };
+        }
         log::warn!("ipc: the worker {pid} is stopped while it works");
         kill(pid)
+    }
+
+    /// Its reaped process gets a successor; false once stopped.
+    pub fn succeed(&self) -> bool {
+        let mut reaped = self.gate();
+        if self.asked.load(Ordering::Acquire) {
+            return false;
+        }
+        self.pid.store(0, Ordering::Release);
+        *reaped = false;
+        true
     }
 
     /// Held across a reap: a reaped id may be reused.

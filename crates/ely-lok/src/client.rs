@@ -67,6 +67,8 @@ pub struct Worker {
     pub(crate) start: (PathBuf, PathBuf, bool),
     /// The module the start check loads.
     pub(crate) probe: crate::Probe,
+    /// It may start once more if macOS never registered it.
+    spare: bool,
     /// The app whose idle engine it took.
     pub(crate) idle: Option<String>,
     /// Each document's copy mark the kernel still holds.
@@ -165,17 +167,28 @@ impl Worker {
         dev: bool,
         idle: Option<(&str, std::fs::File)>,
     ) -> io::Result<Self> {
+        let start = (install.to_path_buf(), profile_dir.to_path_buf(), dev);
+        Self::spawn_on(start, idle, Stopper::new(), Feed::default())
+    }
+
+    /// Spawns behind a stopper and feed that may be held.
+    fn spawn_on(
+        start: (PathBuf, PathBuf, bool),
+        idle: Option<(&str, std::fs::File)>,
+        stopper: Stopper,
+        feed: Feed,
+    ) -> io::Result<Self> {
         let session = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let private = endpoint::name(session)?;
+        // An idle one's name and log went with its process.
+        let spare = idle.is_none();
         let (public, log) = idle.unzip();
-        let start = (install.to_path_buf(), profile_dir.to_path_buf(), dev);
         let (command, bin, mark) = command::build(&start, &private, public)?;
-        let (feed, (sender, replies)) = (Feed::default(), mpsc::channel());
+        let (sender, replies) = mpsc::channel();
         let (wired, wiring) = mpsc::channel();
-        let then = command::reach_then(private, install.to_path_buf(), feed.clone(), sender, wired);
-        let stopper = Stopper::new();
+        let then = command::reach_then(private, start.0.clone(), feed.clone(), sender, wired);
         let (child, stderr) = Process::start(command, bin, &stopper, log, then)?;
-        Ok(Self::made(
+        let mut worker = Self::made(
             child,
             stopper,
             Wires {
@@ -186,7 +199,37 @@ impl Worker {
             session,
             (stderr, mark),
             start,
-        ))
+        );
+        worker.spare = spare;
+        Ok(worker)
+    }
+
+    /// Whether macOS never registered it and it may start again.
+    pub(crate) fn unregistered(&mut self) -> bool {
+        self.child.code() == Some(crate::UNREGISTERED)
+            && std::mem::take(&mut self.spare)
+            && self.stopper.succeed()
+    }
+
+    /// Another process takes over; what others hold stays good.
+    pub(crate) fn again(&mut self) -> io::Result<()> {
+        log::warn!("lok: macOS never registered the worker; starting another");
+        self.feed.revive();
+        let mut next = Self::spawn_on(
+            self.start.clone(),
+            None,
+            self.stopper.clone(),
+            self.feed.clone(),
+        )?;
+        *(self.requests.lock()).map_err(|_| io::Error::other("a frame write panicked"))? = None;
+        std::mem::swap(&mut self.child, &mut next.child);
+        std::mem::swap(&mut self.wiring, &mut next.wiring);
+        std::mem::swap(&mut self.replies, &mut next.replies);
+        std::mem::swap(&mut self.stderr, &mut next.stderr);
+        self.session = next.session;
+        // It holds the reaped process now: nothing to shut down.
+        next.down = true;
+        Ok(())
     }
 
     /// A worker around a start; `stderr` relays its lines.
@@ -220,6 +263,7 @@ impl Worker {
             copied: HashMap::new(),
             start,
             probe: crate::Probe::default(),
+            spare: true,
             idle: None,
         }
     }

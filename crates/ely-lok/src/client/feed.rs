@@ -101,6 +101,11 @@ impl Feed {
         self.wake(docs);
     }
 
+    /// Another engine serves this feed; none opened a document yet.
+    pub(super) fn revive(&self) {
+        self.docs().dead = false;
+    }
+
     /// Wakes blocked and async waiters.
     fn wake(&self, mut docs: std::sync::MutexGuard<'_, Docs>) {
         let wakers = std::mem::take(&mut docs.wakers);

@@ -16,6 +16,32 @@ pub(crate) enum Check {
     Failed(String),
 }
 
+/// The worker's exit code when macOS never registered its process.
+pub const UNREGISTERED: i32 = 75;
+
+/// This process id got no registration; another may.
+#[derive(Debug)]
+pub struct Unregistered;
+
+impl std::fmt::Display for Unregistered {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("macOS never registered the worker's process")
+    }
+}
+
+impl std::error::Error for Unregistered {}
+
+/// What the worker exits with on `error`.
+pub fn exit_code(error: &io::Error) -> i32 {
+    match error
+        .get_ref()
+        .is_some_and(|inner| inner.is::<Unregistered>())
+    {
+        true => UNREGISTERED,
+        false => 1,
+    }
+}
+
 /// Where the kernel reads its buildid, from the install.
 #[cfg(target_os = "macos")]
 pub(crate) const VERSION_FILE: &str = "../Resources/versionrc";
@@ -85,9 +111,10 @@ impl Worker {
             return Ok(());
         }
         self.check = Check::Checking;
-        let checked = self
-            .version_checked()
-            .and_then(|build| self.verify(&build, &profile).map(|()| build));
+        let mut checked = self.checked(&profile);
+        if checked.is_err() && self.unregistered() {
+            checked = self.again().and_then(|()| self.checked(&profile));
+        }
         match checked {
             Ok(build) => {
                 self.check = Check::Passed;
@@ -100,6 +127,12 @@ impl Worker {
                 Err(error)
             }
         }
+    }
+
+    /// The build it reports, once its tiles are right.
+    fn checked(&mut self, profile: &Path) -> io::Result<String> {
+        let build = self.version_checked()?;
+        self.verify(&build, profile).map(|()| build)
     }
 
     /// Stops a worker that failed its check; says why.

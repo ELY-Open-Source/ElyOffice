@@ -45,6 +45,11 @@ impl Stopper {
         self.process.stop()
     }
 
+    /// Its reaped process gets a successor; false once stopped.
+    pub(super) fn succeed(&self) -> bool {
+        self.process.succeed()
+    }
+
     /// Held across a reap: a reaped id may be reused.
     pub(crate) fn gate(&self) -> MutexGuard<'_, bool> {
         self.process.gate()

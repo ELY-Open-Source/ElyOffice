@@ -177,6 +177,14 @@ impl Process {
         }
     }
 
+    /// The code a spawned, already reaped process exited with.
+    pub(super) fn code(&mut self) -> Option<i32> {
+        match self {
+            Self::Up(child) => child.try_wait().ok().flatten()?.code(),
+            _ => None,
+        }
+    }
+
     /// Kills and reaps it; how it ended, or why not.
     pub(crate) fn end(&mut self) -> String {
         self.resolve();
