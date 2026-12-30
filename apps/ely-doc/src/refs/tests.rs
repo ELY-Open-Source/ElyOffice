@@ -27,7 +27,8 @@ fn answer(cx: &mut TestAppContext, docs: &Entity<Docs>, text: &str) {
 
 /// The open formula box: whether it edits, and its field.
 fn boxed(cx: &TestAppContext, docs: &Entity<Docs>) -> (bool, Entity<TextInput>) {
-    cx.run_until_parked();
+    // The kernel answers from another process.
+    settle(cx, |app| docs.read(app).dialog.is_some());
     cx.update(|app| match &docs.read(app).dialog {
         Some(Dialog::Formula { edits, field, .. }) => (*edits, field.clone()),
         _ => panic!("the formula box is open"),
