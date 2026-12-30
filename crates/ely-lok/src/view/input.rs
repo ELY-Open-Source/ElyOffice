@@ -475,7 +475,6 @@ impl LokView {
             return self.start_autoscroll(event.position, window, cx);
         }
         self.activate_pane(event.position);
-        self.forget_press(event.button);
         self.right_at = (event.button == MouseButton::Right).then_some(event.position);
         // The kernel would edit the chart in place.
         if event.button == MouseButton::Left && self.opens_chart(event) {
@@ -500,7 +499,7 @@ impl LokView {
             &event.modifiers,
         );
         if event.button == MouseButton::Left {
-            self.pressed(event.click_count);
+            self.pressed(event.position, event.click_count, event.modifiers);
         }
     }
 
@@ -510,33 +509,24 @@ impl LokView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let left = event.button == MouseButton::Left;
         // The kernel never saw this button go down.
-        if event.button == MouseButton::Middle && self.autoscrolls()
-            || event.button == MouseButton::Left && self.ends_opening()
+        if event.button == MouseButton::Middle && self.autoscrolls() || left && self.ends_opening()
         {
             return;
         }
-        if self.drop_border(event.position, cx)
-            || self.drop_carry(event.position, event.click_count, &event.modifiers)
+        if left
+            && (self.drop_border(event.position, cx)
+                || self.drop_carry(event.position, event.click_count, &event.modifiers)
+                || self.drop_grip(event.position))
         {
-            cx.notify();
-            return;
-        }
-        // Mapped while held: the grip keeps its page.
-        let to = self.grip.is_some().then(|| self.doc_point(event.position));
-        if let Some((grip, to)) = self.grip.take().zip(to) {
-            log::info!("lok: handle released");
-            self.send(Input::Drag {
-                from: grip.from,
-                to,
-            });
             cx.notify();
             return;
         }
         let Some(button) = lok_button(event.button) else {
             return;
         };
-        if event.button == MouseButton::Left {
+        if left {
             self.release(cx);
         }
         self.mouse(
@@ -555,7 +545,7 @@ impl LokView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.dragging || self.grip.is_some() || self.holds_border() {
+        if self.holds() {
             self.on_mouse_up(event, window, cx);
         }
     }

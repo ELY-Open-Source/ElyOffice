@@ -402,7 +402,8 @@ fn a_handle_or_border_held_after_a_lost_release_keeps_the_page() {
                     let table = super::borders::borders_read(view);
                     let (columns, rows) = (&table.columns, &table.rows);
                     let line = columns.offset + columns.inner[0].position;
-                    (line, rows.offset + (rows.left + rows.right) / 2)
+                    // Off the line between the rows, itself a border.
+                    (line, rows.offset + (rows.left + rows.inner[0].position) / 2)
                 } else {
                     let (x, y, w, h) = view.graphic.expect("selected");
                     (x + w, y + h / 2)
@@ -419,7 +420,7 @@ fn a_handle_or_border_held_after_a_lost_release_keeps_the_page() {
             let view = view.read(app);
             assert!(view.grip.is_some() || view.holds_border(), "{border}: held");
             assert_eq!(view.scroll, start, "{border}: the page stays");
-            assert_eq!(view.sent, sent, "{border}: the kernel hears no drag");
+            assert_eq!(view.sent, sent + 1, "{border}: the lost release alone");
         });
         act_at(cx, &view, on, false, &[Up(LEFT, 1), Below, Tick]);
         cx.update(|_, app| {

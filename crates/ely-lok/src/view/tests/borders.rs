@@ -401,14 +401,16 @@ fn a_still_click_beside_a_border_sends_nothing() {
     );
 }
 
-/// A window that lost the mouse sends no release.
-#[test]
-fn a_press_forgets_a_handle_or_border_never_let_go() {
-    let Some(install) = crate::client::tests::install() else {
-        eprintln!("SKIP: no pinned LOK build");
-        return;
-    };
-    let mut cx = TestAppContext::single();
+/// A view, its window; points: border, words, outside.
+type Beside<'a> = (
+    gpui::Entity<LokView>,
+    &'a mut gpui::VisualTestContext,
+    [gpui::Point<Pixels>; 3],
+);
+
+/// A view narrower than its window, in a table.
+fn beside(cx: &mut TestAppContext) -> Option<Beside<'_>> {
+    let install = crate::client::tests::install()?;
     cx.update(ely_gpui_component::init_for_tests);
     let (view, _) = cx.update(|app| live_view_of(app, &install, "table.fodt", TABLE));
     let (_, vcx) = cx.add_window_view(|_, _| Narrow(view.clone()));
@@ -424,29 +426,101 @@ fn a_press_forgets_a_handle_or_border_never_let_go() {
         })
     });
     vcx.run_until_parked();
-    let held = |vcx: &mut gpui::VisualTestContext| {
-        vcx.update(|_, app| {
-            let view = view.read(app);
-            (view.holds_border(), view.grip.is_some(), view.sent())
-        })
+    let outside = gpui::point(px(490.0), on.y);
+    Some((view, vcx, [on, text, outside]))
+}
+
+/// Border, handle or drag held, and the inputs sent.
+fn held(
+    view: &gpui::Entity<LokView>,
+    vcx: &mut gpui::VisualTestContext,
+) -> ((bool, bool, bool), u64) {
+    vcx.update(|_, app| {
+        let view = view.read(app);
+        let holds = (view.holds_border(), view.grip.is_some(), view.dragging);
+        (holds, view.sent())
+    })
+}
+
+/// Holds the border, or a handle.
+fn hold(
+    view: &gpui::Entity<LokView>,
+    vcx: &mut gpui::VisualTestContext,
+    on: gpui::Point<Pixels>,
+    border: bool,
+) {
+    if border {
+        vcx.simulate_mouse_down(on, MouseButton::Left, Default::default());
+    } else {
+        let grip = super::super::handles::Grip {
+            at: 0,
+            from: (0, 0),
+            to: (0, 0),
+        };
+        vcx.update(|_, app| view.update(app, |view, _| view.grip = Some(grip)));
+    }
+    assert_eq!(held(view, vcx).0, (border, !border, false), "one is held");
+}
+
+const FREE: (bool, bool, bool) = (false, false, false);
+
+/// A window that lost the mouse sends no release.
+#[test]
+fn a_press_forgets_a_handle_or_border_never_let_go() {
+    let mut cx = TestAppContext::single();
+    let Some((view, vcx, [on, text, outside])) = beside(&mut cx) else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
     };
-    let handle = super::super::handles::Grip {
-        at: 0,
-        from: (0, 0),
-        to: (0, 0),
-    };
-    for grip in [None, Some(handle)] {
-        match grip {
-            None => vcx.simulate_mouse_down(on, MouseButton::Left, Default::default()),
-            Some(_) => vcx.update(|_, app| view.update(app, |view, _| view.grip = grip)),
-        }
-        let (border, handle, sent) = held(vcx);
-        assert!(border || handle, "one is held");
+    for border in [true, false] {
+        hold(&view, vcx, on, border);
+        let sent = held(&view, vcx).1;
         vcx.simulate_mouse_down(text, MouseButton::Left, Default::default());
-        let (border, handle, down) = held(vcx);
-        assert!(!border && !handle, "the new press lets go");
+        let (holds, down) = held(&view, vcx);
+        assert_eq!(holds, (false, false, true), "the new press lets go");
         vcx.simulate_mouse_up(text, MouseButton::Left, Default::default());
         assert!(down > sent, "the press reaches the kernel");
-        assert!(held(vcx).2 > down, "and its release");
+        assert!(held(&view, vcx).1 > down, "and its release");
+        // Beside the view, as on a side panel.
+        hold(&view, vcx, on, border);
+        let sent = held(&view, vcx).1;
+        vcx.simulate_mouse_down(outside, MouseButton::Left, Default::default());
+        assert_eq!(held(&view, vcx), (FREE, sent), "a press outside lets go");
+        vcx.simulate_mouse_up(outside, MouseButton::Left, Default::default());
+        assert_eq!(held(&view, vcx), (FREE, sent), "its release moves nothing");
     }
+}
+
+#[test]
+fn a_right_click_never_lets_go_what_the_left_button_holds() {
+    let mut cx = TestAppContext::single();
+    let Some((view, vcx, [on, text, _])) = beside(&mut cx) else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    for border in [true, false] {
+        hold(&view, vcx, on, border);
+        let (holds, sent) = held(&view, vcx);
+        vcx.simulate_mouse_down(text, MouseButton::Right, Default::default());
+        vcx.simulate_mouse_up(text, MouseButton::Right, Default::default());
+        assert_eq!(held(&view, vcx), (holds, sent + 2), "the click alone goes");
+        vcx.simulate_mouse_up(on, MouseButton::Left, Default::default());
+        assert_eq!(held(&view, vcx).0, FREE, "the left release lets go");
+    }
+}
+
+#[test]
+fn a_press_outside_ends_a_drag_where_the_kernel_last_followed() {
+    let mut cx = TestAppContext::single();
+    let Some((view, vcx, [_, text, outside])) = beside(&mut cx) else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    vcx.simulate_mouse_down(text, MouseButton::Left, Default::default());
+    let (holds, sent) = held(&view, vcx);
+    assert_eq!(holds, (false, false, true), "the words are dragged over");
+    vcx.simulate_mouse_down(outside, MouseButton::Left, Default::default());
+    assert_eq!(held(&view, vcx), (FREE, sent + 1), "the kernel lets go");
+    vcx.simulate_mouse_up(outside, MouseButton::Left, Default::default());
+    assert_eq!(held(&view, vcx), (FREE, sent + 1), "and hears no second");
 }

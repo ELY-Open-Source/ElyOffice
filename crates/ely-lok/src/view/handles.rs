@@ -2,7 +2,7 @@
 
 use gpui::{Pixels, Point};
 
-use super::LokView;
+use super::{LokView, input::Input};
 use crate::Rect;
 
 /// A held handle: which, from where, to where.
@@ -68,6 +68,18 @@ impl LokView {
         let from = points(frame)[at];
         log::info!("lok: handle {at} grabbed");
         self.grip = Some(Grip { at, from, to: from });
+        true
+    }
+
+    /// Lets a held handle go at `position`.
+    pub(super) fn drop_grip(&mut self, position: Point<Pixels>) -> bool {
+        // Mapped while held: the grip keeps its page.
+        let to = self.doc_point(position);
+        let Some(Grip { from, .. }) = self.grip.take() else {
+            return false;
+        };
+        log::info!("lok: handle released");
+        self.send(Input::Drag { from, to });
         true
     }
 

@@ -206,6 +206,8 @@ fn a_dragged_object_follows_snaps_and_lands_where_dropped() {
     // Its release lost, a carry ends with the next press.
     drag(&mut shown, &deck, on_b, (2_000, 1_000), Modifiers::none());
     let empty = spot(&mut shown, &deck, (500, 500));
+    shown.simulate_mouse_up(empty, MouseButton::Right, Modifiers::none());
+    assert!(carried(&mut shown, &deck).is_some(), "not the left button");
     shown.simulate_mouse_down(empty, MouseButton::Left, Modifiers::none());
     assert!(carried(&mut shown, &deck).is_none(), "nothing is carried");
     shown.simulate_mouse_up(empty, MouseButton::Left, Modifiers::none());

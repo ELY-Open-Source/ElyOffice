@@ -3,9 +3,9 @@
 use ely_gpui_component::theme::ActiveTheme;
 use gpui::{
     Axis, BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, DispatchPhase, Edges,
-    ElementInputHandler, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent,
-    ParentElement, Render, Role, StatefulInteractiveElement, Styled, Window, canvas, div, fill,
-    outline, px, quad, size, transparent_black,
+    ElementInputHandler, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ParentElement, Render, Role, StatefulInteractiveElement, Styled, Window,
+    canvas, div, fill, outline, px, quad, size, transparent_black,
 };
 
 use std::sync::Arc;
@@ -305,6 +305,17 @@ impl Render for LokView {
                                     this.update(app, |view, cx| {
                                         view.drag_to(event.position, event.modifiers, cx)
                                     });
+                                }
+                            });
+                        }
+                        {
+                            // Beside the view too: a release may be lost.
+                            let this = this.clone();
+                            window.on_mouse_event(move |event: &MouseDownEvent, phase, _, app| {
+                                if phase == DispatchPhase::Capture
+                                    && event.button == MouseButton::Left
+                                {
+                                    this.update(app, |view, cx| view.forget_press(cx));
                                 }
                             });
                         }

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui::{Context, Modifiers, MouseButton, Pixels, Point, point, px};
+use gpui::{Context, Modifiers, Pixels, Point, point, px};
 
 use super::LokView;
 
@@ -76,19 +76,31 @@ impl LokView {
         true
     }
 
-    /// A left press forgets the last, its release perhaps lost.
-    pub(super) fn forget_press(&mut self, button: MouseButton) {
-        if button == MouseButton::Left {
-            self.end_drag();
-            self.edge.unsure = None;
-            self.edge.still = false;
-            (self.grip, self.carry) = (None, None);
-            self.let_border_go();
+    /// Whether a left press still holds something.
+    pub(super) fn holds(&self) -> bool {
+        self.dragging || self.grip.is_some() || self.carry.is_some() || self.holds_border()
+    }
+
+    /// A left press anywhere forgets one never let go.
+    pub(super) fn forget_press(&mut self, cx: &mut Context<Self>) {
+        (self.edge.unsure, self.edge.still) = (None, false);
+        if !self.holds() {
+            return;
         }
+        log::info!("lok: a press whose release never came is let go");
+        // The kernel lets go where it last followed.
+        if let Some((at, modifiers)) = self.edge.at.filter(|_| self.dragging) {
+            self.mouse(1, self.inside(at), 1, 1, &modifiers);
+        }
+        self.end_drag();
+        (self.grip, self.carry) = (None, None);
+        self.let_border_go();
+        cx.notify();
     }
 
     /// The left press sent, the `count`th; a formula's perhaps.
-    pub(super) fn pressed(&mut self, count: usize) {
+    pub(super) fn pressed(&mut self, at: Point<Pixels>, count: usize, modifiers: Modifiers) {
+        self.edge.at = Some((at, modifiers));
         let text = !self.doc.is_sheet() && !self.doc.is_deck();
         self.edge.unsure = (text && count > 1).then_some(self.sent);
     }

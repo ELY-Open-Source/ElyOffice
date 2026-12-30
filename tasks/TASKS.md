@@ -5023,6 +5023,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 根因在组件库的可视编辑器：列表不再画滚出视野的块，它的输入框失去焦点，块随之关掉。组件库 T163 已改（正在编辑的块滚出去仍画着），新测试改前败、改后过。待办：组件库合并后移 pin，在 ElyMark 里核一遍
 - [ ] R31.20 接 R30.52：左键松开丢失后，旧的手柄、搬动与表格边框还留着
   - 改法（2026-12-29，未送审）：左键按下时先忘掉没松开的上一次，除原有的拖选外，连手柄、搬动的对象与表格边框一起清掉，不发命令。测试 `a_press_forgets_a_handle_or_border_never_let_go`（改前败）与 `a_dragged_object_follows_snaps_and_lands_where_dropped` 的末段（去掉清理即败）。本机：视图测试 225、ElyShow 搬动 5 过
+  - 第 1 轮打回两处（2026-12-29），已改：窗口里任何一处的左按都清旧状态，落在侧栏也算，清时不发命令；内核自己的拖选改在最后跟到的一点松开，不再拖到侧栏的坐标。只有左键松开才提交手柄、搬动与边框，右键不再代它提交，也不吞右键。同一次拖到外面松开仍生效
+  - 测试：`a_press_forgets_a_handle_or_border_never_let_go` 加视图外的一半，新加 `a_right_click_never_lets_go_what_the_left_button_holds`、`a_press_outside_ends_a_drag_where_the_kernel_last_followed`，搬动那条加右键松开；四条在旧代码上都败。`a_handle_or_border_held_after_a_lost_release_keeps_the_page` 的表格一半原先按在行线上，没有拖选，改按在字上，并核内核只多听到一次松开。本机：视图测试 227、ElyShow 313 过
 - [ ] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
   - 改法（2026-12-29，未送审）：没设“文档”目录时，保存与导出的面板改从用户目录打开，与 ElyMail 同；只有连用户目录都没有才报 `error.no_documents`。各应用都经 `ely_office::folder`，一处改。测试 `a_new_document_starts_at_home_without_a_documents_folder`
   - 完成标准：测试过；Linux 上没有 `user-dirs.dirs` 时，新文档的保存面板真能打开
