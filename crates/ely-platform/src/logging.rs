@@ -17,7 +17,9 @@ static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
 /// A log trimmed as it grows: faults repeat endlessly (#306).
 struct Capped {
     file: File,
-    lock: File,
+    lock_path: PathBuf,
+    /// Open between lines; none once letting go failed.
+    lock: Option<File>,
     cap: u64,
 }
 
@@ -30,12 +32,12 @@ impl Capped {
             .create(true)
             .truncate(false)
             .open(&path)?;
-        let lock = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(lock_of(&path))?;
-        Ok(Self { file, lock, cap })
+        Ok(Self {
+            file,
+            lock_path: lock_of(&path),
+            lock: None,
+            cap,
+        })
     }
 
     /// Adds one line, cut if too long, trimming first.
@@ -59,9 +61,20 @@ impl Capped {
 
 impl Write for Capped {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.lock.lock()?;
+        let lock = match self.lock.take() {
+            Some(lock) => lock,
+            None => OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(&self.lock_path)?,
+        };
+        lock.lock()?;
         let added = self.add(buf);
-        self.lock.unlock()?;
+        // Closing a handle that kept its lock lets go.
+        if lock.unlock().is_ok() {
+            self.lock = Some(lock);
+        }
         added?;
         Ok(buf.len())
     }
@@ -299,6 +312,20 @@ mod trim_tests {
             .count();
         assert!(refused > 0);
         assert!(std::fs::metadata(&path).unwrap().len() <= 1000);
+    }
+
+    #[test]
+    fn a_line_after_a_dropped_lock_handle_goes_in_and_lets_go() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ely.log");
+        let mut log = super::Capped::open(path.clone(), 1000).unwrap();
+        log.write_all(b"one\n").unwrap();
+        drop(log.lock.take().expect("open between lines"));
+        log.write_all(b"two\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\ntwo\n");
+        let free = crate::lock::FileLock::try_take(&super::lock_of(&path)).unwrap();
+        assert!(free.is_some(), "nothing holds it between lines");
     }
 
     #[test]
