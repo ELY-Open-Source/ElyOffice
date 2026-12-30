@@ -1,6 +1,6 @@
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, IsTerminal as _, Write},
+    io::{self, IsTerminal as _, Read as _, Seek as _, SeekFrom, Write},
     panic,
     path::{Path, PathBuf},
     sync::OnceLock,
@@ -14,7 +14,33 @@ use crate::{AppId, data_dir};
 
 static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
 
-struct Tee(File);
+/// A log trimmed as it grows: faults repeat endlessly (#306).
+struct Capped {
+    file: File,
+    path: PathBuf,
+    cap: u64,
+}
+
+impl Capped {
+    fn open(path: PathBuf, cap: u64) -> io::Result<Self> {
+        let file = OpenOptions::new().create(true).append(true).open(&path)?;
+        Ok(Self { file, path, cap })
+    }
+}
+
+impl Write for Capped {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.file.write_all(buf)?;
+        trimmed(&self.path, self.cap)?;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+struct Tee(Capped);
 
 impl Write for Tee {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
@@ -94,8 +120,10 @@ fn trimmed(path: &Path, cap: u64) -> std::io::Result<()> {
     if length <= cap {
         return Ok(());
     }
-    let bytes = fs::read(path)?;
-    let tail = &bytes[(length - cap / 2) as usize..];
+    let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start(length - cap / 2))?;
+    let mut tail = Vec::new();
+    file.read_to_end(&mut tail)?;
     let whole = tail
         .iter()
         .position(|b| *b == b'\n')
@@ -155,10 +183,7 @@ pub fn kept(path: &Path) -> io::Result<File> {
 }
 
 fn attach(name: &str, path: PathBuf) -> Result<()> {
-    let file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
+    let file = Capped::open(path.clone(), LOG_CAP)
         .with_context(|| format!("cannot open {}", path.display()))?;
     // A pipe nobody drains would block each line (#259).
     let sink: Box<dyn Write + Send> = match io::stderr().is_terminal() {
@@ -185,6 +210,37 @@ fn attach(name: &str, path: PathBuf) -> Result<()> {
 
 #[cfg(test)]
 mod trim_tests {
+    #[test]
+    fn a_running_log_stays_under_its_cap() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ely.log");
+        let mut log = super::Capped::open(path.clone(), 1000).unwrap();
+        for n in 0..1000 {
+            log.write_all(format!("line {n:03}\n").as_bytes()).unwrap();
+            assert!(std::fs::metadata(&path).unwrap().len() <= 1000);
+        }
+        let kept = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            kept.starts_with("line ") && kept.ends_with("line 999\n"),
+            "{kept}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_huge_log_is_trimmed_without_reading_it_whole() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ely.log");
+        let huge = std::fs::File::create(&path).unwrap();
+        huge.set_len(200 << 30).unwrap();
+        let mut log = std::fs::File::options().append(true).open(&path).unwrap();
+        log.write_all(b"\nlast\n").unwrap();
+        super::trimmed(&path, 1000).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "last\n");
+    }
+
     #[test]
     fn a_long_log_keeps_its_newer_half_from_a_line() {
         let dir = tempfile::tempdir().unwrap();

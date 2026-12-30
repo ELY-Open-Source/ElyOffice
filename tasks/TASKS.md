@@ -5064,6 +5064,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 两件事：一、连接已断，事件循环仍不停发请求（`ely-gpui-pre` 的 Wayland 端），应记一次、退出；二、`logging.rs` 的 8 MiB 上限只在启动时修剪一次，运行中不管，修剪时还把整份读进内存，几十 GB 的日志下次启动会吃光内存
   - 会写满用户磁盘，排在本批最前
   - 完成标准：连接断开后进程退出，日志只有一次；运行中日志不超过上限；超大日志启动时只读尾部；各有失败在先的测试；过审；回复并关闭
+  - 根因（2026-12-30）：一、`calloop-wayland-source` 0.4.1 刷写和读取时丢掉协议错误（`WaylandError::Protocol`），循环不停转，每转再记一行；上游 0.4.2 已修，`Cargo.lock` 只动这一条，不用改 GPUI。二、`logging.rs` 改为每写一行就核上限，修剪只读尾部 4 MiB
+  - 失败在先：GPUI 的 Wayland 源配假合成器发协议错误，0.4.1 上循环不结束、0.4.2 上结束（测试只用来作证，没有留在库里）；`a_running_log_stays_under_its_cap`；`a_huge_log_is_trimmed_without_reading_it_whole`（200 GiB 的空洞文件，仅 Unix）
+  - 实测（`ely-linux`，weston，中途由转发程序发协议错误并断开）：改前 ElyPDF 不退出，CPU 100%，日志每秒涨 2.5 MB，约 23 秒写到 58 MB；改后存好恢复点即退出，日志 11 KB，协议错误两行。`ely-platform` 在 Windows、Linux 都过，0 败。待审
+  - 不在本条：`idle.log` 由待命的内核进程直接写，仍只在打开时修剪；ELYTerminal 与组件库锁的也是 0.4.1，各自立条
 - [ ] R31.88 新议题 #308（Trsitamskull，2026-12-30T05:46Z，功能请求）：ElyDoc 右键图片另存为文件
   - 尚未接受的提议，不挡 0.1.24；对照 PRD 后定进哪一批
 - [ ] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
