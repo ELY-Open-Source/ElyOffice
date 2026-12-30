@@ -5587,6 +5587,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 要做：后一条不靠静等，改成确知起监视前的写入都已送到再读；前一条不放宽上限，查能否改量与负载无关的（如扫描的次数）
   - 完成标准：两条在同样的负载下各连跑 20 次不败，去掉各自要防的毛病仍败；Mac 两套 `scripts/release-tests.sh` 退出 0
   - 2026-12-29 负载降到 12 时重跑 arm64 整套（6fac0b0d，内核 c62fcbb5）：`scripts/release-tests.sh` 退出 0，5150 过 0 败 10 忽略。Intel 那套排在后面，等空闲再起；两条测试仍要改
+- [ ] R31.78 `main` 的 CI 在“许可、公告与来源”一步败：RUSTSEC-2026-0741，`zvariant` 5.15.0 收到含大量小容器的 D-Bus 数据时占用内存过多，个别转换会崩溃；5.15.2 修好。只影响 Linux，数据来自本机总线
+  - 做法：锁文件升 `zvariant` 到 5.15.2（连带 `zvariant_utils` 4.2.1），别的不动；`vendor/zbus` 5.19.0 照用
+  - 完成标准：`scripts/deny.sh` 过；Linux 上整个工作区编得过，`ely-lok`、ElyDoc、`ely-ui` 与 `tests/scripts/vendor-tests.sh` 过；`main` 的 checks 绿
+  - ELYTerminal 与 Ely-GPUI-Components 锁的也是 5.15.0：前者 0.2.12 已冻结，排进下一批；后者另开条目
 
 - [!] R31.71 接 R31.69：改掉上面四处。周五 2027-01-01 12:00 冻结之前做完
   - 完成标准：四种情形各写一例，照文字走得出唯一的做法；过审
