@@ -1,4 +1,4 @@
-use super::data::{cells, dropped, open, run};
+use super::data::{cells, dropped, keep, open, run};
 use super::*;
 use ely_gpui_component::theme::{ActiveTheme as _, ControlSize};
 use ely_lok::sheet::Validation;
@@ -440,10 +440,10 @@ fn a_filter_button_held_until_its_menu_opens_still_filters() {
         view.read(app).settled() && matches!(book.read(app).dialog, Some(Dialog::Column { .. }))
     });
     update(&mut cx, &book, |book, cx| {
-        let Some(Dialog::Column { picked, .. }) = &mut book.dialog else {
+        let Some(Dialog::Column { entries, .. }) = &mut book.dialog else {
             unreachable!("checked above");
         };
-        *picked = vec!["c".into()];
+        keep(entries, "c");
         book.column_asked(None, cx);
     });
     assert_eq!(dropped(&mut cx, &book, 0), ["a", "b"], "the filter applies");

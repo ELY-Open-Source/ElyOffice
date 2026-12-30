@@ -5,7 +5,7 @@ use ely_gpui_component::{
     tables::{FilterRule, SortKey},
 };
 use ely_lok::sheet::{Entry, Format, References, Selection, Validation};
-use gpui::{AnyElement, App, Context, Entity, IntoElement, SharedString, Window};
+use gpui::{AnyElement, App, Context, Entity, IntoElement, ListState, SharedString, Window};
 
 use crate::book::Book;
 use crate::{analysis, data, rules};
@@ -124,8 +124,10 @@ pub enum Dialog {
         column: u32,
         /// The button's row: its cell names the filtered range.
         row: u32,
+        /// Each one's `selected` is its tick.
         entries: Vec<Entry>,
-        picked: Vec<SharedString>,
+        /// Where the list of entries is scrolled.
+        list: ListState,
         /// Narrows the entries shown; hidden ones keep their tick.
         search: Entity<TextInput>,
         /// All, repeated or unique values; and the list's order.
@@ -364,14 +366,14 @@ impl Book {
             Dialog::Column {
                 column,
                 entries,
-                picked,
+                list,
                 search,
                 show,
                 order,
                 ..
             } => data::column_dialog(
                 this,
-                (*column, entries, picked, search),
+                (*column, entries, list, search),
                 (show, order),
                 dismiss,
                 cx,

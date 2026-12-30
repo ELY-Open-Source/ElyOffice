@@ -3,7 +3,7 @@
 use ely_gpui_component::forms::TextInput;
 use ely_lok::{Request, sheet};
 
-use super::data::{asked, cells, dropped, open, quiet, run};
+use super::data::{asked, cells, dropped, keep, open, quiet, run};
 use super::output::{read, type_in};
 use super::*;
 
@@ -125,8 +125,8 @@ fn columns_and_a_column_filter_refuse_a_changed_sheet() {
             .expect("C2 set");
     });
     update(&mut cx, &book, |book, cx| {
-        if let Some(Dialog::Column { picked, .. }) = &mut book.dialog {
-            *picked = vec!["c".into()];
+        if let Some(Dialog::Column { entries, .. }) = &mut book.dialog {
+            keep(entries, "c");
         }
         book.column_asked(None, cx);
     });

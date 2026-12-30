@@ -7,7 +7,7 @@ use ely_gpui_component::{
 };
 use ely_lok::{
     Request,
-    sheet::{self, Entry, Selection},
+    sheet::{self, Selection},
 };
 use ely_office::prelude::*;
 use gpui::{
@@ -135,15 +135,11 @@ pub fn query(rules: &[FilterRule], any: bool) -> String {
     serde_json::json!({ "conditions": conditions }).to_string()
 }
 
-/// The `data.filter` query keeping `picked` of a column.
-pub fn column_query(column: u32, entries: &[Entry], picked: &[SharedString]) -> String {
-    if entries
-        .iter()
-        .all(|entry| picked.iter().any(|p| *p == entry.text))
-    {
+/// The `data.filter` query keeping `values` of a column's `count`.
+pub fn column_query(column: u32, count: usize, values: &[&str]) -> String {
+    if values.len() == count {
         return serde_json::json!({ "column": column }).to_string();
     }
-    let values: Vec<&str> = picked.iter().map(SharedString::as_ref).collect();
     serde_json::json!({
         "column": column,
         "conditions": [{ "op": "values", "values": values }],
@@ -428,19 +424,13 @@ impl Book {
                 Ok(None) => log::info!("table: tab {id}'s filter menu drops: sheet {tab} left"),
                 Ok(Some((read, filter))) => {
                     let search = dialogs::search_field(window, cx);
-                    let picked = filter
-                        .entries
-                        .iter()
-                        .filter(|entry| entry.selected)
-                        .map(|entry| SharedString::from(entry.text.clone()))
-                        .collect();
                     book.open_dialog(Dialog::Column {
                         tab: id,
                         read,
                         column,
                         row,
+                        list: dialogs::entry_list(),
                         entries: filter.entries,
-                        picked,
                         search,
                         show: "all",
                         order: "value",
@@ -461,7 +451,6 @@ impl Book {
             column,
             row,
             entries,
-            picked,
             search,
             show,
             ..
@@ -482,12 +471,12 @@ impl Book {
             ),
             None => {
                 let empty = Self::text(cx, "table.filter.empty", &[]);
-                let kept =
-                    dialogs::applied(&entries, &picked, search.read(cx).text(), show, &empty);
+                let kept = dialogs::applied(&entries, search.read(cx).text(), show, &empty);
                 if kept.is_empty() {
                     return;
                 }
-                ("data.filter", vec![column_query(column, &entries, &kept)])
+                let query = column_query(column, entries.len(), &kept);
+                ("data.filter", vec![query])
             }
         };
         // The kernel filters the cursor's range: go to the button.
@@ -529,24 +518,7 @@ mod tests {
             sort_values(true, &keys),
             ["true", "2", "false", "0", "true", "0", "true"]
         );
-        let entries = [
-            Entry {
-                text: "a".into(),
-                hidden: false,
-                selected: true,
-                count: 1,
-            },
-            Entry {
-                text: "b".into(),
-                hidden: false,
-                selected: true,
-                count: 1,
-            },
-        ];
-        assert_eq!(
-            column_query(3, &entries, &["a".into(), "b".into()]),
-            r#"{"column":3}"#
-        );
-        assert!(column_query(3, &entries, &["a".into()]).contains(r#""values":["a"]"#));
+        assert_eq!(column_query(3, 2, &["a", "b"]), r#"{"column":3}"#);
+        assert!(column_query(3, 2, &["a"]).contains(r#""values":["a"]"#));
     }
 }

@@ -3,7 +3,7 @@
 use ely_gpui_component::{
     buttons::{Button, ButtonVariant, SegmentedControl},
     forms::{Checkbox, CheckboxGroup, Choice, Input, InputEvent, SearchInput, Switch, TextInput},
-    layout::ScrollArea,
+    layout::Scrollbar,
     overlays::{Close, Dialog as Card},
     primitives::Severity,
     tables::{FilterBuilder, FilterRule, SortBuilder, SortKey},
@@ -12,9 +12,11 @@ use ely_gpui_component::{
 use ely_lok::sheet::{self, Entry, Selection};
 use ely_office::prelude::*;
 use gpui::{
-    App, AppContext as _, Entity, InteractiveElement as _, ParentElement as _, SharedString,
-    Styled as _, Window, div,
+    AnyElement, App, AppContext as _, Axis, Entity, InteractiveElement as _, IntoElement as _,
+    ListAlignment, ListState, ParentElement as _, SharedString, Styled as _, Window, canvas, div,
+    px,
 };
+use std::rc::Rc;
 use unicase::UniCase;
 
 use super::title;
@@ -243,126 +245,165 @@ pub(crate) fn search_field(window: &mut Window, cx: &mut gpui::Context<Book>) ->
     search
 }
 
-/// Entries whose label holds `search`, folding case.
-fn shown<'a>(entries: &'a [Entry], search: &str, empty: &str) -> Vec<&'a Entry> {
+/// A new menu's list, with rows to spare for Tab.
+pub(crate) fn entry_list() -> ListState {
+    ListState::new(0, ListAlignment::Top, px(96.))
+}
+
+/// What an entry shows as.
+fn label<'a>(entry: &'a Entry, empty: &'a str) -> &'a str {
+    match entry.text.is_empty() {
+        true => empty,
+        false => &entry.text,
+    }
+}
+
+/// Indexes of the entries whose label holds `search`, folding case.
+fn shown(entries: &[Entry], search: &str, empty: &str) -> Vec<usize> {
     let search = UniCase::new(search.trim()).to_folded_case();
-    entries
-        .iter()
-        .filter(|entry| {
-            let label = if entry.text.is_empty() {
-                empty
-            } else {
-                &entry.text
-            };
-            UniCase::new(label).to_folded_case().contains(&search)
+    (0..entries.len())
+        .filter(|ix| {
+            let label = UniCase::new(label(&entries[*ix], empty));
+            search.is_empty() || label.to_folded_case().contains(&search)
         })
         .collect()
 }
 
 /// The shown entries narrowed by count, then ordered (#178).
-fn listed<'a>(mut seen: Vec<&'a Entry>, show: &str, order: &str) -> Vec<&'a Entry> {
-    seen.retain(|entry| match show {
-        "repeated" => entry.count > 1,
-        "unique" => entry.count == 1,
+fn listed(entries: &[Entry], mut seen: Vec<usize>, show: &str, order: &str) -> Vec<usize> {
+    seen.retain(|ix| match show {
+        "repeated" => entries[*ix].count > 1,
+        "unique" => entries[*ix].count == 1,
         _ => true,
     });
     match order {
-        "most" => seen.sort_by_key(|entry| std::cmp::Reverse(entry.count)),
-        "fewest" => seen.sort_by_key(|entry| entry.count),
+        "most" => seen.sort_by_key(|ix| std::cmp::Reverse(entries[*ix].count)),
+        "fewest" => seen.sort_by_key(|ix| entries[*ix].count),
         _ => {}
     }
     seen
 }
 
-/// `picked`, with only the shown entries set to `on`.
-fn merged(
-    all: &[SharedString],
-    shown: &[SharedString],
-    picked: &[SharedString],
-    on: &[SharedString],
-) -> Vec<SharedString> {
-    all.iter()
-        .filter(|text| match shown.contains(text) {
-            true => on.contains(text),
-            false => picked.contains(text),
-        })
-        .cloned()
-        .collect()
-}
-
 /// The entries kept when Filter is pressed: shown and ticked.
-pub(crate) fn applied(
-    entries: &[Entry],
-    picked: &[SharedString],
+pub(crate) fn applied<'a>(
+    entries: &'a [Entry],
     search: &str,
     show: &str,
     empty: &str,
-) -> Vec<SharedString> {
-    listed(shown(entries, search, empty), show, "value")
+) -> Vec<&'a str> {
+    listed(entries, shown(entries, search, empty), show, "value")
         .into_iter()
-        .map(|entry| SharedString::from(entry.text.clone()))
-        .filter(|text| picked.contains(text))
+        .filter(|ix| entries[*ix].selected)
+        .map(|ix| entries[ix].text.as_str())
         .collect()
+}
+
+/// Ticks the entries at `at`, or clears them.
+fn tick(this: &Entity<Book>, at: &[usize], on: bool, cx: &mut App) {
+    edit(this, cx, |dialog, _, _| {
+        if let Dialog::Column { entries, .. } = dialog {
+            // The press may land on a menu opened since.
+            for ix in at {
+                if let Some(entry) = entries.get_mut(*ix) {
+                    entry.selected = on;
+                }
+            }
+        }
+    });
+}
+
+/// Entry `ix`'s checkbox; taking focus scrolls it into view.
+fn entry_row(
+    this: &Entity<Book>,
+    ix: usize,
+    empty: &str,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let Some(Dialog::Column { entries, .. }) = &this.read(cx).dialog else {
+        return div().into_any_element();
+    };
+    let (entry, ticking) = (&entries[ix], this.clone());
+    let words = [
+        ("value", label(entry, empty)),
+        ("n", &entry.count.to_string()),
+    ];
+    let (named, on) = (format!("check {}", entry.text), entry.selected);
+    let check = Checkbox::new("check", on)
+        .label(Book::text(cx, "table.filter.count", &words))
+        .on_change(move |on, _, cx| tick(&ticking, &[ix], on, cx));
+    let inside = window
+        .use_keyed_state(("table-column-entry", ix), cx, |_, cx| {
+            (cx.focus_handle(), false)
+        })
+        .clone();
+    let focus = inside.read(cx).0.clone();
+    let reveal = canvas(
+        move |bounds, window, cx| {
+            let (handle, held) = inside.read(cx);
+            let (held, focused) = (*held, handle.contains_focused(window, cx));
+            if focused != held {
+                inside.update(cx, |inside, _| inside.1 = focused);
+            }
+            if focused && !held {
+                window.request_autoscroll(bounds);
+            }
+        },
+        |_, _, _, _| {},
+    );
+    div()
+        .id(("table-column-entry", ix))
+        .debug_selector(move || named)
+        .track_focus(&focus)
+        .relative()
+        .pb_2()
+        .child(check)
+        .child(reveal.absolute().size_full())
+        .into_any_element()
 }
 
 pub fn column_dialog(
     this: Entity<Book>,
-    (column, entries, picked, search): (u32, &[Entry], &[SharedString], &Entity<TextInput>),
+    (column, entries, list, search): (u32, &[Entry], &ListState, &Entity<TextInput>),
     (show, order): (&'static str, &'static str),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Card {
     let empty = Book::text(cx, "table.filter.empty", &[]);
-    let seen = listed(shown(entries, search.read(cx).text(), &empty), show, order);
-    let all: Vec<SharedString> = entries
-        .iter()
-        .map(|entry| entry.text.clone().into())
-        .collect();
-    let visible: Vec<SharedString> = seen.iter().map(|entry| entry.text.clone().into()).collect();
-    let choices = seen.iter().map(|entry| {
-        let value = match entry.text.is_empty() {
-            true => empty.clone(),
-            false => entry.text.clone().into(),
-        };
-        let label = Book::text(
-            cx,
-            "table.filter.count",
-            &[("value", &value), ("n", &entry.count.to_string())],
-        );
-        Choice::new(entry.text.clone(), label)
-    });
-    let (checked, every_all, every_visible) = (this.clone(), all.clone(), visible.clone());
-    let group = CheckboxGroup::new("table-column-entries", choices)
-        .selected(picked.to_vec())
-        .on_change(move |values, _, cx| {
-            edit(&checked, cx, |dialog, _, _| {
-                if let Dialog::Column { picked, .. } = dialog {
-                    *picked = merged(&all, &visible, picked, values);
-                }
-            })
-        });
-    let every = this.clone();
-    let whole_on =
-        !every_visible.is_empty() && every_visible.iter().all(|text| picked.contains(text));
-    let whole = Checkbox::new("table-column-all", whole_on)
+    let seen: Rc<[usize]> = listed(
+        entries,
+        shown(entries, search.read(cx).text(), &empty),
+        show,
+        order,
+    )
+    .into();
+    if list.item_count() != seen.len() {
+        list.reset(seen.len());
+    }
+    let (some_on, all_on) = (
+        seen.iter().any(|ix| entries[*ix].selected),
+        seen.iter().all(|ix| entries[*ix].selected),
+    );
+    let (every, visible) = (this.clone(), seen.clone());
+    let whole = Checkbox::new("table-column-all", some_on && all_on)
         .label(Book::text(cx, "table.filter.all", &[]))
-        .on_change(move |on, _, cx| {
-            let on = if on {
-                every_visible.clone()
-            } else {
-                Vec::new()
-            };
-            edit(&every, cx, |dialog, _, _| {
-                if let Dialog::Column { picked, .. } = dialog {
-                    *picked = merged(&every_all, &every_visible, picked, &on);
-                }
-            })
-        });
-    let list = match seen.is_empty() {
+        .on_change(move |on, _, cx| tick(&every, &visible, on, cx));
+    let rows = match seen.is_empty() {
         true => div()
             .text_sm()
             .child(Book::text(cx, "table.filter.none", &[])),
-        false => div().child(group),
+        false => {
+            let this = this.clone();
+            // Only the rows in view are built (#303).
+            let rows = gpui::list(list.clone(), move |at, window, cx| {
+                entry_row(&this, seen[at], &empty, window, cx)
+            });
+            div()
+                .relative()
+                .size_full()
+                .child(rows.size_full())
+                .child(Scrollbar::new("table-column-bar", list, Axis::Vertical))
+        }
     };
     let sort = |id: &'static str, key: &str, rising: bool| {
         let this = this.clone();
@@ -421,12 +462,7 @@ pub fn column_dialog(
         &[("column", &sheet::column_name(column))],
     );
     let label = Book::text(cx, "table.filter.go", &[]);
-    let (applying, none) = (
-        this.clone(),
-        !seen
-            .iter()
-            .any(|entry| picked.iter().any(|p| *p == entry.text)),
-    );
+    let applying = this.clone();
     Card::new("table-column", title, dismiss)
         .child(
             div()
@@ -448,20 +484,14 @@ pub fn column_dialog(
                         .debug_selector(|| "table-column-all".into())
                         .child(whole),
                 )
-                .child(
-                    div().h_64().child(
-                        ScrollArea::new("table-column-scroll")
-                            .size_full()
-                            .child(list),
-                    ),
-                ),
+                .child(div().h_64().child(rows)),
         )
         .action(ely_office::cancel(cx))
         .action(move |_| {
             div().debug_selector(|| "table-column-go".into()).child(
                 Button::new("table-column-go", label)
                     .variant(ButtonVariant::Primary)
-                    .disabled(none)
+                    .disabled(!some_on)
                     .on_click(move |_, _, cx| {
                         applying.update(cx, |book, cx| book.column_asked(None, cx))
                     }),
@@ -485,17 +515,13 @@ mod tests {
             .collect()
     }
 
-    fn strings(texts: &[&str]) -> Vec<SharedString> {
-        texts.iter().map(|text| SharedString::from(*text)).collect()
-    }
-
     #[test]
     fn the_search_keeps_entries_holding_it_in_any_case() {
         let list = entries(&["Beijing", "北京", "", "Shanghai", "jing"]);
         let texts = |search| {
             shown(&list, search, "(Empty)")
-                .iter()
-                .map(|entry| entry.text.clone())
+                .into_iter()
+                .map(|ix| list[ix].text.clone())
                 .collect::<Vec<_>>()
         };
         assert_eq!(texts("JING"), ["Beijing", "jing"]);
@@ -537,9 +563,9 @@ mod tests {
         })
         .collect();
         let texts = |show, order| {
-            listed(list.iter().collect(), show, order)
-                .iter()
-                .map(|e| e.text.clone())
+            listed(&list, vec![0, 1, 2, 3], show, order)
+                .into_iter()
+                .map(|ix| list[ix].text.clone())
                 .collect::<Vec<_>>()
         };
         assert_eq!(
@@ -564,48 +590,21 @@ mod tests {
     }
 
     #[test]
-    fn a_change_to_shown_entries_keeps_the_hidden_ticks() {
-        let all = strings(&["a", "b", "c", "d"]);
-        let picked = strings(&["a", "c"]);
-        // b and c shown: b ticked, c unticked.
-        assert_eq!(
-            merged(&all, &strings(&["b", "c"]), &picked, &strings(&["b"])),
-            strings(&["a", "b"])
-        );
-        // All, then none, over the shown only.
-        assert_eq!(
-            merged(&all, &strings(&["b", "d"]), &picked, &strings(&["b", "d"])),
-            strings(&["a", "b", "c", "d"])
-        );
-        assert_eq!(
-            merged(&all, &strings(&["a"]), &picked, &[]),
-            strings(&["c"])
-        );
-    }
-
-    #[test]
     fn applied_keeps_only_shown_and_ticked_entries() {
-        let list = entries(&["990697", "992647", "992709"]);
-        let all = strings(&["990697", "992647", "992709"]);
+        let mut list = entries(&["990697", "992647", "992709"]);
         assert_eq!(
-            applied(&list, &all, "992647", "all", "(Empty)"),
-            strings(&["992647"]),
+            applied(&list, "992647", "all", "(Empty)"),
+            ["992647"],
             "searching narrows what Filter applies"
         );
+        list[1].selected = false;
         assert!(
-            applied(
-                &list,
-                &strings(&["990697", "992709"]),
-                "992647",
-                "all",
-                "(Empty)"
-            )
-            .is_empty(),
+            applied(&list, "992647", "all", "(Empty)").is_empty(),
             "unticking the only shown match leaves nothing to apply"
         );
         assert_eq!(
-            applied(&list, &strings(&["990697", "992709"]), "", "all", "(Empty)"),
-            strings(&["990697", "992709"]),
+            applied(&list, "", "all", "(Empty)"),
+            ["990697", "992709"],
             "clearing search applies all ticked entries"
         );
     }

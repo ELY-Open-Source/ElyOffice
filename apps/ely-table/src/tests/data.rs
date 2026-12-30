@@ -57,6 +57,13 @@ pub(super) fn run(cx: &mut TestAppContext, book: &Entity<Book>, id: &str, values
     quiet(cx, book);
 }
 
+/// Leaves only `text` ticked.
+pub(super) fn keep(entries: &mut [sheet::Entry], text: &str) {
+    for entry in entries {
+        entry.selected = entry.text == text;
+    }
+}
+
 /// The column's entries the filter drops.
 pub(super) fn dropped(cx: &mut TestAppContext, book: &Entity<Book>, column: u32) -> Vec<String> {
     quiet(cx, book);
@@ -183,14 +190,11 @@ fn a_column_button_lists_validation_offers_and_formats_list() {
     });
     asked(&cx, &book, |dialog| matches!(dialog, Dialog::Column { .. }));
     update(&mut cx, &book, |book, cx| {
-        let Some(Dialog::Column {
-            entries, picked, ..
-        }) = &mut book.dialog
-        else {
+        let Some(Dialog::Column { entries, .. }) = &mut book.dialog else {
             unreachable!("checked above");
         };
-        assert_eq!(picked.len(), entries.len(), "nothing filtered yet");
-        *picked = vec!["c".into()];
+        assert!(entries.iter().all(|e| e.selected), "nothing filtered yet");
+        keep(entries, "c");
         book.column_asked(None, cx);
     });
     assert_eq!(dropped(&mut cx, &book, 0), ["a", "b"]);
@@ -434,14 +438,18 @@ impl gpui::Render for Shown {
     }
 }
 
-/// The column dialog's picked values and search field.
+/// The column dialog's ticked values and search field.
 fn column_state(
     cx: &mut gpui::VisualTestContext,
     book: &Entity<Book>,
 ) -> (Vec<String>, Entity<TextInput>) {
     cx.update(|_, app| match &book.read(app).dialog {
-        Some(Dialog::Column { picked, search, .. }) => (
-            picked.iter().map(ToString::to_string).collect(),
+        Some(Dialog::Column {
+            entries, search, ..
+        }) => (
+            (entries.iter().filter(|entry| entry.selected))
+                .map(|entry| entry.text.clone())
+                .collect(),
             search.clone(),
         ),
         _ => unreachable!("the column dialog is open"),
@@ -574,6 +582,72 @@ fn column_dialog<'a>(
     let shown = gpui::VisualTestContext::from_window(window.into(), cx).into_mut();
     shown.run_until_parked();
     shown
+}
+
+#[test]
+fn a_column_of_many_values_builds_only_the_rows_in_view() {
+    const MANY: usize = 20_000;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    open(&mut cx, &book);
+    run(&mut cx, &book, "cell.goto", &["A1"]);
+    run(&mut cx, &book, "data.autofilter", &[]);
+    let shown = column_dialog(&mut cx, &book);
+    let list = shown.update(|_, app| {
+        book.update(app, |book, cx| {
+            let Some(Dialog::Column { entries, list, .. }) = &mut book.dialog else {
+                unreachable!("the column dialog is open");
+            };
+            *entries = (0..MANY)
+                .map(|n| sheet::Entry {
+                    text: format!("v{n:05}"),
+                    hidden: false,
+                    selected: true,
+                    count: 1,
+                })
+                .collect();
+            cx.notify();
+            list.clone()
+        })
+    });
+    shown.run_until_parked();
+    assert_eq!(list.item_count(), MANY);
+    assert!(shown.debug_bounds("check v00000").is_some());
+    assert!(shown.debug_bounds("check v00200").is_none(), "out of view");
+    let press = |shown: &mut gpui::VisualTestContext, selector: &'static str| {
+        let at = (shown.debug_bounds(selector)).unwrap_or_else(|| panic!("{selector} draws"));
+        shown.simulate_click(at.center(), gpui::Modifiers::none());
+        shown.run_until_parked();
+    };
+    press(shown, "check v00001");
+    let ticked = column_state(shown, &book).0;
+    assert_eq!(ticked.len(), MANY - 1);
+    assert_eq!(ticked[..2], ["v00000", "v00002"]);
+    press(shown, "table-column-all");
+    assert_eq!(column_state(shown, &book).0.len(), MANY, "All ticks each");
+
+    // Tab from row to row takes the list along.
+    press(shown, "check v00001");
+    for _ in 0..60 {
+        shown.simulate_keystrokes("tab");
+        shown.run_until_parked();
+    }
+    assert!(
+        list.logical_scroll_top().item_ix > 30,
+        "focus stays in view"
+    );
+    list.scroll_to(gpui::ListOffset {
+        item_ix: MANY - 1,
+        offset_in_item: gpui::px(0.),
+    });
+    shown.update(|window, _| window.refresh());
+    shown.run_until_parked();
+    assert!(shown.debug_bounds("check v19999").is_some());
 }
 
 #[test]
