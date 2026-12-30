@@ -1,0 +1,66 @@
+From: Ely Office
+Subject: Writer: under LOK, a shell change put off does not wait for its timer
+
+While a click is handled, or an update runs, a change of shell waits for a
+timer, and every later notice is ignored until then. In LOK the next command
+follows at once: a click or Escape let go of a picture, the picture tools
+stayed, and .uno:InsertGraphic was refused. The change put off now comes with
+the next notice that finds nothing running, and as a click ends.
+
+diff --git a/sw/inc/view.hxx b/sw/inc/view.hxx
+index eaf65e7..1000080 100644
+--- a/sw/inc/view.hxx
++++ b/sw/inc/view.hxx
+@@ -669,6 +669,8 @@ public:
+ 
+     // exhibition hack (MA,MBA)
+     void SelectShellForDrop();
++    /// Ely: a shell change put off during input comes now.
++    void SelectShellPutOff();
+ 
+     void UpdateDocStats();
+ 
+diff --git a/sw/source/uibase/uiview/view.cxx b/sw/source/uibase/uiview/view.cxx
+index 855712b..9afea2e 100644
+--- a/sw/source/uibase/uiview/view.cxx
++++ b/sw/source/uibase/uiview/view.cxx
+@@ -586,6 +586,8 @@ IMPL_LINK_NOARG(SwView, AttrChangedNotify, LinkParamNone*, void)
+             SelectShell();
+ 
+     }
++    else if (comphelper::LibreOfficeKit::isActive())
++        SelectShellPutOff();
+ 
+     // change ui if cursor is at a SwPostItField
+     if (m_pPostItMgr)
+@@ -621,6 +623,16 @@ IMPL_LINK_NOARG(SwView, TimeoutHdl, Timer *, void)
+     GetViewImpl()->GetUNOObject_Impl()->NotifySelChanged();
+ }
+ 
++void SwView::SelectShellPutOff()
++{
++    // Ely: stopped below, so a nested notice ends here.
++    if (!m_bAttrChgNotified || !m_aTimer.IsActive() || GetDispatcher().IsLocked()
++        || GetViewFrame().GetBindings().IsInUpdate())
++        return;
++    m_aTimer.Stop();
++    TimeoutHdl(&m_aTimer);
++}
++
+ void SwView::CheckReadonlyState()
+ {
+     SfxDispatcher &rDis = GetDispatcher();
+diff --git a/sw/source/uibase/uno/unotxdoc.cxx b/sw/source/uibase/uno/unotxdoc.cxx
+index 7e33ad0..d0c2430 100644
+--- a/sw/source/uibase/uno/unotxdoc.cxx
++++ b/sw/source/uibase/uno/unotxdoc.cxx
+@@ -4082,6 +4082,9 @@ void SwXTextDocument::postMouseEvent(int nType, int nX, int nY, int nCount, int
+                                       MouseEventModifiers::SIMPLECLICK,
+                                       nButtons, nModifier);
+     SfxLokHelper::postMouseEventAsync(&rEditWin, aMouseEventData);
++    // Ely: the next command comes before the timer.
++    if (nType == LOK_MOUSEEVENT_MOUSEBUTTONUP)
++        m_pDocShell->GetView()->SelectShellPutOff();
+ }
+ 
+ void SwXTextDocument::setTextSelection(int nType, int nX, int nY)

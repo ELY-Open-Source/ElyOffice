@@ -43,6 +43,25 @@ pub(crate) fn png(dir: &std::path::Path, name: &str, rgba: [u8; 4]) -> String {
     crate::file_url(&path)
 }
 
+/// R31.83: a save puts the tools' change off.
+#[test]
+fn escape_from_a_picture_after_a_save_lets_the_next_in() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(crate::client::tests::reading::THREE);
+    let picture = png(dir.path(), "blue.png", [0, 0, 255, 255]);
+    let saved = crate::file_url(&dir.path().join("saved.fodt"));
+    for turn in 0..6 {
+        run(&mut worker, &doc, "image.insert", &[&picture]);
+        doc.save_as(&mut worker, &saved, "fodt").expect("saves");
+        worker.post_key(&doc, 0, 1281).expect("Escape posts");
+        let flat = std::fs::read_to_string(dir.path().join("saved.fodt")).expect("reads");
+        assert_eq!(flat.matches("<draw:image").count(), turn + 1);
+    }
+}
+
 #[test]
 fn page_setup_lands_and_reports() {
     if install().is_none() {

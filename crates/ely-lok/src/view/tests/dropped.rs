@@ -245,3 +245,50 @@ fn a_click_after_a_drop_without_its_data_puts_nothing_in() {
     let flat = std::fs::read_to_string(&flat).expect("reads");
     assert_eq!(flat.matches("<draw:image").count(), 0);
 }
+
+/// R31.83: each falls on the ones already there.
+#[test]
+fn pictures_dropped_in_turn_on_one_spot_all_go_in() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let mut cx = TestAppContext::single();
+    cx.executor().allow_parking();
+    cx.update(ely_gpui_component::init_for_tests);
+    let body = crate::client::tests::reading::THREE;
+    let (view, worker) = cx.update(|app| live_view_of(app, &install, "three.fodt", body));
+    let seen = cx.clone();
+    let (_, vcx) = cx.add_window_view(|_, _| Page(view.clone()));
+    vcx.run_until_parked();
+    let position = vcx.update(|_, app| view.read(app).window_point((3000, 4000)));
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut counts = Vec::new();
+    for turn in 0..5u8 {
+        let picture = path_of(png(
+            dir.path(),
+            &format!("{turn}.png"),
+            [turn * 50, 0, 255, 255],
+        ));
+        vcx.simulate_event(FileDropEvent::Entered {
+            position,
+            paths: ExternalPaths(vec![picture].into()),
+        });
+        vcx.simulate_event(FileDropEvent::Submit { position });
+        vcx.run_until_parked();
+        assert!(
+            until(&seen, || seen.update(|app| view.read(app).settled())),
+            "drop {turn} never landed"
+        );
+        let flat = dir.path().join("flat.fodt");
+        let doc = seen.update(|app| view.read(app).read_at());
+        doc.save_as(
+            &mut worker.lock().expect("the worker lock"),
+            &crate::file_url(&flat),
+            "fodt",
+        )
+        .expect("saves");
+        let flat = std::fs::read_to_string(&flat).expect("reads");
+        counts.push(flat.matches("<draw:image").count());
+    }
+    assert_eq!(counts, [1, 2, 3, 4, 5]);
+}
