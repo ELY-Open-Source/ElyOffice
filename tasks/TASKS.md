@@ -5432,6 +5432,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 自动调整列宽 `table.optimal_width` 会改文档，却按 `Finished` 算；改用 `Undoable`
     - 菜单项总可点：没选中文字时转表格、光标不在表格里时拆分与转文字，内核都禁用；照内核状态变灰，或说明原因
     - 测试：页脚只查全文有没有那句话，落在页眉或正文里也能过；改为核页脚里的内容，另补没有页眉页脚的文档、真派发菜单动作、“原稿”下不改
+  - 合入时改了（2026-12-29，未推送）：“编辑页眉”“编辑页脚”各是一条命令、一步撤销，没有就先建再进去；光标没进去时提示。内核原先只有页脚会自动建（0223），页眉跳到页首；新补丁 0292 让两者走同一段，并报出光标在不在里面
+  - 自动调整列宽按 `Changed` 算：内容本就放得下时不动，不算出错；插入菜单的“表格工具”按内核状态变灰；PR 的九个处理函数并成一个绑定；文案由 writer 定稿，法语、日语、越南语与自动调整的两条改过
+  - 测试：`text_turns_into_a_table_and_typing_lands_in_header_and_footer`、`a_table_splits_and_turns_back_into_text_from_the_menu`（真派发菜单动作，存 DOCX，分别核页眉、页脚与正文）、`a_table_converts_fits_and_splits_in_one_step_each`、`a_jump_opens_a_header_or_footer_and_goes_in`；“原稿”下不改并在 `review/tests/views.rs`。没有 0292 时页眉的两条都败
 - [ ] R31.50 外部 PR #282（OmarGonD，2026-12-26T17:22Z，head 00698262，+437 −8）：图片与形状的翻转旋转、衬于文字下方、锁定比例、形状样式
   - 读过 diff（00698262），不带内核补丁。合并时要改：
     - 内核的状态表 `unoctitm.cxx` 没有登记 `LineWidth`、`FillTransparence`、`WrapThroughTransparent`、`FlipHorizontal`、`FlipVertical`、`RotateLeft`、`RotateRight`、`RotateReset`：透明度与轮廓宽度只会显示“—”，“衬于文字下方”按下不亮，旋转与翻转该灰时不灰；与 #291 的 `TableStyle` 一起登记进同一份补丁，并核 `LineWidth` 报的单位

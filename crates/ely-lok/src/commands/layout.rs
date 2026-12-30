@@ -98,7 +98,8 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Bool("SwPageFooterItem")],
         Check::Undoable,
     ),
-    command("footer.go", ".uno:JumpToFooter", &[], Check::Finished),
+    command("header.go", ".uno:JumpToHeader", &[], Check::Answered),
+    command("footer.go", ".uno:JumpToFooter", &[], Check::Answered),
     command(
         "footer.page_of_count",
         ".uno:JumpToFooter",
@@ -235,6 +236,30 @@ pub(super) const ROWS: &[Command] = &[
         "table.even_columns",
         ".uno:DistributeColumns",
         &[],
+        Check::Undoable,
+    ),
+    command(
+        "table.optimal_width",
+        ".uno:SetOptimalColumnWidth",
+        &[],
+        Check::Changed,
+    ),
+    command(
+        "table.split_table",
+        ".uno:SplitTable",
+        &[Arg::Int("Type", "unsigned short", 0, 4)],
+        Check::Undoable,
+    ),
+    command(
+        "table.to_text",
+        ".uno:ConvertTableToText",
+        &[Arg::Loose("Delimiter")],
+        Check::Undoable,
+    ),
+    command(
+        "table.from_text",
+        ".uno:ConvertTextToTable",
+        &[Arg::Loose("Delimiter"), Arg::Bool("WithBorder")],
         Check::Undoable,
     ),
     command(

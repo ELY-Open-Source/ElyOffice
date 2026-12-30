@@ -20,6 +20,15 @@ actions!(
     doc,
     [
         InsertTable,
+        SplitTable,
+        TextToTableTabs,
+        TextToTableCommas,
+        TextToTableSemicolons,
+        TableToTextTabs,
+        TableToTextCommas,
+        TableToTextParagraphs,
+        EditHeader,
+        EditFooter,
         InsertImage,
         InsertLineBreak,
         InsertPageBreak,
@@ -47,8 +56,42 @@ actions!(
     ]
 );
 
+/// What the kernel offers a table's text now.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Tables {
+    pub(crate) split: bool,
+    pub(crate) from_text: bool,
+    pub(crate) to_text: bool,
+}
+
+fn table_tools(tables: Tables, cx: &App) -> Menu {
+    let label = |key: &str| Docs::text(cx, key, &[]);
+    let from = Menu::new(label("doc.table.from_text")).items(
+        [
+            MenuItem::action(label("doc.table.by_tabs"), TextToTableTabs),
+            MenuItem::action(label("doc.table.by_commas"), TextToTableCommas),
+            MenuItem::action(label("doc.table.by_semicolons"), TextToTableSemicolons),
+        ]
+        .map(|item| item.disabled(!tables.from_text)),
+    );
+    let to = Menu::new(label("doc.table.to_text")).items(
+        [
+            MenuItem::action(label("doc.table.by_tabs"), TableToTextTabs),
+            MenuItem::action(label("doc.table.by_commas"), TableToTextCommas),
+            MenuItem::action(label("doc.table.by_paragraphs"), TableToTextParagraphs),
+        ]
+        .map(|item| item.disabled(!tables.to_text)),
+    );
+    Menu::new(label("doc.insert.table_tools")).items([
+        MenuItem::action(label("doc.table.split_table"), SplitTable).disabled(!tables.split),
+        MenuItem::separator(),
+        MenuItem::submenu(from),
+        MenuItem::submenu(to),
+    ])
+}
+
 /// ElyDoc's Insert menu, after File.
-pub fn menu(cx: &App) -> Menu {
+pub fn menu(tables: Tables, cx: &App) -> Menu {
     let label = |key: &str| Docs::text(cx, key, &[]);
     let fields = Menu::new(label("doc.insert.fields")).items([
         MenuItem::action(label("doc.insert.date"), InsertDate),
@@ -64,6 +107,7 @@ pub fn menu(cx: &App) -> Menu {
     ]);
     let mut items = vec![
         MenuItem::action(label("doc.insert.table"), InsertTable),
+        MenuItem::submenu(table_tools(tables, cx)),
         MenuItem::action(label("doc.insert.image"), InsertImage),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.line_break"), InsertLineBreak),
@@ -71,6 +115,8 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("doc.insert.column_break"), InsertColumnBreak),
         MenuItem::action(label("doc.insert.section_break"), InsertSectionBreak),
         MenuItem::separator(),
+        MenuItem::action(label("doc.insert.edit_header"), EditHeader),
+        MenuItem::action(label("doc.insert.edit_footer"), EditFooter),
         MenuItem::action(label("doc.insert.page_number"), InsertPageNumber),
         MenuItem::action(label("doc.insert.page_count"), InsertPageCount),
         MenuItem::action(label("doc.insert.page_of_count"), InsertPageOfCount),
@@ -89,69 +135,92 @@ pub fn menu(cx: &App) -> Menu {
     Menu::new(label("menu.insert")).items(items)
 }
 
+/// Binds action `A` to a command with fixed values.
+fn runs<A: gpui::Action>(
+    root: Div,
+    id: &'static str,
+    values: &'static [&'static str],
+    cx: &mut Context<Docs>,
+) -> Div {
+    root.on_action(cx.listener(move |docs, _: &A, _, cx| docs.run_active(id, values, cx)))
+}
+
 /// Binds the Insert and Review actions on the window root.
 pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
-    crate::objects::bind(root, cx)
-        .on_action(cx.listener(Docs::on_insert_table))
-        .on_action(cx.listener(Docs::on_insert_image))
-        .on_action(cx.listener(Docs::on_line_break))
-        .on_action(cx.listener(Docs::on_page_break))
-        .on_action(cx.listener(Docs::on_column_break))
-        .on_action(cx.listener(Docs::on_section_break))
-        .on_action(cx.listener(Docs::on_page_number))
-        .on_action(cx.listener(Docs::on_page_count))
-        .on_action(cx.listener(Docs::on_page_of_count))
-        .on_action(cx.listener(Docs::on_date))
-        .on_action(cx.listener(Docs::on_date_fixed))
-        .on_action(cx.listener(Docs::on_time))
-        .on_action(cx.listener(Docs::on_time_fixed))
-        .on_action(cx.listener(Docs::on_title_field))
-        .on_action(cx.listener(Docs::on_author_field))
-        .on_action(cx.listener(Docs::on_subject_field))
-        .on_action(cx.listener(Docs::on_update_fields))
-        .on_action(cx.listener(Docs::on_symbol))
-        .on_action(cx.listener(Docs::on_nbsp))
-        .on_action(cx.listener(Docs::on_nbhyphen))
-        .on_action(cx.listener(Docs::on_soft_hyphen))
-        .on_action(cx.listener(Docs::on_contents))
-        .on_action(cx.listener(Docs::on_update))
-        .on_action(cx.listener(Docs::on_footnote))
-        .on_action(cx.listener(Docs::on_endnote))
-        .on_action(cx.listener(Docs::on_bookmark))
-        .on_action(cx.listener(Docs::on_link))
-        .on_action(cx.listener(Docs::on_reference))
-        .on_action(cx.listener(Docs::on_caption))
-        .on_action(cx.listener(Docs::on_formula))
-        .on_action(cx.listener(Docs::on_comment))
-        .on_action(cx.listener(Docs::on_watermark))
-        .on_action(cx.listener(Docs::on_remove_watermark))
-        .on_action(cx.listener(Docs::on_track))
-        .on_action(cx.listener(Docs::on_accept_all))
-        .on_action(cx.listener(Docs::on_reject_all))
-        .on_action(cx.listener(Docs::on_delete_comments))
-        .on_action(cx.listener(Docs::on_show_review))
-        .on_action(cx.listener(Docs::on_next_change))
-        .on_action(cx.listener(Docs::on_prev_change))
-        .on_action(cx.listener(Docs::on_next_comment))
-        .on_action(cx.listener(Docs::on_prev_comment))
-        .on_action(cx.listener(Docs::on_update_links))
-        .on_action(cx.listener(Docs::on_show_risk))
-        .on_action(cx.listener(Docs::on_compare))
-        .on_action(cx.listener(Docs::on_merge))
-        .on_action(cx.listener(Docs::on_export))
-        .on_action(cx.listener(Docs::on_export_markdown))
-        .on_action(cx.listener(Docs::on_back))
-        .on_action(cx.listener(Docs::on_go_to_page))
-        .on_action(cx.listener(Docs::on_word_count))
-        .on_action(cx.listener(Docs::on_fit_width))
-        .on_action(cx.listener(Docs::on_fit_page))
-        .on_action(cx.listener(Docs::on_toggle_spellcheck))
-        .on_action(cx.listener(Docs::on_print))
-        .on_action(cx.listener(Docs::on_style_normal))
-        .on_action(cx.listener(Docs::on_style_heading_1))
-        .on_action(cx.listener(Docs::on_style_heading_2))
-        .on_action(cx.listener(Docs::on_style_heading_3))
-        .on_action(cx.listener(Docs::on_formatting_marks))
+    let root = crate::objects::bind(root, cx);
+    let root = runs::<SplitTable>(root, "table.split_table", &["3"], cx);
+    let root = runs::<TextToTableTabs>(root, "table.from_text", &["\t", "true"], cx);
+    let root = runs::<TextToTableCommas>(root, "table.from_text", &[",", "true"], cx);
+    let root = runs::<TextToTableSemicolons>(root, "table.from_text", &[";", "true"], cx);
+    let root = runs::<TableToTextTabs>(root, "table.to_text", &["\t"], cx);
+    let root = runs::<TableToTextCommas>(root, "table.to_text", &[","], cx);
+    let root = runs::<TableToTextParagraphs>(root, "table.to_text", &["\n"], cx);
+    root.on_action(cx.listener(|docs, _: &EditHeader, _, cx| {
+        docs.enter_part("header.go", "doc.header.unreached", cx)
+    }))
+    .on_action(cx.listener(|docs, _: &EditFooter, _, cx| {
+        docs.enter_part("footer.go", "doc.footer.unreached", cx)
+    }))
+    .on_action(cx.listener(Docs::on_insert_table))
+    .on_action(cx.listener(Docs::on_insert_image))
+    .on_action(cx.listener(Docs::on_line_break))
+    .on_action(cx.listener(Docs::on_page_break))
+    .on_action(cx.listener(Docs::on_column_break))
+    .on_action(cx.listener(Docs::on_section_break))
+    .on_action(cx.listener(Docs::on_page_number))
+    .on_action(cx.listener(Docs::on_page_count))
+    .on_action(cx.listener(Docs::on_page_of_count))
+    .on_action(cx.listener(Docs::on_date))
+    .on_action(cx.listener(Docs::on_date_fixed))
+    .on_action(cx.listener(Docs::on_time))
+    .on_action(cx.listener(Docs::on_time_fixed))
+    .on_action(cx.listener(Docs::on_title_field))
+    .on_action(cx.listener(Docs::on_author_field))
+    .on_action(cx.listener(Docs::on_subject_field))
+    .on_action(cx.listener(Docs::on_update_fields))
+    .on_action(cx.listener(Docs::on_symbol))
+    .on_action(cx.listener(Docs::on_nbsp))
+    .on_action(cx.listener(Docs::on_nbhyphen))
+    .on_action(cx.listener(Docs::on_soft_hyphen))
+    .on_action(cx.listener(Docs::on_contents))
+    .on_action(cx.listener(Docs::on_update))
+    .on_action(cx.listener(Docs::on_footnote))
+    .on_action(cx.listener(Docs::on_endnote))
+    .on_action(cx.listener(Docs::on_bookmark))
+    .on_action(cx.listener(Docs::on_link))
+    .on_action(cx.listener(Docs::on_reference))
+    .on_action(cx.listener(Docs::on_caption))
+    .on_action(cx.listener(Docs::on_formula))
+    .on_action(cx.listener(Docs::on_comment))
+    .on_action(cx.listener(Docs::on_watermark))
+    .on_action(cx.listener(Docs::on_remove_watermark))
+    .on_action(cx.listener(Docs::on_track))
+    .on_action(cx.listener(Docs::on_accept_all))
+    .on_action(cx.listener(Docs::on_reject_all))
+    .on_action(cx.listener(Docs::on_delete_comments))
+    .on_action(cx.listener(Docs::on_show_review))
+    .on_action(cx.listener(Docs::on_next_change))
+    .on_action(cx.listener(Docs::on_prev_change))
+    .on_action(cx.listener(Docs::on_next_comment))
+    .on_action(cx.listener(Docs::on_prev_comment))
+    .on_action(cx.listener(Docs::on_update_links))
+    .on_action(cx.listener(Docs::on_show_risk))
+    .on_action(cx.listener(Docs::on_compare))
+    .on_action(cx.listener(Docs::on_merge))
+    .on_action(cx.listener(Docs::on_export))
+    .on_action(cx.listener(Docs::on_export_markdown))
+    .on_action(cx.listener(Docs::on_back))
+    .on_action(cx.listener(Docs::on_go_to_page))
+    .on_action(cx.listener(Docs::on_word_count))
+    .on_action(cx.listener(Docs::on_fit_width))
+    .on_action(cx.listener(Docs::on_fit_page))
+    .on_action(cx.listener(Docs::on_toggle_spellcheck))
+    .on_action(cx.listener(Docs::on_print))
+    .on_action(cx.listener(Docs::on_style_normal))
+    .on_action(cx.listener(Docs::on_style_heading_1))
+    .on_action(cx.listener(Docs::on_style_heading_2))
+    .on_action(cx.listener(Docs::on_style_heading_3))
+    .on_action(cx.listener(Docs::on_formatting_marks))
 }
 
 impl Docs {
@@ -170,6 +239,33 @@ impl Docs {
             let text = Docs::text(cx, "office.error.engine", &[("error", &error.to_string())]);
             self.toast(text, Severity::Danger, cx);
         }
+    }
+
+    /// Enters the page's header or footer, opening one if missing.
+    fn enter_part(&mut self, id: &'static str, unreached: &'static str, cx: &mut Context<Self>) {
+        let free = !self.behind_original(cx);
+        let Some(tab) = self.active_tab().filter(|_| free).map(|tab| tab.id) else {
+            return self.no_document(cx);
+        };
+        log::info!("doc: runs {id}");
+        self.write_in(
+            tab,
+            move |worker, doc| match worker.run(doc, id, &[]) {
+                Err(error) if ely_lok::is_nothing(&error) => Ok(false),
+                done => done.map(|()| true),
+            },
+            // It may have opened a part.
+            Result::is_ok,
+            move |docs, entered, _, cx| match entered {
+                Ok(true) => {}
+                Ok(false) => {
+                    let text = Docs::text(cx, unreached, &[]);
+                    docs.toast(text, Severity::Info, cx);
+                }
+                Err(error) => docs.engine_failed(&error.to_string(), cx),
+            },
+            cx,
+        );
     }
 
     /// Whether the read-only original covers the document.
@@ -496,11 +592,14 @@ pub fn table_dialog(
 }
 
 #[cfg(test)]
+mod table_tests;
+
+#[cfg(test)]
 mod tests {
     /// The Fields submenu's own actions, top to bottom.
     fn field_actions(cx: &gpui::App) -> Vec<Box<dyn gpui::Action>> {
         let name = crate::docs::Docs::text(cx, "doc.insert.fields", &[]);
-        let fields = super::menu(cx)
+        let fields = super::menu(Default::default(), cx)
             .items
             .into_iter()
             .find_map(|item| match item {

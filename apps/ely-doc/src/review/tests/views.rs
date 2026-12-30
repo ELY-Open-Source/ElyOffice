@@ -390,8 +390,14 @@ fn nothing_edits_the_document_under_its_original() {
         .update(|app| review.read(app).original_view())
         .expect("the original shows");
     settle(&cx, |app| !original.read(app).pages().is_empty());
-    let (undo, pages, .., shows) = cx.update(|app| docs.read(app).menu_now(app));
+    let (undo, pages, .., shows, tables) = cx.update(|app| docs.read(app).menu_now(app));
     assert_eq!((undo, pages, shows), ((false, false), false, true));
+    assert_eq!(tables, Default::default(), "nothing to convert");
+    let edited = cx.update(|app| view.read(app).edited());
+    shown.dispatch_action(crate::insert::EditHeader);
+    shown.dispatch_action(crate::insert::SplitTable);
+    settled(&cx, &docs);
+    assert_eq!(cx.update(|app| view.read(app).edited()), edited);
 
     shown.update(|window, app| {
         let focus = original.read(app).focus_handle().clone();

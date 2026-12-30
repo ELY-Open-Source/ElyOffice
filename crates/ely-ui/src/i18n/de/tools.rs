@@ -40,6 +40,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("doc.menu.split_rows", "Zwei Zeilen"),
     ("doc.menu.even_rows", "Zeilen gleichmäßig verteilen"),
     ("doc.menu.even_columns", "Spalten gleichmäßig verteilen"),
+    ("doc.menu.fit_rows", "Zeilenhöhen anpassen"),
+    ("doc.menu.fit_columns", "Spaltenbreiten anpassen"),
     ("doc.menu.wrap", "Textumlauf"),
     ("doc.menu.inline", "Mit Text in Zeile"),
     ("doc.menu.square", "Quadrat"),

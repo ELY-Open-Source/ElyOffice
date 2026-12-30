@@ -43,6 +43,8 @@ pub(super) const FR: &[(&str, &str)] = &[
         "doc.menu.even_columns",
         "Répartir les colonnes uniformément",
     ),
+    ("doc.menu.fit_rows", "Hauteur de ligne optimale"),
+    ("doc.menu.fit_columns", "Largeur de colonne optimale"),
     ("doc.menu.wrap", "Adaptation du texte"),
     ("doc.menu.inline", "Aligné sur le texte"),
     ("doc.menu.square", "Carré"),

@@ -775,3 +775,68 @@ fn a_table_style_is_listed_and_applied_in_one_step() {
     run(&mut worker, &doc, "edit.undo", &[]);
     assert!(!saved(&dir, &mut worker, &doc, "undone.fodt").contains(blue));
 }
+
+/// GitHub #290: text and tables convert, split and fit.
+#[test]
+fn a_table_converts_fits_and_splits_in_one_step_each() {
+    use super::analysis::steps;
+    use super::jumps::text;
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(&text(&format!(
+        "<text:p>A,B</text:p><text:p>{},2</text:p>",
+        "wide".repeat(16)
+    )));
+    run(&mut worker, &doc, "edit.select_all", &[]);
+    let mut before = steps(&mut worker, &doc);
+    for (id, values, tables, holds) in [
+        ("table.from_text", &[",", "true"][..], 1, "table:table-cell"),
+        ("table.optimal_width", &[], 1, "table:table-cell"),
+        ("table.to_text", &["\t"], 0, "<text:tab/>"),
+    ] {
+        run(&mut worker, &doc, id, values);
+        pause(&mut worker, &doc);
+        let after = steps(&mut worker, &doc);
+        assert_eq!(after, before + 1, "{id} is one step");
+        before = after;
+        let flat = saved(&dir, &mut worker, &doc, "now.fodt");
+        assert_eq!(flat.matches("<table:table ").count(), tables, "{id}");
+        assert!(flat.contains(holds), "{id}: {holds}");
+    }
+    let flat = saved(&dir, &mut worker, &doc, "text.fodt");
+    assert!(flat.contains("wide"), "the words stay");
+    run(&mut worker, &doc, "table.insert", &["2", "3"]);
+    pause(&mut worker, &doc);
+    worker.post_key(&doc, 0, 1024).expect("down a row");
+    pause(&mut worker, &doc);
+    run(&mut worker, &doc, "table.split_table", &["3"]);
+    let flat = saved(&dir, &mut worker, &doc, "split.fodt");
+    assert_eq!(flat.matches("<table:table ").count(), 2, "two tables");
+}
+
+/// One undo step opens it; the next jump adds none.
+#[test]
+fn a_jump_opens_a_header_or_footer_and_goes_in() {
+    use super::analysis::steps;
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    for (jump, tag) in [("header.go", "style:header"), ("footer.go", "style:footer")] {
+        let (dir, mut worker, doc) = open(FODT);
+        let before = steps(&mut worker, &doc);
+        for _ in 0..2 {
+            run(&mut worker, &doc, jump, &[]);
+            assert_eq!(steps(&mut worker, &doc), before + 1, "{jump}");
+        }
+        for ch in "Within".chars() {
+            worker.post_key(&doc, ch as u32, 0).expect("type");
+        }
+        let flat = saved(&dir, &mut worker, &doc, "part.fodt");
+        let (_, rest) = flat.split_once(&format!("<{tag}>")).expect("it opens");
+        let (part, _) = rest.split_once(&format!("</{tag}>")).expect("it closes");
+        assert!(part.contains("Within"), "{jump}: {part}");
+    }
+}

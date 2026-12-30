@@ -1,0 +1,78 @@
+From: Ely Office
+Subject: Writer LOK: Jump to Header opens a header and says if it got in
+
+.uno:JumpToFooter turns on a missing footer in LOK (0223), but
+.uno:JumpToHeader went to the start of the page instead, so what was typed
+next landed in the body. Both now open the part when the cursor's page style
+has none, go into it, and report whether the cursor is there; a jump that
+fails leaves the cursor where it was.
+
+--- a/sw/source/uibase/shells/txtcrsr.cxx
++++ b/sw/source/uibase/shells/txtcrsr.cxx
+@@ -203,6 +203,24 @@
+     rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
+     return false;
+ }
++
++// Ely: opens the page's header or footer; whether the cursor is in.
++bool EnterHeaderOrFooter(SwWrtShell& rSh, bool bHeader)
++{
++    const auto IsIn = [&rSh, bHeader] {
++        return bool((bHeader ? FrameTypeFlags::HEADER : FrameTypeFlags::FOOTER)
++                    & rSh.GetFrameType(nullptr, false));
++    };
++    if (IsIn())
++        return true;
++    const SwPageDesc& rDesc = rSh.GetPageDesc(rSh.GetCurPageDesc());
++    const SwFrameFormat& rMaster = rDesc.GetMaster();
++    const bool bOn = bHeader ? rMaster.GetHeader().IsActive() : rMaster.GetFooter().IsActive();
++    const bool bMoved = bHeader ? rSh.GotoHeaderText() : rSh.GotoFooterText();
++    if (!bMoved && !bOn)
++        rSh.ChangeHeaderOrFooter(rDesc.GetName(), bHeader, true, false);
++    return IsIn();
++}
+ }
+ 
+ void SwTextShell::ExecMove(SfxRequest &rReq)
+@@ -485,6 +503,11 @@
+             break;
+         case FN_TO_HEADER:
+             rSh.MoveCursor();
++            if (comphelper::LibreOfficeKit::isActive())
++            {
++                bRet = EnterHeaderOrFooter(rSh, true);
++                break;
++            }
+             if ( FrameTypeFlags::HEADER & rSh.GetFrameType(nullptr,false) )
+                 rSh.SttPg();
+             else
+@@ -505,23 +528,16 @@
+                 break;
+             }
+             rSh.MoveCursor();
++            if (comphelper::LibreOfficeKit::isActive())
++            {
++                bRet = EnterHeaderOrFooter(rSh, false);
++                break;
++            }
+             if ( FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr,false) )
+-            {
+-                // Ely: in LOK, a cursor already in the footer stays.
+-                if (!comphelper::LibreOfficeKit::isActive())
+-                    rSh.EndPg();
+-            }
++                rSh.EndPg();
+             else
+             {
+                 bool bMoved = rSh.GotoFooterText();
+-                // Ely: in LOK, a page without a footer gets one.
+-                const SwPageDesc& rDesc = rSh.GetPageDesc(rSh.GetCurPageDesc());
+-                if (!bMoved && comphelper::LibreOfficeKit::isActive()
+-                    && !rDesc.GetMaster().GetFooter().IsActive())
+-                {
+-                    rSh.ChangeHeaderOrFooter(rDesc.GetName(), false, true, false);
+-                    bMoved = bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false));
+-                }
+                 if ( !bMoved )
+                     rSh.EndPg();
+             }

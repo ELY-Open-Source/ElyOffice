@@ -95,6 +95,8 @@ pub enum Pick {
     SplitRows,
     EvenRows,
     EvenColumns,
+    FitRows,
+    FitColumns,
     Inline,
     Square,
     TopBottom,
@@ -126,6 +128,8 @@ const TABLE: &[Entry<Pick>] = &[
     Entry::Sub("doc.menu.split", &[Pick::SplitColumns, Pick::SplitRows]),
     Entry::Row(Pick::EvenRows),
     Entry::Row(Pick::EvenColumns),
+    Entry::Row(Pick::FitRows),
+    Entry::Row(Pick::FitColumns),
 ];
 
 const FRAME: &[Entry<Pick>] = &[
@@ -164,6 +168,8 @@ impl menu::Pick for Pick {
             Pick::SplitRows => ("doc.menu.split_rows", ".uno:SplitCell"),
             Pick::EvenRows => ("doc.menu.even_rows", ".uno:DistributeRows"),
             Pick::EvenColumns => ("doc.menu.even_columns", ".uno:DistributeColumns"),
+            Pick::FitRows => ("doc.menu.fit_rows", ".uno:SetOptimalRowHeight"),
+            Pick::FitColumns => ("doc.menu.fit_columns", ".uno:SetOptimalColumnWidth"),
             Pick::Inline => ("doc.menu.inline", ".uno:SetAnchorToChar"),
             Pick::Square => ("doc.menu.square", ".uno:WrapOn"),
             Pick::TopBottom => ("doc.menu.top_bottom", ".uno:WrapOff"),
@@ -249,6 +255,8 @@ impl Docs {
             Pick::SplitRows => ("table.split", &["2", "true"]),
             Pick::EvenRows => ("table.even_rows", &[]),
             Pick::EvenColumns => ("table.even_columns", &[]),
+            Pick::FitRows => ("table.optimal_height", &[]),
+            Pick::FitColumns => ("table.optimal_width", &[]),
             Pick::Inline => ("image.anchor_as_char", &[]),
             Pick::Square => ("image.wrap_on", &[]),
             Pick::TopBottom => ("image.wrap_off", &[]),

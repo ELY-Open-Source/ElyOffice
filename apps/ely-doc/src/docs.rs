@@ -61,8 +61,16 @@ pub struct Docs {
     pub(crate) recent_symbols: Vec<char>,
 }
 
-/// Undo/Redo, pages, back, marks, auto spellcheck, Edit items.
-pub(crate) type MenuState = ((bool, bool), bool, bool, bool, bool, bool);
+/// Undo/Redo, pages, back, marks, auto spellcheck, Edit items, tables.
+pub(crate) type MenuState = (
+    (bool, bool),
+    bool,
+    bool,
+    bool,
+    bool,
+    bool,
+    crate::insert::Tables,
+);
 
 /// Open dialog kinds, Ely's and the shell's, and the tab.
 type Seen = (
@@ -173,7 +181,7 @@ impl Host for Docs {
 
 /// ElyDoc's menus after File; `state` sets enablement and checks.
 pub(crate) fn menus(
-    (undo, pages, back, marks, spell, shown): MenuState,
+    (undo, pages, back, marks, spell, shown, tables): MenuState,
     cx: &App,
 ) -> Vec<gpui::Menu> {
     let text = |key: &str| ely_ui::i18n::text(cx, key, &[]);
@@ -201,7 +209,7 @@ pub(crate) fn menus(
                 ely_ui::commands::right_panel_item(cx),
             ]),
         ),
-        crate::insert::menu(cx),
+        crate::insert::menu(tables, cx),
         crate::format::menu(pages, cx),
         crate::review::menu(pages, spell, cx),
         crate::merge::menu(back, cx),
@@ -344,7 +352,7 @@ impl Docs {
             going: None,
             dialog_asked: 0,
             dialog_seen: (None, None, None),
-            menu_state: ((false, false), false, false, false, false, false),
+            menu_state: MenuState::default(),
             recent_symbols: Vec::new(),
         }
     }
@@ -382,7 +390,7 @@ impl Docs {
 }
 
 impl Docs {
-    /// Undo, Redo, page items, back, marks, spellcheck, Edit items.
+    /// What the menus show of the front document.
     pub(crate) fn menu_now(&self, cx: &App) -> MenuState {
         let able = self
             .active_tab()
@@ -404,7 +412,21 @@ impl Docs {
         let shown = self
             .zoom_view(cx)
             .is_some_and(|view| !view.read(cx).pages().is_empty());
-        (able, pages, self.can_back(cx), marks, spell, shown)
+        let tables = self
+            .active_tab()
+            .filter(|_| !self.behind_original(cx))
+            .map(|tab| {
+                let view = tab.view.read(cx);
+                let offers = |uno| view.state(uno) == Some("enabled");
+                crate::insert::Tables {
+                    split: offers(".uno:ConvertTableToText") && offers(".uno:SplitTable"),
+                    from_text: offers(".uno:ConvertTextToTable"),
+                    to_text: offers(".uno:ConvertTableToText"),
+                }
+            })
+            .unwrap_or_default();
+        let back = self.can_back(cx);
+        (able, pages, back, marks, spell, shown, tables)
     }
 
     /// Greys menu items the front document cannot take.

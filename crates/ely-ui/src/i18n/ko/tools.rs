@@ -40,6 +40,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.menu.split_rows", "두 행"),
     ("doc.menu.even_rows", "행 높이를 같게"),
     ("doc.menu.even_columns", "열 너비를 같게"),
+    ("doc.menu.fit_rows", "행 높이 맞추기"),
+    ("doc.menu.fit_columns", "열 너비 맞추기"),
     ("doc.menu.wrap", "텍스트 배치"),
     ("doc.menu.inline", "텍스트 줄 안"),
     ("doc.menu.square", "정사각형"),

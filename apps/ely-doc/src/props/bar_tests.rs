@@ -304,7 +304,7 @@ fn chords_and_menus_switch_marks_and_spelling() {
             && state(app, &docs, ".uno:SpellOnline").is_some()
     });
     let shows = |app: &gpui::App| {
-        let (_, _, _, marks, spell, _) = docs.read(app).menu_now(app);
+        let (_, _, _, marks, spell, ..) = docs.read(app).menu_now(app);
         (marks, spell)
     };
     let (marks, spell) = cx.update(|app| shows(app));

@@ -37,6 +37,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.menu.split_rows", "Hai hàng"),
     ("doc.menu.even_rows", "Phân bố đều các hàng"),
     ("doc.menu.even_columns", "Phân bố đều các cột"),
+    ("doc.menu.fit_rows", "Vừa chiều cao hàng"),
+    ("doc.menu.fit_columns", "Vừa độ rộng cột"),
     ("doc.menu.wrap", "Ngắt dòng văn bản"),
     ("doc.menu.inline", "Cùng dòng với văn bản"),
     ("doc.menu.square", "Hình vuông"),
