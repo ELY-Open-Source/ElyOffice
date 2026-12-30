@@ -17,7 +17,7 @@ static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
 /// A log trimmed as it grows: faults repeat endlessly (#306).
 struct Capped {
     file: File,
-    lock: PathBuf,
+    lock: File,
     cap: u64,
 }
 
@@ -30,23 +30,39 @@ impl Capped {
             .create(true)
             .truncate(false)
             .open(&path)?;
-        let lock = lock_of(&path);
+        let lock = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(lock_of(&path))?;
         Ok(Self { file, lock, cap })
+    }
+
+    /// Adds one line, cut if too long, trimming first.
+    fn add(&mut self, buf: &[u8]) -> io::Result<()> {
+        let mut end = buf.len().min(self.cap as usize / 2 - 1);
+        // Back to where a UTF-8 character starts.
+        while end > 0 && buf.get(end).is_some_and(|byte| byte & 0xC0 == 0x80) {
+            end -= 1;
+        }
+        if self.file.metadata()?.len() + end as u64 >= self.cap {
+            trim(&mut self.file, self.cap)?;
+        }
+        self.file.seek(SeekFrom::End(0))?;
+        self.file.write_all(&buf[..end])?;
+        if end < buf.len() {
+            self.file.write_all(b"\n")?;
+        }
+        Ok(())
     }
 }
 
 impl Write for Capped {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        let _held = FileLock::take(&self.lock)?;
-        let line = &buf[..buf.len().min(self.cap as usize / 2 - 1)];
-        if self.file.metadata()?.len() + line.len() as u64 >= self.cap {
-            trim(&mut self.file, self.cap)?;
-        }
-        self.file.seek(SeekFrom::End(0))?;
-        self.file.write_all(line)?;
-        if line.len() < buf.len() {
-            self.file.write_all(b"\n")?;
-        }
+        self.lock.lock()?;
+        let added = self.add(buf);
+        self.lock.unlock()?;
+        added?;
         Ok(buf.len())
     }
 
@@ -295,6 +311,12 @@ mod trim_tests {
         log.write_all(b"next\n").unwrap();
         let kept = std::fs::read_to_string(&path).unwrap();
         assert!(kept.len() <= 1000 && kept.ends_with("x\nnext\n"), "{kept}");
+        for lead in ["", "a", "ab"] {
+            let long = format!("{lead}{}\n", "中".repeat(400));
+            log.write_all(long.as_bytes()).unwrap();
+            let kept = std::fs::read_to_string(&path).expect("whole characters");
+            assert!(kept.len() <= 1000 && kept.ends_with("中\n"), "{kept}");
+        }
     }
 
     #[test]
