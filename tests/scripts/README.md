@@ -9,7 +9,7 @@ tests/scripts/review-rules.sh   review.sh 对替身 herdr：审查者以 Pi（K3
 tests/scripts/lo-patches.sh    补丁序列从中途接着打、再打一次为空操作
 tests/scripts/lo-configured.sh 未配置的树、就地配置的树、经链接到达的树都过；配置在别处（SRCDIR 为已删的 C:/ely）的树被拒并点名两处
 tests/scripts/lo-resources.sh 重新配置过的树重编资源并说明；已重编的树不再重编，停建目标遗留的旧资源也不引起重编；缺 `default.rc` 即败
-tests/scripts/vendor-tests.sh  `vendor/` 下各 crate 跑自己的测试（`vendor/Cargo.toml` 是另一个工作区，开发依赖不进应用的锁；先抄应用的 `Cargo.lock`，共有的依赖同版本）：三端都跑 accesskit_atspi_common、mail-parser、pulldown-cmark，Linux 另跑 zbus（不含要 zbus_xml 的 e2e；没有 systemd 的机器上跳过问它的 `fdpass_systemd` 并报 SKIP；要会话总线，`pr.yml` 以 `dbus-run-session` 起）；gpui 五个 crate 不在 `vendor/`，其测试归 ely-gpui-pre；arboard 自己的测试都要真的桌面剪贴板，CI 与发布机没有，不跑，由 ely-platform 的 `each_kind_round_trips`（`ELY_CLIPBOARD_TEST=1`）与 `wayland-clipboard.sh` 代为核对
+tests/scripts/vendor-tests.sh  `vendor/` 下各 crate 跑自己的测试（`vendor/Cargo.toml` 是另一个工作区，开发依赖不进应用的锁；先抄应用的 `Cargo.lock`，共有的依赖同版本）：三端都跑 accesskit_atspi_common、mail-parser、pulldown-cmark、xim-ctext；gpui 五个 crate 不在 `vendor/`，其测试归 ely-gpui-pre；arboard 自己的测试都要真的桌面剪贴板，CI 与发布机没有，不跑，由 ely-platform 的 `each_kind_round_trips`（`ELY_CLIPBOARD_TEST=1`）与 `wayland-clipboard.sh` 代为核对
 tests/scripts/media-targets.sh 媒体播放接口在本机以外各平台的目标（Linux、Windows msvc、macOS aarch64）可编译：依赖由 `crates/ely-platform/Cargo.toml` 生成，缺的目标报 SKIP 并点名，一个也没有即败；`pr.yml` 在 Ubuntu 上加 msvc、darwin 目标跑它
 cargo test -p ely-platform --test media  系统播放器真放 1 秒片段：可播、出帧、播完、循环、暂停守住、坏文件说原因（macOS、Windows 与 Linux）
 tests/scripts/linux-idle.sh      真窗口 ElyTree：打开仓库后、Omarchy 换主题与改设置后，空闲时不读主题、设置，不跑 git status；照样跟随换主题、改设置与改文件，经内存映射的写入也跟随

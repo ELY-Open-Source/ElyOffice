@@ -61,7 +61,7 @@ windows-sys = { version = "0.60", features = ["Win32_UI_WindowsAndMessaging", "W
 windows = { version = "0.62", features = ["Data_Pdf", "Graphics_Imaging", "Storage_Streams", "Win32_Foundation", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_Graphics_Printing", "Win32_Storage_Xps", "Win32_System_Memory", "Win32_System_WinRT", "Win32_UI_Controls_Dialogs", "Win32_UI_Input_KeyboardAndMouse"] }
 windows-core = "0.62"
 lopdf = { version = "0.45", default-features = false }
-zbus = { version = "5", default-features = false, features = ["async-io"] }
+zbus = { version = "5.19.2", default-features = false, features = ["async-io"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSLocale", "NSPathUtilities", "NSString", "NSURL", "NSDictionary", "NSValue", "NSError", "NSRunLoop", "NSDate", "NSUserDefaults"] }
 objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVPlayer", "AVPlayerItem", "AVPlayerItemOutput", "AVAsset", "AVAssetTrack", "AVMediaFormat", "objc2-core-media", "objc2-core-video", "objc2-core-foundation"] }
 objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMTime"] }
@@ -108,5 +108,4 @@ gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.g
 gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
 mail-parser = { path = "vendor/mail-parser" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }
-zbus = { path = "vendor/zbus" }
 xim-ctext = { path = "vendor/xim-ctext" }

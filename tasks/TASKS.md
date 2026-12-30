@@ -5576,6 +5576,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 做法：锁文件升 `zvariant` 到 5.15.2（连带 `zvariant_utils` 4.2.1），别的不动；`vendor/zbus` 5.19.0 照用
   - 完成标准：`scripts/deny.sh` 过；Linux 上整个工作区编得过，`ely-lok`、ElyDoc、`ely-ui` 与 `tests/scripts/vendor-tests.sh` 过；`main` 的 checks 绿
   - ELYTerminal 与 Ely-GPUI-Components 锁的也是 5.15.0：前者 0.2.12 已冻结，排进下一批；后者另开条目
+  - 审查 PASS（2026-12-29），96ff19f5 已推送。审查另指出同日的 RUSTSEC-2026-0740，立 R31.79
+- [ ] R31.79 RUSTSEC-2026-0740（2026-12-29 公布，与上条同一 GHSA）：`zbus` 5.19.2 之前，一条消息可占去大量内存、断开程序与总线的连接，或引起崩溃；只影响 Linux，本机拒绝服务。`cargo deny` 不核 path 副本，查不出
+  - 做法：`vendor/zbus` 删去，改用 crates.io 的 5.19.2。副本带的两处修复上游都有了：移除接口时一并清掉空的上级（5.19.1，#1916），未知的字段码与 flag 不断开连接（5.19.1）；R31.59 的未知消息类型也在 5.19.2 修好，那条随之了结
+  - 完成标准：锁文件里只有 crates.io 的 `zbus` 5.19.2；`scripts/deny.sh` 过；Linux 上整个工作区编得过，`ely-platform`、`ely-ui`、`ely-lok`、ElyDoc 与 `tests/scripts/vendor-tests.sh` 过，5.19.2 自带的测试过
+  - ELYTerminal 与 Ely-GPUI-Components 的副本同样要换
 
 - [!] R31.71 接 R31.69：改掉上面四处。周五 2027-01-01 12:00 冻结之前做完
   - 完成标准：四种情形各写一例，照文字走得出唯一的做法；过审
