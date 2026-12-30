@@ -5060,6 +5060,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.86 新议题 #305（austin-koo，2026-12-29T10:07Z，ElyDoc 0.1.21，Linux/X11，NVIDIA）：显卡设备丢失后，主线程占满一个核、窗口不再响应
   - 查（2026-12-30，只读）：日志停在 `GPU device lost, recreating context...`，之后既没有 `GPU recovery complete` 也没有“will retry on next frame”，所以大约是停在 `gpui_renderer_wgpu` 的 `recover` 里没有返回，未核实
   - 完成标准：说清停在哪一步；设备丢失后能恢复，恢复不了就报出来并退出，不空转；有失败在先的测试；过审；回复并关闭
+  - 根因（2026-12-30，模拟证实，没有出事的那种 NVIDIA 环境）：设备丢失后主线程先释放旧设备，`wgpu-hal` 在 `vkDeviceWaitIdle` 里等驱动，没有时限。用包着 lavapipe 的假驱动让这一步不返回，ElyPDF 的日志停在 `recreating context...`、CPU 100%，与报告一致。另查出：等待能返回但恢复一直失败时，每帧重试，没有尽头，界面几乎一直被占着
+  - 改法：在 `ely-gpui-pre`（本地，未推送）：一次恢复超过 30 秒就记错误并中止进程；连败 60 次就 panic（与渲染器连续出错时的做法一致）。X11 与 Wayland 同用。实测 ElyPDF 在 X11 上两种情形都结束；Wayland 只编过。不改用软件渲染：`gpui_renderer_wgpu` 恢复时有意拒绝它，要改得另补一个 crate。待审
 - [ ] R31.87 新议题 #306（Churk-Ben，2026-12-30T02:27Z，ElyPDF 0.1.22，Fedora 44，niri）：Wayland 连接断开后进程不退出，占满一个核，76 分钟把 `ely.log` 写到 205 GiB
   - 两件事：一、连接已断，事件循环仍不停发请求（`ely-gpui-pre` 的 Wayland 端），应记一次、退出；二、`logging.rs` 的 8 MiB 上限只在启动时修剪一次，运行中不管，修剪时还把整份读进内存，几十 GB 的日志下次启动会吃光内存
   - 会写满用户磁盘，排在本批最前
