@@ -150,11 +150,11 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("doc.insert.edit_footer", "Fußzeile bearbeiten"),
     (
         "doc.header.unreached",
-        "Die Kopfzeile ist eingeschaltet, aber der Cursor blieb an seiner Stelle. Klicken Sie oben auf der Seite in die Kopfzeile.",
+        "Die Kopfzeile kann hier nicht bearbeitet werden. Am Dokument wurde nichts geändert.",
     ),
     (
         "doc.footer.unreached",
-        "Die Fußzeile ist eingeschaltet, aber der Cursor blieb an seiner Stelle. Klicken Sie unten auf der Seite in die Fußzeile.",
+        "Die Fußzeile kann hier nicht bearbeitet werden. Am Dokument wurde nichts geändert.",
     ),
     ("doc.insert.image", "Bild…"),
     ("doc.insert.line_break", "Zeilenumbruch"),

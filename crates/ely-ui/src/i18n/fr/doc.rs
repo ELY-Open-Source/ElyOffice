@@ -150,11 +150,11 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("doc.insert.edit_footer", "Modifier le pied de page"),
     (
         "doc.header.unreached",
-        "L’en-tête est activé, mais le curseur n’a pas pu s’y placer. Cliquez en haut de la page pour le modifier.",
+        "Impossible de modifier l’en-tête ici. Le document n’a pas été modifié.",
     ),
     (
         "doc.footer.unreached",
-        "Le pied de page est activé, mais le curseur n’a pas pu s’y placer. Cliquez en bas de la page pour le modifier.",
+        "Impossible de modifier le pied de page ici. Le document n’a pas été modifié.",
     ),
     ("doc.insert.image", "Image…"),
     ("doc.insert.line_break", "Saut de ligne"),

@@ -4,7 +4,8 @@ use ely_office::prelude::*;
 use gpui::TestAppContext;
 
 use super::{EditFooter, EditHeader, SplitTable, TableToTextTabs, Tables, TextToTableCommas};
-use crate::props::bar_tests::typed;
+use crate::docs::Docs;
+use crate::props::bar_tests::{frames, typed};
 use crate::tests::{settle, settled, text_of, type_into, with_window, written};
 
 /// What `flat` holds between `<tag>` and `</tag>`.
@@ -93,4 +94,49 @@ fn a_table_splits_and_turns_back_into_text_from_the_menu() {
     let body = part(&flat, "office:text");
     assert_eq!(body.matches("<table:table ").count(), 1, "one is text now");
     assert!(body.contains("<text:tab/>"), "its cells part by tabs");
+}
+
+/// A document whose header takes no typing.
+const PROTECTED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles><style:page-layout style:name="pm1"/></office:automatic-styles>
+ <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:section text:name="Kept" text:protected="true"><text:p>Kept</text:p></text:section></style:header></style:master-page></office:master-styles>
+ <office:body><office:text><text:p>Body</text:p></office:text></office:body>
+</office:document>"#;
+
+#[test]
+fn a_header_that_takes_no_typing_is_told_and_left() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "Blank") else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    let root = crate::tests::words::rooted(&mut cx, &docs);
+    let blank = cx.update(|app| docs.read(app).core.active());
+    let path = dir.path().join("kept.fodt");
+    std::fs::write(&path, PROTECTED).expect("the file writes");
+    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path, cx));
+    settle(&cx, |app| {
+        let docs = docs.read(app);
+        let tab = docs.active_tab().filter(|tab| Some(tab.id) != blank);
+        tab.is_some_and(|tab| tab.view.read(app).cursor().is_some())
+    });
+    settled(&cx, &docs);
+    frames(&mut shown);
+    let at = |app: &gpui::App| {
+        let docs = docs.read(app);
+        docs.active_tab()
+            .and_then(|tab| tab.view.read(app).cursor())
+    };
+    let before = cx.update(|app| at(app));
+    shown.dispatch_action(EditHeader);
+    let told = cx.update(|app| Docs::text(app, "doc.header.unreached", &[]));
+    settle(&cx, |app| {
+        let toasts = root.read(app).toasts(app);
+        toasts.iter().any(|(text, _)| *text == told)
+    });
+    assert_eq!(cx.update(|app| at(app)), before, "the cursor stays");
 }

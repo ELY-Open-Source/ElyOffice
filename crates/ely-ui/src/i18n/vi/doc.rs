@@ -147,11 +147,11 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.insert.edit_footer", "Chỉnh sửa chân trang"),
     (
         "doc.header.unreached",
-        "Đầu trang đã bật nhưng con trỏ chưa di chuyển vào. Hãy nhấp vào vùng đầu trang ở phía trên trang.",
+        "Không thể chỉnh sửa đầu trang ở đây. Tài liệu không thay đổi.",
     ),
     (
         "doc.footer.unreached",
-        "Chân trang đã bật nhưng con trỏ chưa di chuyển vào. Hãy nhấp vào vùng chân trang ở phía dưới trang.",
+        "Không thể chỉnh sửa chân trang ở đây. Tài liệu không thay đổi.",
     ),
     ("doc.insert.image", "Ảnh…"),
     ("doc.insert.line_break", "Ngắt dòng"),

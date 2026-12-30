@@ -147,11 +147,11 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.insert.edit_footer", "바닥글 편집"),
     (
         "doc.header.unreached",
-        "머리글은 열렸지만 커서를 옮기지 못했습니다. 페이지 상단의 머리글 영역을 직접 클릭하세요.",
+        "여기서는 머리글을 편집할 수 없습니다. 문서는 변경되지 않았습니다.",
     ),
     (
         "doc.footer.unreached",
-        "바닥글은 열렸지만 커서를 옮기지 못했습니다. 페이지 하단의 바닥글 영역을 직접 클릭하세요.",
+        "여기서는 바닥글을 편집할 수 없습니다. 문서는 변경되지 않았습니다.",
     ),
     ("doc.insert.image", "이미지…"),
     ("doc.insert.line_break", "줄 바꿈"),

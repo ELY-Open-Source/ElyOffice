@@ -145,11 +145,11 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("doc.insert.edit_footer", "Edit Footer"),
     (
         "doc.header.unreached",
-        "Header is on, but the cursor stayed in place. Click the top of the page to edit it.",
+        "The header cannot be edited here. Nothing changed.",
     ),
     (
         "doc.footer.unreached",
-        "Footer is on, but the cursor stayed in place. Click the bottom of the page to edit it.",
+        "The footer cannot be edited here. Nothing changed.",
     ),
     ("doc.insert.image", "Image…"),
     ("doc.insert.line_break", "Line Break"),
@@ -519,14 +519,8 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.table.by_paragraphs", "以段落分隔"),
     ("doc.insert.edit_header", "编辑页眉"),
     ("doc.insert.edit_footer", "编辑页脚"),
-    (
-        "doc.header.unreached",
-        "页眉已打开，光标未能移入。请直接点页面顶部的页眉区域。",
-    ),
-    (
-        "doc.footer.unreached",
-        "页脚已打开，光标未能移入。请直接点页面底部的页脚区域。",
-    ),
+    ("doc.header.unreached", "此处无法编辑页眉，文档未改动。"),
+    ("doc.footer.unreached", "此处无法编辑页脚，文档未改动。"),
     ("doc.insert.image", "图片…"),
     ("doc.insert.line_break", "换行符"),
     ("doc.insert.page_break", "分页符"),

@@ -150,11 +150,11 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.insert.edit_footer", "Editar pie de página"),
     (
         "doc.header.unreached",
-        "El encabezado está activado, pero el cursor no se movió. Haz clic en la parte superior de la página para editarlo.",
+        "No se puede editar el encabezado aquí. No se ha cambiado nada.",
     ),
     (
         "doc.footer.unreached",
-        "El pie de página está activado, pero el cursor no se movió. Haz clic en la parte inferior de la página para editarlo.",
+        "No se puede editar el pie de página aquí. No se ha cambiado nada.",
     ),
     ("doc.insert.image", "Imagen…"),
     ("doc.insert.line_break", "Salto de línea"),
