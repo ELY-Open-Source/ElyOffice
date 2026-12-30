@@ -44,14 +44,30 @@ pub(crate) fn writer<E, G: Engine>(tabs: &[Tab<E, G>], path: &Path) -> Option<u6
     )
 }
 
-/// Where a panel for `tab` opens: beside it, else Documents.
+/// A panel's folder: beside `tab`'s file, Documents, else home.
 pub fn folder<E, G: Engine>(tab: &Tab<E, G>) -> Option<PathBuf> {
     tab.session
         .path()
         .and_then(|path| path.parent().map(PathBuf::from))
         .or_else(|| {
-            directories::UserDirs::new()?
-                .document_dir()
-                .map(PathBuf::from)
+            let user = directories::UserDirs::new()?;
+            Some(documents(user.document_dir(), user.home_dir()))
         })
+}
+
+/// Linux names no Documents folder until a desktop sets one.
+fn documents(set: Option<&Path>, home: &Path) -> PathBuf {
+    set.unwrap_or(home).to_path_buf()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_document_starts_at_home_without_a_documents_folder() {
+        let (home, set) = (Path::new("/home/ann"), Path::new("/home/ann/Papers"));
+        assert_eq!(documents(None, home), home);
+        assert_eq!(documents(Some(set), home), set);
+    }
 }

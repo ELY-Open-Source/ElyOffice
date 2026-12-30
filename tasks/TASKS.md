@@ -5022,6 +5022,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.19 接 R30.58：ElyMark 可视模式，正在编辑的块滚出去再滚回来，键入不再进正文
 - [ ] R31.20 接 R30.52：左键松开丢失后，旧的手柄、搬动与表格边框还留着
 - [ ] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
+  - 改法（2026-12-29，未送审）：没设“文档”目录时，保存与导出的面板改从用户目录打开，与 ElyMail 同；只有连用户目录都没有才报 `error.no_documents`。各应用都经 `ely_office::folder`，一处改。测试 `a_new_document_starts_at_home_without_a_documents_folder`
+  - 完成标准：测试过；Linux 上没有 `user-dirs.dirs` 时，新文档的保存面板真能打开
 - [ ] R31.22 接 R30.94：发布的程序里有构建机用户文件夹的路径；换了机器，先重数
 - [ ] R31.23 接 R30.104：`tests/scripts/records.py` 查不出以批次命名的记录里“已勾选而末轮未过”的条目
 - [ ] R31.24 macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`；0.1.23 发布时首次见到）
