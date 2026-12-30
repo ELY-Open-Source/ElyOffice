@@ -584,6 +584,50 @@ fn column_dialog<'a>(
     shown
 }
 
+/// The ticked entries of the open column dialog, by index.
+fn ticks(shown: &mut gpui::VisualTestContext, book: &Entity<Book>) -> Vec<bool> {
+    shown.update(|_, app| match &book.read(app).dialog {
+        Some(Dialog::Column { entries, .. }) => entries.iter().map(|e| e.selected).collect(),
+        _ => unreachable!("the column dialog is open"),
+    })
+}
+
+/// Column A's filter over `count` values of its own.
+fn many_values<'a>(
+    cx: &'a mut TestAppContext,
+    book: &Entity<Book>,
+    count: usize,
+) -> &'a mut gpui::VisualTestContext {
+    cx.update(ely_gpui_component::init_for_tests);
+    open(cx, book);
+    run(cx, book, "cell.goto", &["A1"]);
+    run(cx, book, "data.autofilter", &[]);
+    let shown = column_dialog(cx, book);
+    shown.update(|_, app| {
+        book.update(app, |book, cx| {
+            if let Some(Dialog::Column { entries, .. }) = &mut book.dialog {
+                *entries = (0..count)
+                    .map(|n| sheet::Entry {
+                        text: format!("v{n:05}"),
+                        hidden: false,
+                        selected: true,
+                        count: 1,
+                    })
+                    .collect();
+            }
+            book.list_entries(cx);
+        })
+    });
+    shown.run_until_parked();
+    shown
+}
+
+fn press(shown: &mut gpui::VisualTestContext, selector: &'static str) {
+    let at = (shown.debug_bounds(selector)).unwrap_or_else(|| panic!("{selector} draws"));
+    shown.simulate_click(at.center(), gpui::Modifiers::none());
+    shown.run_until_parked();
+}
+
 #[test]
 fn a_column_of_many_values_builds_only_the_rows_in_view() {
     const MANY: usize = 20_000;
@@ -593,61 +637,84 @@ fn a_column_of_many_values_builds_only_the_rows_in_view() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    cx.update(ely_gpui_component::init_for_tests);
-    open(&mut cx, &book);
-    run(&mut cx, &book, "cell.goto", &["A1"]);
-    run(&mut cx, &book, "data.autofilter", &[]);
-    let shown = column_dialog(&mut cx, &book);
-    let list = shown.update(|_, app| {
-        book.update(app, |book, cx| {
-            let Some(Dialog::Column { entries, list, .. }) = &mut book.dialog else {
-                unreachable!("the column dialog is open");
-            };
-            *entries = (0..MANY)
-                .map(|n| sheet::Entry {
-                    text: format!("v{n:05}"),
-                    hidden: false,
-                    selected: true,
-                    count: 1,
-                })
-                .collect();
-            cx.notify();
-            list.clone()
-        })
-    });
-    shown.run_until_parked();
-    assert_eq!(list.item_count(), MANY);
+    let shown = many_values(&mut cx, &book, MANY);
     assert!(shown.debug_bounds("check v00000").is_some());
     assert!(shown.debug_bounds("check v00200").is_none(), "out of view");
-    let press = |shown: &mut gpui::VisualTestContext, selector: &'static str| {
-        let at = (shown.debug_bounds(selector)).unwrap_or_else(|| panic!("{selector} draws"));
-        shown.simulate_click(at.center(), gpui::Modifiers::none());
-        shown.run_until_parked();
+    let cleared = |shown: &mut gpui::VisualTestContext| -> Vec<usize> {
+        let ticks = ticks(shown, &book);
+        assert_eq!(ticks.len(), MANY);
+        (0..MANY).filter(|ix| !ticks[*ix]).collect()
     };
     press(shown, "check v00001");
-    let ticked = column_state(shown, &book).0;
-    assert_eq!(ticked.len(), MANY - 1);
-    assert_eq!(ticked[..2], ["v00000", "v00002"]);
-    press(shown, "table-column-all");
-    assert_eq!(column_state(shown, &book).0.len(), MANY, "All ticks each");
-
-    // Tab from row to row takes the list along.
-    press(shown, "check v00001");
-    for _ in 0..60 {
-        shown.simulate_keystrokes("tab");
-        shown.run_until_parked();
-    }
-    assert!(
-        list.logical_scroll_top().item_ix > 30,
-        "focus stays in view"
-    );
-    list.scroll_to(gpui::ListOffset {
-        item_ix: MANY - 1,
-        offset_in_item: gpui::px(0.),
-    });
-    shown.update(|window, _| window.refresh());
+    assert_eq!(cleared(shown), [1]);
+    // The arrows reach every row, drawn or not.
+    shown.simulate_keystrokes("down space end space up up space");
     shown.run_until_parked();
-    assert!(shown.debug_bounds("check v19999").is_some());
+    let last = [MANY - 3, MANY - 2, MANY - 1].map(|n| format!("check v{n:05}"));
+    assert!(
+        last.iter()
+            .all(|row| shown.debug_bounds(row.clone().leak()).is_some())
+    );
+    shown.simulate_keystrokes("home space up space space");
+    shown.run_until_parked();
+    assert_eq!(cleared(shown), [0, 1, 2, MANY - 3, MANY - 1]);
+    assert!(shown.debug_bounds("check v00000").is_some(), "back in view");
+    for _ in 0..200 {
+        shown.simulate_keystrokes("down");
+    }
+    shown.run_until_parked();
+    assert!(shown.debug_bounds("check v00200").is_some(), "came along");
+    press(shown, "table-column-all");
+    assert!(cleared(shown).is_empty(), "All ticks each");
+}
+
+#[test]
+fn a_press_meant_for_one_column_menu_leaves_the_next_alone() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let shown = many_values(&mut cx, &book, 5);
+    let presses = ["check v00004", "table-column-all", "table-column-go"]
+        .map(|selector| shown.debug_bounds(selector).expect("draws").center());
+    shown.update(|window, app| {
+        // Another menu takes its place, not drawn yet.
+        let search = app.new(|cx| TextInput::new(window, cx));
+        book.update(app, |book, cx| {
+            let Some(Dialog::Column {
+                entries,
+                rows,
+                search: old,
+                ..
+            }) = &mut book.dialog
+            else {
+                unreachable!("the column dialog is open");
+            };
+            entries.truncate(2);
+            (*rows, *old) = (crate::data::Rows::new(cx), search);
+            book.list_entries(cx);
+        });
+        for position in presses {
+            let (button, click_count) = (gpui::MouseButton::Left, 1);
+            let down = gpui::MouseDownEvent {
+                button,
+                position,
+                click_count,
+                ..Default::default()
+            };
+            let up = gpui::MouseUpEvent {
+                button,
+                position,
+                click_count,
+                ..Default::default()
+            };
+            window.dispatch_event(gpui::PlatformInput::MouseDown(down), app);
+            window.dispatch_event(gpui::PlatformInput::MouseUp(up), app);
+        }
+    });
+    assert_eq!(ticks(shown, &book), [true, true]);
 }
 
 #[test]
@@ -662,22 +729,17 @@ fn repeated_and_unique_filter_what_they_show() {
     open(&mut cx, &book);
     run(&mut cx, &book, "cell.goto", &["A1"]);
     run(&mut cx, &book, "data.autofilter", &[]);
-    let click = |shown: &mut gpui::VisualTestContext, selector: &'static str| {
-        let at = (shown.debug_bounds(selector)).unwrap_or_else(|| panic!("{selector} draws"));
-        shown.simulate_click(at.center(), gpui::Modifiers::none());
-        shown.run_until_parked();
-    };
     // a twice, b and c once; every value ticked.
     let shown = column_dialog(&mut cx, &book);
     assert_eq!(column_state(shown, &book).0, ["a", "b", "c"]);
-    click(shown, "segment unique");
-    click(shown, "table-column-go");
+    press(shown, "segment unique");
+    press(shown, "table-column-go");
     assert_eq!(dropped(&mut cx, &book, 0), ["a"], "Unique keeps b and c");
     let shown = column_dialog(&mut cx, &book);
-    click(shown, "table-column-all");
+    press(shown, "table-column-all");
     assert_eq!(column_state(shown, &book).0, ["a", "b", "c"]);
-    click(shown, "segment repeated");
-    click(shown, "table-column-go");
+    press(shown, "segment repeated");
+    press(shown, "table-column-go");
     assert_eq!(dropped(&mut cx, &book, 0), ["b", "c"], "Repeated keeps a");
 }
 

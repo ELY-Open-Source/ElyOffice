@@ -5,16 +5,17 @@ use ely_gpui_component::{
     forms::{Checkbox, CheckboxGroup, Choice, Input, InputEvent, SearchInput, Switch, TextInput},
     layout::Scrollbar,
     overlays::{Close, Dialog as Card},
-    primitives::Severity,
+    primitives::{Icon, IconName, Severity},
     tables::{FilterBuilder, FilterRule, SortBuilder, SortKey},
-    theme::ControlSize,
+    theme::{ActiveTheme as _, ControlSize, IconSize, Radius, TextSize},
 };
 use ely_lok::sheet::{self, Entry, Selection};
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, AppContext as _, Axis, Entity, InteractiveElement as _, IntoElement as _,
-    ListAlignment, ListState, ParentElement as _, SharedString, Styled as _, Window, canvas, div,
-    px,
+    AnyElement, App, AppContext as _, Axis, Entity, EntityId, FocusHandle, InteractiveElement as _,
+    IntoElement, ListAlignment, ListOffset, ListState, ParentElement as _, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Toggled, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 use unicase::UniCase;
@@ -228,7 +229,7 @@ pub fn columns_dialog(
     ))
 }
 
-/// The column menu's search: each change redraws the list.
+/// The column menu's search: each change lists the entries anew.
 pub(crate) fn search_field(window: &mut Window, cx: &mut gpui::Context<Book>) -> Entity<TextInput> {
     let named = Book::text(cx, "table.filter.search", &[]);
     let search = cx.new(|cx| {
@@ -236,18 +237,13 @@ pub(crate) fn search_field(window: &mut Window, cx: &mut gpui::Context<Book>) ->
             .label(named.clone())
             .placeholder(named)
     });
-    cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
+    cx.subscribe(&search, |book, _, event: &InputEvent, cx| {
         if *event == InputEvent::Changed {
-            cx.notify();
+            book.list_entries(cx);
         }
     })
     .detach();
     search
-}
-
-/// A new menu's list, with rows to spare for Tab.
-pub(crate) fn entry_list() -> ListState {
-    ListState::new(0, ListAlignment::Top, px(96.))
 }
 
 /// What an entry shows as.
@@ -284,133 +280,267 @@ fn listed(entries: &[Entry], mut seen: Vec<usize>, show: &str, order: &str) -> V
     seen
 }
 
-/// The entries kept when Filter is pressed: shown and ticked.
-pub(crate) fn applied<'a>(
-    entries: &'a [Entry],
-    search: &str,
-    show: &str,
-    empty: &str,
-) -> Vec<&'a str> {
-    listed(entries, shown(entries, search, empty), show, "value")
-        .into_iter()
-        .filter(|ix| entries[*ix].selected)
-        .map(|ix| entries[ix].text.as_str())
-        .collect()
+/// The column menu's list: one Tab stop, however many entries.
+pub struct Rows {
+    /// Indexes of the entries, in the order shown.
+    shown: Rc<[usize]>,
+    /// The row the keyboard is on.
+    at: usize,
+    list: ListState,
+    focus: FocusHandle,
 }
 
-/// Ticks the entries at `at`, or clears them.
-fn tick(this: &Entity<Book>, at: &[usize], on: bool, cx: &mut App) {
-    edit(this, cx, |dialog, _, _| {
-        if let Dialog::Column { entries, .. } = dialog {
-            // The press may land on a menu opened since.
-            for ix in at {
-                if let Some(entry) = entries.get_mut(*ix) {
-                    entry.selected = on;
-                }
-            }
+impl Rows {
+    pub fn new(cx: &App) -> Self {
+        Self {
+            shown: Rc::default(),
+            at: 0,
+            list: ListState::new(0, ListAlignment::Top, px(96.)),
+            focus: cx.focus_handle().tab_stop(true),
         }
+    }
+
+    /// Lists `shown`; a new list starts at its top.
+    fn set(&mut self, shown: Vec<usize>) {
+        if *self.shown != *shown {
+            self.list.reset(shown.len());
+            (self.shown, self.at) = (shown.into(), 0);
+        }
+    }
+
+    /// The entries kept when Filter is pressed: shown and ticked.
+    pub fn ticked<'a>(&self, entries: &'a [Entry]) -> Vec<&'a str> {
+        (self.shown.iter().map(|ix| &entries[*ix]))
+            .filter(|entry| entry.selected)
+            .map(|entry| entry.text.as_str())
+            .collect()
+    }
+
+    /// The row `key` leads to.
+    fn step(&self, key: &str) -> Option<usize> {
+        let last = self.shown.len().checked_sub(1)?;
+        match key {
+            "up" => Some(self.at.saturating_sub(1)),
+            "down" => Some((self.at + 1).min(last)),
+            "home" => Some(0),
+            "end" => Some(last),
+            _ => None,
+        }
+    }
+}
+
+impl Book {
+    /// Whether the column menu whose search is `menu` is open.
+    fn shows_menu(&self, menu: EntityId) -> bool {
+        matches!(&self.dialog, Some(Dialog::Column { search, .. }) if search.entity_id() == menu)
+    }
+
+    /// Lists the entries the column menu's search and choices leave.
+    pub(crate) fn list_entries(&mut self, cx: &mut gpui::Context<Self>) {
+        let empty = Self::text(cx, "table.filter.empty", &[]);
+        if let Some(Dialog::Column {
+            entries,
+            rows,
+            search,
+            show,
+            order,
+            ..
+        }) = &mut self.dialog
+        {
+            let found = shown(entries, search.read(cx).text(), &empty);
+            rows.set(listed(entries, found, show, order));
+        }
+        cx.notify();
+    }
+}
+
+/// Changes the column menu `menu`, if still open.
+fn change(
+    this: &Entity<Book>,
+    menu: EntityId,
+    cx: &mut App,
+    change: impl FnOnce(&mut [Entry], &mut Rows),
+) {
+    this.update(cx, |book, cx| {
+        if !book.shows_menu(menu) {
+            return log::info!("table: a press came for a filter menu that is gone");
+        }
+        if let Some(Dialog::Column { entries, rows, .. }) = &mut book.dialog {
+            change(entries, rows);
+        }
+        cx.notify();
     });
 }
 
-/// Entry `ix`'s checkbox; taking focus scrolls it into view.
+/// The checkbox of the menu's row `at`, one of `of`.
 fn entry_row(
     this: &Entity<Book>,
-    ix: usize,
+    menu: EntityId,
+    (at, of): (usize, usize),
     empty: &str,
-    window: &mut Window,
-    cx: &mut App,
+    window: &Window,
+    cx: &App,
 ) -> AnyElement {
-    let Some(Dialog::Column { entries, .. }) = &this.read(cx).dialog else {
+    let book = this.read(cx);
+    let Some(Dialog::Column { entries, rows, .. }) = &book.dialog else {
         return div().into_any_element();
     };
-    let (entry, ticking) = (&entries[ix], this.clone());
+    let (ix, this) = (rows.shown[at], this.clone());
+    let (entry, on) = (&entries[ix], entries[ix].selected);
+    let current = rows.at == at && rows.focus.is_focused(window);
     let words = [
         ("value", label(entry, empty)),
         ("n", &entry.count.to_string()),
     ];
-    let (named, on) = (format!("check {}", entry.text), entry.selected);
-    let check = Checkbox::new("check", on)
-        .label(Book::text(cx, "table.filter.count", &words))
-        .on_change(move |on, _, cx| tick(&ticking, &[ix], on, cx));
-    let inside = window
-        .use_keyed_state(("table-column-entry", ix), cx, |_, cx| {
-            (cx.focus_handle(), false)
-        })
-        .clone();
-    let focus = inside.read(cx).0.clone();
-    let reveal = canvas(
-        move |bounds, window, cx| {
-            let (handle, held) = inside.read(cx);
-            let (held, focused) = (*held, handle.contains_focused(window, cx));
-            if focused != held {
-                inside.update(cx, |inside, _| inside.1 = focused);
-            }
-            if focused && !held {
-                window.request_autoscroll(bounds);
-            }
-        },
-        |_, _, _, _| {},
+    let (words, named) = (
+        Book::text(cx, "table.filter.count", &words),
+        format!("check {}", entry.text),
     );
+    let (theme, colors) = (cx.theme(), &cx.theme().colors);
+    let mark = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(theme.check_size())
+        .rounded(theme.radius(Radius::Sm))
+        .border_1()
+        .border_color(match (current, on) {
+            (true, _) => colors.focus,
+            (false, true) => colors.accent,
+            (false, false) => colors.border_strong,
+        })
+        .bg(if on { colors.accent } else { colors.surface })
+        .when(on, |mark| {
+            mark.child(
+                Icon::new(IconName::Check)
+                    .size(IconSize::Xs)
+                    .color(colors.on_accent),
+            )
+        });
     div()
         .id(("table-column-entry", ix))
         .debug_selector(move || named)
-        .track_focus(&focus)
-        .relative()
+        .role(Role::CheckBox)
+        .aria_toggled(if on { Toggled::True } else { Toggled::False })
+        .aria_label(words.clone())
+        .aria_position_in_set(at + 1)
+        .aria_size_of_set(of)
+        .when(current, |row| row.aria_active_descendant())
+        .flex()
+        .items_center()
+        .gap_2()
         .pb_2()
-        .child(check)
-        .child(reveal.absolute().size_full())
+        .text_size(theme.text_size(TextSize::Base))
+        .text_color(colors.fg)
+        .cursor_pointer()
+        .on_click(move |_, _, cx| {
+            change(&this, menu, cx, |entries, rows| {
+                entries[ix].selected = !on;
+                rows.at = at;
+            })
+        })
+        .child(mark)
+        .child(div().flex_1().min_w_0().child(words))
         .into_any_element()
+}
+
+/// The menu's entries: arrows move, Space ticks (#303).
+fn entry_list(
+    this: &Entity<Book>,
+    menu: EntityId,
+    rows: &Rows,
+    title: SharedString,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let (keyed, drawn, of) = (this.clone(), this.clone(), rows.shown.len());
+    let empty = Book::text(cx, "table.filter.empty", &[]);
+    div()
+        .id("table-column-entries")
+        .role(Role::List)
+        .aria_label(title)
+        .track_focus(&rows.focus)
+        .relative()
+        .size_full()
+        .on_key_down(move |event, _, cx| {
+            let key = event.keystroke.key.as_str();
+            if !matches!(key, "up" | "down" | "home" | "end" | "space") {
+                return;
+            }
+            cx.stop_propagation();
+            change(&keyed, menu, cx, |entries, rows| match rows.step(key) {
+                Some(to) => {
+                    rows.at = to;
+                    match key {
+                        // Not measured yet, so revealing cannot place it.
+                        "end" => rows.list.scroll_to(ListOffset {
+                            item_ix: to,
+                            offset_in_item: px(0.),
+                        }),
+                        _ => rows.list.scroll_to_reveal_item(to),
+                    }
+                }
+                None => {
+                    let entry = &mut entries[rows.shown[rows.at]];
+                    entry.selected = !entry.selected;
+                }
+            });
+        })
+        .child(
+            // Only the rows in view are built.
+            gpui::list(rows.list.clone(), move |at, window, cx| {
+                entry_row(&drawn, menu, (at, of), &empty, window, cx)
+            })
+            .size_full()
+            .pr(cx.theme().scrollbar_track()),
+        )
+        .child(Scrollbar::new("table-column-bar", &rows.list, Axis::Vertical).auto())
 }
 
 pub fn column_dialog(
     this: Entity<Book>,
-    (column, entries, list, search): (u32, &[Entry], &ListState, &Entity<TextInput>),
+    (column, entries, rows, search): (u32, &[Entry], &Rows, &Entity<TextInput>),
     (show, order): (&'static str, &'static str),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Card {
-    let empty = Book::text(cx, "table.filter.empty", &[]);
-    let seen: Rc<[usize]> = listed(
-        entries,
-        shown(entries, search.read(cx).text(), &empty),
-        show,
-        order,
-    )
-    .into();
-    if list.item_count() != seen.len() {
-        list.reset(seen.len());
-    }
-    let (some_on, all_on) = (
-        seen.iter().any(|ix| entries[*ix].selected),
-        seen.iter().all(|ix| entries[*ix].selected),
+    let (menu, title) = (
+        search.entity_id(),
+        Book::text(
+            cx,
+            "table.filter.title",
+            &[("column", &sheet::column_name(column))],
+        ),
     );
-    let (every, visible) = (this.clone(), seen.clone());
+    let mut ticks = rows.shown.iter().map(|ix| entries[*ix].selected);
+    let (some_on, all_on) = (ticks.clone().any(|on| on), ticks.all(|on| on));
+    let every = this.clone();
     let whole = Checkbox::new("table-column-all", some_on && all_on)
         .label(Book::text(cx, "table.filter.all", &[]))
-        .on_change(move |on, _, cx| tick(&every, &visible, on, cx));
-    let rows = match seen.is_empty() {
+        .on_change(move |on, _, cx| {
+            change(&every, menu, cx, |entries, rows| {
+                for ix in rows.shown.iter() {
+                    entries[*ix].selected = on;
+                }
+            })
+        });
+    let list = match rows.shown.is_empty() {
         true => div()
             .text_sm()
-            .child(Book::text(cx, "table.filter.none", &[])),
-        false => {
-            let this = this.clone();
-            // Only the rows in view are built (#303).
-            let rows = gpui::list(list.clone(), move |at, window, cx| {
-                entry_row(&this, seen[at], &empty, window, cx)
-            });
-            div()
-                .relative()
-                .size_full()
-                .child(rows.size_full())
-                .child(Scrollbar::new("table-column-bar", list, Axis::Vertical))
-        }
+            .child(Book::text(cx, "table.filter.none", &[]))
+            .into_any_element(),
+        false => entry_list(&this, menu, rows, title.clone(), cx).into_any_element(),
     };
     let sort = |id: &'static str, key: &str, rising: bool| {
         let this = this.clone();
         Button::new(id, Book::text(cx, key, &[]))
             .size(ControlSize::Sm)
             .on_click(move |_, _, cx| {
-                this.update(cx, |book, cx| book.column_asked(Some(rising), cx))
+                this.update(cx, |book, cx| {
+                    if book.shows_menu(menu) {
+                        book.column_asked(Some(rising), cx)
+                    }
+                })
             })
     };
     let segment =
@@ -437,10 +567,14 @@ pub fn column_dialog(
                     let Some(value) = values.into_iter().find(|v| *v == value.as_ref()) else {
                         return log::error!("table: an unknown filter segment {value}");
                     };
-                    edit(&this, cx, move |dialog, _, _| {
-                        if let Dialog::Column { show, order, .. } = dialog {
+                    this.update(cx, |book, cx| {
+                        if !book.shows_menu(menu) {
+                            return;
+                        }
+                        if let Some(Dialog::Column { show, order, .. }) = &mut book.dialog {
                             *(if field == "show" { show } else { order }) = value;
                         }
+                        book.list_entries(cx);
                     })
                 }))
         };
@@ -456,14 +590,10 @@ pub fn column_dialog(
         order,
         ["value", "most", "fewest"],
     );
-    let title = Book::text(
-        cx,
-        "table.filter.title",
-        &[("column", &sheet::column_name(column))],
-    );
     let label = Book::text(cx, "table.filter.go", &[]);
     let applying = this.clone();
-    Card::new("table-column", title, dismiss)
+    // Named by its menu: no press carries over.
+    Card::new(("table-column", menu), title, dismiss)
         .child(
             div()
                 .flex()
@@ -484,7 +614,7 @@ pub fn column_dialog(
                         .debug_selector(|| "table-column-all".into())
                         .child(whole),
                 )
-                .child(div().h_64().child(rows)),
+                .child(div().h_64().child(list)),
         )
         .action(ely_office::cancel(cx))
         .action(move |_| {
@@ -493,7 +623,11 @@ pub fn column_dialog(
                     .variant(ButtonVariant::Primary)
                     .disabled(!some_on)
                     .on_click(move |_, _, cx| {
-                        applying.update(cx, |book, cx| book.column_asked(None, cx))
+                        applying.update(cx, |book, cx| {
+                            if book.shows_menu(menu) {
+                                book.column_asked(None, cx)
+                            }
+                        })
                     }),
             )
         })
@@ -586,26 +720,6 @@ mod tests {
         assert_eq!(
             list[3].text, "Wuhan",
             "the entries themselves stay in place"
-        );
-    }
-
-    #[test]
-    fn applied_keeps_only_shown_and_ticked_entries() {
-        let mut list = entries(&["990697", "992647", "992709"]);
-        assert_eq!(
-            applied(&list, "992647", "all", "(Empty)"),
-            ["992647"],
-            "searching narrows what Filter applies"
-        );
-        list[1].selected = false;
-        assert!(
-            applied(&list, "992647", "all", "(Empty)").is_empty(),
-            "unticking the only shown match leaves nothing to apply"
-        );
-        assert_eq!(
-            applied(&list, "", "all", "(Empty)"),
-            ["990697", "992709"],
-            "clearing search applies all ticked entries"
         );
     }
 }

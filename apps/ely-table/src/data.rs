@@ -23,7 +23,7 @@ pub(crate) type ReadState = (crate::cells::Seen, usize);
 
 mod dialogs;
 mod paste;
-pub use dialogs::{column_dialog, columns_dialog, dedupe_dialog, filter_dialog, sort_dialog};
+pub use dialogs::{Rows, column_dialog, columns_dialog, dedupe_dialog, filter_dialog, sort_dialog};
 
 actions!(
     table,
@@ -429,13 +429,13 @@ impl Book {
                         read,
                         column,
                         row,
-                        list: dialogs::entry_list(),
+                        rows: Rows::new(cx),
                         entries: filter.entries,
                         search,
                         show: "all",
                         order: "value",
                     });
-                    cx.notify();
+                    book.list_entries(cx);
                 }
                 Err(error) => book.engine_failed(&error.to_string(), cx),
             },
@@ -451,8 +451,7 @@ impl Book {
             column,
             row,
             entries,
-            search,
-            show,
+            rows,
             ..
         }) = self.dialog.take()
         else {
@@ -470,8 +469,7 @@ impl Book {
                 ),
             ),
             None => {
-                let empty = Self::text(cx, "table.filter.empty", &[]);
-                let kept = dialogs::applied(&entries, search.read(cx).text(), show, &empty);
+                let kept = rows.ticked(&entries);
                 if kept.is_empty() {
                     return;
                 }
