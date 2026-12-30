@@ -43,6 +43,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.menu.inline", "Cùng dòng với văn bản"),
     ("doc.menu.square", "Hình vuông"),
     ("doc.menu.top_bottom", "Trên và dưới"),
+    ("doc.menu.behind", "Sau văn bản"),
     ("doc.menu.in_front", "Trước văn bản"),
     ("office.menu.front", "Đưa lên trên cùng"),
     ("office.menu.forward", "Đưa lên một lớp"),

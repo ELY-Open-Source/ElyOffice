@@ -49,7 +49,8 @@ fn text(cx: &App, key: &str) -> SharedString {
     ely_ui::i18n::text(cx, key, &[])
 }
 
-fn uno_of(command: &str) -> &'static str {
+/// The kernel command behind a mapped one.
+pub fn uno_of(command: &str) -> &'static str {
     ely_lok::commands::find(command)
         .expect("a table command")
         .uno

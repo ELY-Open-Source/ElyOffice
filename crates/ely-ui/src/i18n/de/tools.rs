@@ -46,6 +46,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("doc.menu.inline", "Mit Text in Zeile"),
     ("doc.menu.square", "Quadrat"),
     ("doc.menu.top_bottom", "Oben und unten"),
+    ("doc.menu.behind", "Hinter den Text"),
     ("doc.menu.in_front", "Vor den Text"),
     ("office.menu.front", "Ganz nach vorn"),
     ("office.menu.forward", "Weiter nach vorn"),

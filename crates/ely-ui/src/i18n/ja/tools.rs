@@ -46,6 +46,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.menu.inline", "行内"),
     ("doc.menu.square", "四角形"),
     ("doc.menu.top_bottom", "上下"),
+    ("doc.menu.behind", "背面"),
     ("doc.menu.in_front", "前面"),
     ("office.menu.front", "最前面へ移動"),
     ("office.menu.forward", "前面へ移動"),

@@ -46,6 +46,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.menu.inline", "텍스트 줄 안"),
     ("doc.menu.square", "정사각형"),
     ("doc.menu.top_bottom", "위쪽 및 아래쪽"),
+    ("doc.menu.behind", "텍스트 뒤"),
     ("doc.menu.in_front", "텍스트 앞"),
     ("office.menu.front", "맨 앞으로 가져오기"),
     ("office.menu.forward", "앞으로 가져오기"),

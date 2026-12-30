@@ -16,6 +16,8 @@ pub(crate) mod levels;
 #[cfg(test)]
 mod levels_tests;
 mod object;
+#[cfg(test)]
+mod object_tests;
 mod page;
 mod pairs;
 mod paragraph;
@@ -86,6 +88,8 @@ pub struct Props {
     pending: HashMap<&'static str, pairs::Sent>,
     /// Page edits awaiting the kernel's echo.
     sheet_sent: Option<sheet::Sent>,
+    /// Sizing keeps the ratio, until an object is let go.
+    lock_ratio: bool,
 }
 
 impl EventEmitter<LokError> for Props {}
@@ -112,6 +116,7 @@ impl Props {
             tab_at: 1.0,
             pending: HashMap::new(),
             sheet_sent: None,
+            lock_ratio: true,
         }
     }
 
@@ -138,6 +143,7 @@ impl Props {
         }
         self.shown = None;
         self.naming = None;
+        self.lock_ratio = true;
         self.pending.clear();
         self.sheet_sent = None;
         let Some((view, doc)) = tab else {
@@ -154,6 +160,7 @@ impl Props {
             props.track_pairs(cx);
             props.track_sheet(cx);
             props.note_unlisted(cx);
+            props.lock_ratio |= !props.on_object(cx);
             cx.notify();
         });
         let errors = cx.subscribe(view, |props, _, _: &LokError, _| {

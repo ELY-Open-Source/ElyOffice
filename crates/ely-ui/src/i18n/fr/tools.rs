@@ -49,6 +49,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("doc.menu.inline", "Aligné sur le texte"),
     ("doc.menu.square", "Carré"),
     ("doc.menu.top_bottom", "Haut et bas"),
+    ("doc.menu.behind", "Derrière le texte"),
     ("doc.menu.in_front", "Devant le texte"),
     ("office.menu.front", "Envoyer à l’avant"),
     ("office.menu.forward", "Avancer d’un plan"),

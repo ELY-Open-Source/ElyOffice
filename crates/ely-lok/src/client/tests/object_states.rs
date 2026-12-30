@@ -161,3 +161,35 @@ fn a_table_reports_its_style_alignment_and_conversions() {
         &[(".uno:TableStyle", "Box List Blue")],
     );
 }
+
+/// GitHub #282: each is one undo step, in the file.
+#[test]
+fn a_picture_turns_and_flips_in_one_step_each() {
+    use super::analysis::steps;
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    let blue = super::layout::png(dir.path(), "blue.png", [0, 0, 255, 255]);
+    click(&mut worker, &doc, 150, 150);
+    run(&mut worker, &doc, "image.insert", &[&blue]);
+    run(&mut worker, &doc, "image.anchor_paragraph", &[]);
+    let mut before = steps(&mut worker, &doc);
+    for (id, mark, lands) in [
+        ("image.wrap_behind", "run-through=\"background\"", true),
+        ("image.flip_h", "mirror=\"horizontal\"", true),
+        ("image.flip_v", "mirror=\"horizontal vertical\"", true),
+        ("image.rotate_right", "rotate (", true),
+        ("image.rotate_reset", "rotate (", false),
+        ("image.rotate_left", "rotate (", true),
+    ] {
+        super::jumps::after(&mut worker, &doc, &Events::default());
+        run(&mut worker, &doc, id, &[]);
+        let after = steps(&mut worker, &doc);
+        assert_eq!(after, before + 1, "{id} is one step");
+        before = after;
+        let flat = super::input::saved(&dir, &mut worker, &doc, "turned.fodt");
+        assert_eq!(flat.contains(mark), lands, "{id}: {mark}");
+    }
+}
