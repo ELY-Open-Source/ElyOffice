@@ -1,6 +1,6 @@
 use super::*;
 use crate::client::tests::{HANG, poll_until};
-use gpui::{CursorStyle, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext};
+use gpui::{CursorStyle, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext};
 
 pub(super) const TABLE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
@@ -494,7 +494,7 @@ fn a_press_forgets_a_handle_or_border_never_let_go() {
 #[test]
 fn a_right_click_never_lets_go_what_the_left_button_holds() {
     let mut cx = TestAppContext::single();
-    let Some((view, vcx, [on, text, _])) = beside(&mut cx) else {
+    let Some((view, vcx, [on, text, outside])) = beside(&mut cx) else {
         eprintln!("SKIP: no pinned LOK build");
         return;
     };
@@ -503,24 +503,110 @@ fn a_right_click_never_lets_go_what_the_left_button_holds() {
         let (holds, sent) = held(&view, vcx);
         vcx.simulate_mouse_down(text, MouseButton::Right, Default::default());
         vcx.simulate_mouse_up(text, MouseButton::Right, Default::default());
-        assert_eq!(held(&view, vcx), (holds, sent + 2), "the click alone goes");
+        assert_eq!(held(&view, vcx), (holds, sent), "the drag goes on alone");
         vcx.simulate_mouse_up(on, MouseButton::Left, Default::default());
         assert_eq!(held(&view, vcx).0, FREE, "the left release lets go");
+        // Its release lost, a hover shows no button is down.
+        hold(&view, vcx, on, border);
+        let sent = held(&view, vcx).1;
+        vcx.simulate_mouse_move(outside, None, Modifiers::none());
+        vcx.simulate_mouse_up(text, MouseButton::Left, Modifiers::none());
+        assert_eq!(held(&view, vcx), (FREE, sent), "a hover lets go");
+        vcx.simulate_mouse_down(text, MouseButton::Right, Modifiers::none());
+        vcx.simulate_mouse_up(text, MouseButton::Right, Modifiers::none());
+        assert_eq!(held(&view, vcx), (FREE, sent + 2), "a right click goes");
     }
 }
 
 #[test]
-fn a_press_outside_ends_a_drag_where_the_kernel_last_followed() {
+fn the_kernel_hears_nothing_of_a_press_whose_release_was_lost() {
     let mut cx = TestAppContext::single();
     let Some((view, vcx, [_, text, outside])) = beside(&mut cx) else {
         eprintln!("SKIP: no pinned LOK build");
         return;
     };
-    vcx.simulate_mouse_down(text, MouseButton::Left, Default::default());
+    let none = Modifiers::none();
+    vcx.simulate_mouse_down(text, MouseButton::Left, none);
     let (holds, sent) = held(&view, vcx);
     assert_eq!(holds, (false, false, true), "the words are dragged over");
-    vcx.simulate_mouse_down(outside, MouseButton::Left, Default::default());
-    assert_eq!(held(&view, vcx), (FREE, sent + 1), "the kernel lets go");
-    vcx.simulate_mouse_up(outside, MouseButton::Left, Default::default());
-    assert_eq!(held(&view, vcx), (FREE, sent + 1), "and hears no second");
+    vcx.simulate_mouse_down(outside, MouseButton::Left, none);
+    vcx.simulate_mouse_up(outside, MouseButton::Left, none);
+    vcx.simulate_mouse_move(text, None, none);
+    vcx.simulate_mouse_up(text, MouseButton::Left, none);
+    assert_eq!(held(&view, vcx), (FREE, sent), "no release, no hover");
+    vcx.simulate_mouse_down(text, MouseButton::Left, none);
+    vcx.simulate_mouse_up(text, MouseButton::Left, none);
+    vcx.simulate_mouse_move(text, None, none);
+    assert_eq!(held(&view, vcx), (FREE, sent + 3), "a new press mends it");
+}
+
+/// A sheet whose A1 is a link.
+const LINKED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:body><office:spreadsheet><table:table table:name="S">
+ <table:table-row><table:table-cell office:value-type="string"><text:p><text:a xlink:href="https://example.com/">example link</text:a></text:p></table:table-cell></table:table-row>
+ </table:table></office:spreadsheet></office:body>
+</office:document>"#;
+
+/// Runs the view until `done`, or for a second.
+fn wait(vcx: &mut gpui::VisualTestContext, mut done: impl FnMut(&gpui::App) -> bool) -> bool {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    while std::time::Instant::now() < end {
+        vcx.run_until_parked();
+        if vcx.update(|_, app| done(app)) {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    false
+}
+
+#[test]
+fn a_lost_release_clicks_no_link_and_grows_no_range() {
+    let Some(install) = crate::client::tests::install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let mut cx = TestAppContext::single();
+    cx.update(ely_gpui_component::init_for_tests);
+    let (view, _) = cx.update(|app| live_view_of(app, &install, "linked.fods", LINKED));
+    let links = std::rc::Rc::new(std::cell::Cell::new(0));
+    let count = links.clone();
+    cx.update(|app| {
+        app.subscribe(&view, move |_, _: &crate::Linked, _| {
+            count.set(count.get() + 1)
+        })
+        .detach()
+    });
+    let (_, vcx) = cx.add_window_view(|_, _| Narrow(view.clone()));
+    vcx.run_until_parked();
+    let (left, right, none) = (MouseButton::Left, MouseButton::Right, Modifiers::none());
+    let spot = |x: f32, y: f32| gpui::point(px(x), px(y));
+    let (link, outside) = (spot(12.0, 8.0), spot(490.0, 100.0));
+    vcx.simulate_mouse_down(link, left, none);
+    vcx.simulate_mouse_down(outside, left, none);
+    vcx.simulate_mouse_up(outside, left, none);
+    assert!(!wait(vcx, |_| links.get() > 0), "no link is clicked");
+    vcx.simulate_mouse_down(link, left, none);
+    vcx.simulate_mouse_up(link, left, none);
+    assert!(wait(vcx, |_| links.get() == 1), "a real click is one");
+    let address = |app: &gpui::App| view.read(app).cell().address.clone();
+    vcx.simulate_mouse_down(spot(20.0, 60.0), left, none);
+    vcx.simulate_mouse_move(spot(120.0, 100.0), left, none);
+    assert!(wait(vcx, |app| address(app).contains(':')), "a range");
+    let range = vcx.update(|_, app| address(app));
+    vcx.update(|_, app| view.update(app, |view, cx| view.scroll_by(0.0, -60.0, cx)));
+    // The lost release shows first in a plain hover.
+    vcx.simulate_mouse_move(spot(300.0, 200.0), None, none);
+    assert!(!wait(vcx, |app| address(app) != range), "{range} stays");
+    // A right click midway leaves the left button's drag alone.
+    vcx.simulate_mouse_down(spot(20.0, 60.0), left, none);
+    vcx.simulate_mouse_move(spot(120.0, 100.0), left, none);
+    vcx.simulate_mouse_down(spot(120.0, 100.0), right, none);
+    vcx.simulate_mouse_up(spot(120.0, 100.0), right, none);
+    let (holds, sent) = held(&view, vcx);
+    assert_eq!(holds, (false, false, true), "still dragged");
+    vcx.simulate_mouse_move(spot(300.0, 200.0), left, none);
+    vcx.simulate_mouse_up(outside, left, none);
+    assert_eq!(held(&view, vcx), (FREE, sent + 2), "it moves and ends");
 }

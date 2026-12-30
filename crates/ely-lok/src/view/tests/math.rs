@@ -420,7 +420,7 @@ fn a_handle_or_border_held_after_a_lost_release_keeps_the_page() {
             let view = view.read(app);
             assert!(view.grip.is_some() || view.holds_border(), "{border}: held");
             assert_eq!(view.scroll, start, "{border}: the page stays");
-            assert_eq!(view.sent, sent + 1, "{border}: the lost release alone");
+            assert_eq!(view.sent, sent, "{border}: the kernel hears no drag");
         });
         act_at(cx, &view, on, false, &[Up(LEFT, 1), Below, Tick]);
         cx.update(|_, app| {

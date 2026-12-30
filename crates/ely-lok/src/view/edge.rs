@@ -20,6 +20,8 @@ pub(super) struct Edge {
     unsure: Option<u64>,
     /// This press opened a formula: the page stays.
     still: bool,
+    /// The kernel holds a left press whose release was lost.
+    stale: bool,
 }
 
 impl LokView {
@@ -78,20 +80,23 @@ impl LokView {
 
     /// Whether a left press still holds something.
     pub(super) fn holds(&self) -> bool {
-        self.dragging || self.grip.is_some() || self.carry.is_some() || self.holds_border()
+        self.dragging || self.holds_own()
     }
 
-    /// A left press anywhere forgets one never let go.
+    /// Whether it holds what the kernel knows nothing of.
+    pub(super) fn holds_own(&self) -> bool {
+        self.grip.is_some() || self.carry.is_some() || self.holds_border()
+    }
+
+    /// Forgets a left press that was never let go.
     pub(super) fn forget_press(&mut self, cx: &mut Context<Self>) {
         (self.edge.unsure, self.edge.still) = (None, false);
         if !self.holds() {
             return;
         }
         log::info!("lok: a press whose release never came is let go");
-        // The kernel lets go where it last followed.
-        if let Some((at, modifiers)) = self.edge.at.filter(|_| self.dragging) {
-            self.mouse(1, self.inside(at), 1, 1, &modifiers);
-        }
+        // A release made up here could click a link.
+        self.edge.stale |= self.dragging && self.carry.is_none();
         self.end_drag();
         (self.grip, self.carry) = (None, None);
         self.let_border_go();
@@ -99,10 +104,15 @@ impl LokView {
     }
 
     /// The left press sent, the `count`th; a formula's perhaps.
-    pub(super) fn pressed(&mut self, at: Point<Pixels>, count: usize, modifiers: Modifiers) {
-        self.edge.at = Some((at, modifiers));
+    pub(super) fn pressed(&mut self, count: usize) {
+        self.edge.stale = false;
         let text = !self.doc.is_sheet() && !self.doc.is_deck();
         self.edge.unsure = (text && count > 1).then_some(self.sent);
+    }
+
+    /// Whether the kernel waits for a release that was lost.
+    pub(super) fn stale(&self) -> bool {
+        self.edge.stale
     }
 
     /// The held press, if any, began an in-place edit.
@@ -129,12 +139,10 @@ impl LokView {
         self.edge.at = None;
     }
 
-    /// A left press starts a drag; a change repaints.
-    pub(super) fn press(&mut self, left: bool, cx: &mut Context<Self>) {
-        if self.dragging != left {
-            self.dragging = left;
-            cx.notify();
-        }
+    /// A left press starts a drag, and repaints.
+    pub(super) fn press(&mut self, cx: &mut Context<Self>) {
+        self.dragging = true;
+        cx.notify();
     }
 
     /// A release ends the drag; an ended drag repaints.

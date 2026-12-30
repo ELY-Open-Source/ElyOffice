@@ -299,7 +299,15 @@ impl Render for LokView {
                             // Always on: press and moves may share one frame.
                             let this = this.clone();
                             window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, app| {
-                                let left = event.pressed_button == Some(MouseButton::Left);
+                                let button = event.pressed_button;
+                                // No button is down: the release was lost.
+                                if phase == DispatchPhase::Capture
+                                    && button.is_none()
+                                    && this.read(app).holds()
+                                {
+                                    this.update(app, |view, cx| view.forget_press(cx));
+                                }
+                                let left = button == Some(MouseButton::Left);
                                 if phase == DispatchPhase::Bubble && left && this.read(app).dragging
                                 {
                                     this.update(app, |view, cx| {

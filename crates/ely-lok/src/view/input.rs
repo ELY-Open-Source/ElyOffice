@@ -470,6 +470,10 @@ impl LokView {
         let Some(button) = lok_button(event.button) else {
             return;
         };
+        // Another button waits until the held thing is let go.
+        if event.button != MouseButton::Left && self.holds_own() {
+            return;
+        }
         window.focus(&self.focus, cx);
         if event.button == MouseButton::Middle && self.autoscrolls() {
             return self.start_autoscroll(event.position, window, cx);
@@ -490,7 +494,9 @@ impl LokView {
             cx.notify();
             return;
         }
-        self.press(event.button == MouseButton::Left, cx);
+        if event.button == MouseButton::Left {
+            self.press(cx);
+        }
         self.mouse(
             0,
             event.position,
@@ -499,7 +505,7 @@ impl LokView {
             &event.modifiers,
         );
         if event.button == MouseButton::Left {
-            self.pressed(event.position, event.click_count, event.modifiers);
+            self.pressed(event.click_count);
         }
     }
 
@@ -510,6 +516,9 @@ impl LokView {
         cx: &mut Context<Self>,
     ) {
         let left = event.button == MouseButton::Left;
+        if !left && self.holds_own() {
+            return;
+        }
         // The kernel never saw this button go down.
         if event.button == MouseButton::Middle && self.autoscrolls() || left && self.ends_opening()
         {
@@ -527,6 +536,10 @@ impl LokView {
             return;
         };
         if left {
+            // The kernel hears a release only of its press.
+            if !self.dragging {
+                return;
+            }
             self.release(cx);
         }
         self.mouse(
@@ -567,7 +580,7 @@ impl LokView {
             return;
         }
         // A drag's moves come from the window (render.rs).
-        if event.pressed_button.is_none() {
+        if event.pressed_button.is_none() && !self.stale() {
             // A hover: the kernel answers with its pointer.
             self.mouse(2, event.position, 0, 1, &event.modifiers);
         }

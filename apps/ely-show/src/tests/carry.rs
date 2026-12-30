@@ -203,6 +203,24 @@ fn a_dragged_object_follows_snaps_and_lands_where_dropped() {
     });
     assert_eq!(frame(&mut shown, &deck, b), b_now, "a click moves nothing");
     assert!(carried(&mut shown, &deck).is_none());
+    // A right click midway leaves the drag alone.
+    drag(&mut shown, &deck, on_b, (1_000, 500), alt);
+    let midway = spot(&mut shown, &deck, (on_b.0 + 1_000, on_b.1 + 500));
+    shown.simulate_mouse_down(midway, MouseButton::Right, alt);
+    shown.simulate_mouse_up(midway, MouseButton::Right, alt);
+    let end = (on_b.0 + 2_000, on_b.1 + 1_000);
+    let at = spot(&mut shown, &deck, end);
+    shown.simulate_mouse_move(at, MouseButton::Left, alt);
+    release(&mut shown, &deck, end, alt);
+    settle(&cx, |app| {
+        objects(app, &deck).is_some_and(|o| o.objects[b].rect != b_now)
+    });
+    let (was, b_now) = (b_now, frame(&mut shown, &deck, b));
+    assert!(
+        (b_now.0 - was.0 - 2_000).abs() <= 5 && (b_now.1 - was.1 - 1_000).abs() <= 5,
+        "it lands at the release: {was:?} -> {b_now:?}"
+    );
+    let on_b = end;
     // Its release lost, a carry ends with the next press.
     drag(&mut shown, &deck, on_b, (2_000, 1_000), Modifiers::none());
     let empty = spot(&mut shown, &deck, (500, 500));

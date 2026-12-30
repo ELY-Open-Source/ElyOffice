@@ -5025,6 +5025,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改法（2026-12-29，未送审）：左键按下时先忘掉没松开的上一次，除原有的拖选外，连手柄、搬动的对象与表格边框一起清掉，不发命令。测试 `a_press_forgets_a_handle_or_border_never_let_go`（改前败）与 `a_dragged_object_follows_snaps_and_lands_where_dropped` 的末段（去掉清理即败）。本机：视图测试 225、ElyShow 搬动 5 过
   - 第 1 轮打回两处（2026-12-29），已改：窗口里任何一处的左按都清旧状态，落在侧栏也算，清时不发命令；内核自己的拖选改在最后跟到的一点松开，不再拖到侧栏的坐标。只有左键松开才提交手柄、搬动与边框，右键不再代它提交，也不吞右键。同一次拖到外面松开仍生效
   - 测试：`a_press_forgets_a_handle_or_border_never_let_go` 加视图外的一半，新加 `a_right_click_never_lets_go_what_the_left_button_holds`、`a_press_outside_ends_a_drag_where_the_kernel_last_followed`，搬动那条加右键松开；四条在旧代码上都败。`a_handle_or_border_held_after_a_lost_release_keeps_the_page` 的表格一半原先按在行线上，没有拖选，改按在字上，并核内核只多听到一次松开。本机：视图测试 227、ElyShow 313 过
+  - 第 2 轮打回三处（2026-12-30，报告 qrzg6owv），问过 advisor（报告 dwsagrfz）后已改：不再替内核补松开（补松会点开链接，坐标也会错行），内核的左按改记成“过期”，期间不转发悬停与松开，视图内下一次左按时恢复；没有按键按着的悬停就说明松开已丢，当场清掉；手柄、搬动与边框按着时不理别的键；内核没有按着时，单独的左松不送
+  - 测试加 `the_kernel_hears_nothing_of_a_press_whose_release_was_lost`、`a_lost_release_clicks_no_link_and_grows_no_range`（真内核，核链接与选区），搬动那条加途中右击后落在最后的位置；四条在 566f1be6 上都败。本机：视图测试 228、ElyShow 313 过
+  - 已知限制：过期期间指针形状不更新，内核里半截的选区留到下一次视图内的左按；要真正取消得改内核补丁，随下一批补丁另立。Wayland 上拖动途中点右键，GPUI 会报没有键按着，这次拖动就此取消，不误改文档
 - [ ] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
   - 改法（2026-12-29，未送审）：没设“文档”目录时，保存与导出的面板改从用户目录打开，与 ElyMail 同；只有连用户目录都没有才报 `error.no_documents`。各应用都经 `ely_office::folder`，一处改。测试 `a_new_document_starts_at_home_without_a_documents_folder`
   - 完成标准：测试过；Linux 上没有 `user-dirs.dirs` 时，新文档的保存面板真能打开
