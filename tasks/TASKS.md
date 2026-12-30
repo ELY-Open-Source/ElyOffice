@@ -5031,7 +5031,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 3 轮（末轮，2026-12-30，14a15b2e）仍未过，余一处会误改文档：在窗口外丢了松开，不先空手移回，直接从文件管理器拖文件到侧栏松开，旧的边框或手柄会按侧栏坐标提交。接续在 R31.81，它过审前 0.1.24 不发
 - [ ] R31.81 接 R31.20：拖文件进窗口时，丢了松开的旧边框、手柄与搬动也要清掉
   - 改法（2026-12-30，未送审）：窗口级的移动监听见到正拖着文件（GPUI 把它报成按着左键），同样当作松开已丢，当场清掉；文件投放照旧。过期标记改在真正送出左按的一处清，程序自己送的点击（拖入图片）也算
-  - 测试：`a_file_dropped_beside_the_view_moves_no_border_left_held`，边框与手柄各一遍，不发命令
+  - 第 1 轮打回一处（2026-12-30），已改：X11 在取到文件数据之前就报位置、甚至落下，GPUI 把它们当成左键的移动与松开。改在 `ely-gpui-pre`（7164cf31）：没有 Entered 开头的位置与落下一律不当鼠标事件；本库的 GPUI 移到这一版，五个包都只差 `gpui/src/window.rs` 这一处。Ely-GPUI-Components 与 ELYTerminal 随后跟上，后者等 0.2.12 发完
+  - 测试：`a_file_dropped_beside_the_view_moves_no_border_left_held`，边框与手柄各一遍，不发命令；另补没有 Entered 的次序。GPUI 自己的测试 `test_a_file_drag_without_its_data_is_no_left_button` 改前败
   - 完成标准：测试在 14a15b2e 上败、改后过；视图测试、ElyShow 与 `ely-linux` 整套 0 败；过审
 - [ ] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
   - 改法（2026-12-29，未送审）：没设“文档”目录时，保存与导出的面板改从用户目录打开，与 ElyMail 同；只有连用户目录都没有才报 `error.no_documents`。各应用都经 `ely_office::folder`，一处改。测试 `a_new_document_starts_at_home_without_a_documents_folder`

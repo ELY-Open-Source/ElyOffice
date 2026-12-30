@@ -629,5 +629,12 @@ fn a_file_dropped_beside_the_view_moves_no_border_left_held() {
         });
         vcx.simulate_event(gpui::FileDropEvent::Submit { position: outside });
         assert_eq!(held(&view, vcx), (FREE, sent), "border {border}: it stays");
+        // X11 may tell the drop before the file's data.
+        hold(&view, vcx, on, border);
+        let sent = held(&view, vcx).1;
+        vcx.simulate_event(gpui::FileDropEvent::Pending { position: outside });
+        vcx.simulate_event(gpui::FileDropEvent::Submit { position: outside });
+        assert_eq!(held(&view, vcx).1, sent, "border {border}: no data yet");
+        vcx.simulate_mouse_move(outside, None, Modifiers::none());
     }
 }

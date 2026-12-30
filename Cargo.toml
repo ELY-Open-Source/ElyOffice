@@ -101,11 +101,11 @@ all = { level = "warn", priority = -1 }
 [patch.crates-io]
 arboard = { path = "vendor/arboard" }
 accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
-gpui = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
-gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
-gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
-gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
-gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
+gpui = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "7164cf3123073bc9bc97d2c9a493ba2db0e26321" }
+gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "7164cf3123073bc9bc97d2c9a493ba2db0e26321" }
+gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "7164cf3123073bc9bc97d2c9a493ba2db0e26321" }
+gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "7164cf3123073bc9bc97d2c9a493ba2db0e26321" }
+gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "7164cf3123073bc9bc97d2c9a493ba2db0e26321" }
 mail-parser = { path = "vendor/mail-parser" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }
 xim-ctext = { path = "vendor/xim-ctext" }
