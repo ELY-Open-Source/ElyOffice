@@ -188,19 +188,22 @@ mod tests {
         let (sender, replies) = std::sync::mpsc::channel();
         let (go, going) = std::sync::mpsc::channel();
         let old = feed.clone();
-        std::thread::spawn(move || {
+        let reader = std::thread::spawn(move || {
             going.recv().expect("the test says when");
             old.died();
-            sender.send(()).expect("the reason");
+            // Nobody may listen any more.
+            let _ = sender.send(());
         });
         let (next, (done, over)) = (feed.clone(), std::sync::mpsc::channel());
         std::thread::spawn(move || {
             outlast(&replies, &next);
             done.send(()).expect("the test waits");
         });
-        assert!(over.try_recv().is_err(), "the old reader still lives");
+        let early = over.recv_timeout(Duration::from_millis(300));
+        assert!(early.is_err(), "it waits for the old reader");
         go.send(()).expect("the reader waits");
         over.recv().expect("the feed is revived");
+        reader.join().expect("the reader ends");
         assert!(!feed.docs().dead);
     }
 
