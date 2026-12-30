@@ -154,7 +154,6 @@ impl LokView {
         self.end_drag();
         let Some(((x, y, _, _), _)) = carry.moved else {
             self.mouse(0, carry.press, 1, count, keys);
-            self.pressed(count);
             self.mouse(1, release, 1, count, keys);
             return true;
         };

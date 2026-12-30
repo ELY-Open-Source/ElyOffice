@@ -425,6 +425,9 @@ impl LokView {
         count: usize,
         modifiers: &Modifiers,
     ) {
+        if (kind, button) == (0, 1) {
+            self.mend();
+        }
         // The kernel reads clicks in tile twips.
         let (x, y) = self.tile_point(position);
         self.send(Input::Mouse(Mouse {

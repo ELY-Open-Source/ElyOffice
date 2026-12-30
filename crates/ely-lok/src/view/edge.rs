@@ -105,9 +105,13 @@ impl LokView {
 
     /// The left press sent, the `count`th; a formula's perhaps.
     pub(super) fn pressed(&mut self, count: usize) {
-        self.edge.stale = false;
         let text = !self.doc.is_sheet() && !self.doc.is_deck();
         self.edge.unsure = (text && count > 1).then_some(self.sent);
+    }
+
+    /// A new left press ends a stale one.
+    pub(super) fn mend(&mut self) {
+        self.edge.stale = false;
     }
 
     /// Whether the kernel waits for a release that was lost.

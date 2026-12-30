@@ -610,3 +610,24 @@ fn a_lost_release_clicks_no_link_and_grows_no_range() {
     vcx.simulate_mouse_up(outside, left, none);
     assert_eq!(held(&view, vcx), (FREE, sent + 2), "it moves and ends");
 }
+
+/// A file dragged in moves with the left button down.
+#[test]
+fn a_file_dropped_beside_the_view_moves_no_border_left_held() {
+    let mut cx = TestAppContext::single();
+    let Some((view, vcx, [on, _, outside])) = beside(&mut cx) else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    for border in [true, false] {
+        hold(&view, vcx, on, border);
+        let sent = held(&view, vcx).1;
+        let paths = gpui::ExternalPaths(vec![std::path::PathBuf::from("a.png")].into());
+        vcx.simulate_event(gpui::FileDropEvent::Entered {
+            position: outside,
+            paths,
+        });
+        vcx.simulate_event(gpui::FileDropEvent::Submit { position: outside });
+        assert_eq!(held(&view, vcx), (FREE, sent), "border {border}: it stays");
+    }
+}

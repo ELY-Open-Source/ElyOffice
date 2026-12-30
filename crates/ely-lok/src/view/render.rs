@@ -300,9 +300,9 @@ impl Render for LokView {
                             let this = this.clone();
                             window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, app| {
                                 let button = event.pressed_button;
-                                // No button is down: the release was lost.
+                                // No button, or a dragged file: the release was lost.
                                 if phase == DispatchPhase::Capture
-                                    && button.is_none()
+                                    && (button.is_none() || app.has_active_drag())
                                     && this.read(app).holds()
                                 {
                                     this.update(app, |view, cx| view.forget_press(cx));
