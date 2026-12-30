@@ -601,6 +601,64 @@ fn back_abandons_the_jump_it_overtook() {
     );
 }
 
+/// R31.84: the outline came before the kernel told its cursor.
+#[test]
+fn a_jump_before_any_cursor_returns_to_the_view() {
+    use crate::navigate::Place;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (_, view, shown) = painted(
+        &mut cx,
+        &docs,
+        &dir.path().join("long.fodt"),
+        (LONG, 3, 600.0),
+    );
+    let older = (u64::MAX, Place::Cursor((0, 0, 0, 0)));
+    let start = shown.update(|_, app| view.read(app).scroll());
+    let (second, third) =
+        shown.update(|_, app| (view.read(app).pages()[1], view.read(app).pages()[2]));
+    shown.update(|_, app| {
+        docs.update(app, |docs, _| docs.back.push(older));
+        view.update(app, |view, cx| view.told(ely_lok::Events::default(), cx));
+        assert_eq!(view.read(app).cursor(), None);
+        docs.update(app, |docs, cx| docs.jump((third.0, third.1, 0, 0), cx));
+    });
+    assert!(
+        matches!(last(shown, &docs), Some(Place::View(_))),
+        "{:?}",
+        last(shown, &docs)
+    );
+    // A jump still on its way stays the place.
+    let to = (second.0, second.1, 0, 0);
+    shown.update(|_, app| docs.update(app, |docs, cx| docs.jump(to, cx)));
+    assert_eq!(
+        last(shown, &docs),
+        Some(Place::Cursor((third.0, third.1, 0, 0)))
+    );
+    for _ in 0..2 {
+        with_window(shown, &docs, |docs, window, cx| {
+            docs.on_back(&GoBack, window, cx)
+        });
+        frame(shown);
+        settle(shown, |app| view.read(app).settled());
+        frame(shown);
+    }
+    let at = shown.update(|_, app| view.read(app).scroll());
+    assert!(
+        (at.0 - start.0).abs() <= 15 && (at.1 - start.1).abs() <= 15,
+        "back where it began: {at:?}, was {start:?}"
+    );
+    assert_eq!(
+        shown.update(|_, app| docs.read(app).back.clone()),
+        [older],
+        "the older history is not spent"
+    );
+}
+
 #[test]
 fn go_to_page_leaves_when_another_document_comes_to_the_front() {
     let dir = tempfile::tempdir().expect("a temp dir");

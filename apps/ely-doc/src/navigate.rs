@@ -360,7 +360,10 @@ impl Docs {
         if shown.page.is_some() {
             return Some((tab.id, Place::View(shown)));
         }
-        let cursor = view.cursor()?;
+        let shows = |cursor: Rect| {
+            view.viewport().1 <= 0.0
+                || view.was_shown((cursor.0, cursor.1, cursor.2.max(1), cursor.3.max(1)))
+        };
         // A jump the cursor has not caught up with.
         let place = match self.going {
             // Unless the user scrolled since.
@@ -369,13 +372,11 @@ impl Docs {
             {
                 Place::Cursor(to)
             }
-            // Scrolled away from the caret: the view is the place.
-            _ if view.viewport().1 > 0.0
-                && !view.was_shown((cursor.0, cursor.1, cursor.2.max(1), cursor.3.max(1))) =>
-            {
-                Place::View(shown)
-            }
-            _ => Place::Cursor(cursor),
+            // None told yet, or scrolled away: the view is it.
+            _ => match view.cursor().filter(|cursor| shows(*cursor)) {
+                Some(cursor) => Place::Cursor(cursor),
+                None => Place::View(shown),
+            },
         };
         Some((tab.id, place))
     }
