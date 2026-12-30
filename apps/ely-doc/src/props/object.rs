@@ -126,10 +126,19 @@ impl Props {
         ];
         let align =
             row(aligns.map(|(command, icon, key)| self.icon_action(command, icon, key, cx)));
+        // The kernel turns pictures only, and keeps their flips alone.
+        let picture = self.state(uno_of("image.rotate_left"), cx).as_deref() == Some("enabled");
         let flips = [
-            self.pressed("image.flip_h", "doc.props.flip_h", cx),
-            self.pressed("image.flip_v", "doc.props.flip_v", cx),
-        ];
+            ("image.flip_h", "doc.props.flip_h"),
+            ("image.flip_v", "doc.props.flip_v"),
+        ]
+        .map(|(command, key)| match picture {
+            true => self.pressed(command, key, cx),
+            false => div()
+                .debug_selector(move || command.into())
+                .child(button(self, command, key, why, cx))
+                .into_any_element(),
+        });
         let turns = [
             (
                 "image.rotate_left",
@@ -164,15 +173,11 @@ impl Props {
             .row(tip("doc.props.lock_ratio"), self.ratio_switch(cx));
         // Only a drawing shape reports a line color (0248).
         let line = color_state(self, ".uno:XLineColor", cx);
-        let transform = match line {
-            // The kernel turns pictures only.
-            Paint::None => turns
-                .map(|(command, icon, key)| self.icon_action(command, icon, key, cx))
-                .into_iter()
-                .chain(flips)
-                .collect(),
-            _ => Vec::from(flips),
-        };
+        let turns = turns
+            .into_iter()
+            .filter(|_| picture)
+            .map(|(command, icon, key)| self.icon_action(command, icon, key, cx));
+        let transform: Vec<_> = turns.chain(flips).collect();
         let group = match line {
             Paint::None => group,
             _ => {
