@@ -5034,6 +5034,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮打回一处（2026-12-30），已改：X11 在取到文件数据之前就报位置、甚至落下，GPUI 把它们当成左键的移动与松开。改在 `ely-gpui-pre`（7164cf31）：没有 Entered 开头的位置与落下一律不当鼠标事件；本库的 GPUI 移到这一版，五个包都只差 `gpui/src/window.rs` 这一处。Ely-GPUI-Components 与 ELYTerminal 随后跟上，后者等 0.2.12 发完
   - 测试：`a_file_dropped_beside_the_view_moves_no_border_left_held`，边框与手柄各一遍，不发命令；另补没有 Entered 的次序。GPUI 自己的测试 `test_a_file_drag_without_its_data_is_no_left_button` 改前败
   - 完成标准：测试在 14a15b2e 上败、改后过；视图测试、ElyShow 与 `ely-linux` 整套 0 败；过审
+  - 第 2 轮审查 PASS（2026-12-30，7164cf31 与 fc2c724c）。待办：`ely-linux` 整套过后随本批推送、勾选
+- [ ] R31.82 X11：文件数据在落下之后才到，下一次在正文单击会把那份文件插进去（R31.81 第 2 轮审查查出，0.1.23 就有）
+  - 改法（2026-12-30，未送审）：在 `ely-gpui-pre`（2fbb8b3f6ab665bbfebe3e1e8fb06f0893dbbdcd）：落下或移出即结束这次拖动，之后才到的数据丢掉，不再开始一次没有结尾的拖动；本库的 GPUI 移到这一版
+  - 完成标准：Linux 上编得过、整套 0 败；在 X11 上真拖一次，正常投放仍插入，数据迟到时下一次单击不插入；过审
 - [ ] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
   - 改法（2026-12-29，未送审）：没设“文档”目录时，保存与导出的面板改从用户目录打开，与 ElyMail 同；只有连用户目录都没有才报 `error.no_documents`。各应用都经 `ely_office::folder`，一处改。测试 `a_new_document_starts_at_home_without_a_documents_folder`
   - 完成标准：测试过；Linux 上没有 `user-dirs.dirs` 时，新文档的保存面板真能打开
