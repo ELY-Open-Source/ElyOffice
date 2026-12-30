@@ -33,7 +33,7 @@ index 958ce825f..1f6bd4da5 100644
                      nType |= 0x0002;
                  }
              }
-+            else if( bLOK && bHoriValid && !bTopOver )
++            else if( bLOK && bHoriValid && !( bFirst && bTopOver ) )
 +            {
 +                aBox.SetLine( nullptr, SvxBoxItemLine::TOP );
 +                nType |= 0x0002;

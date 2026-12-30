@@ -5415,6 +5415,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试：`table_cells_are_picked_aligned_and_bordered_in_one_step_each`、`a_picked_line_waits_for_a_preset_and_alignment_lights_up`（真画侧栏，按键选虚线，真点预设与对齐，存 DOCX 读回）。没有 0291 的内核上两条都败在线没画出来；帮助文字在 `docs/help.md`
   - `ely-linux`（2026-12-29，内核 167b4e07，283 个补丁，`scripts/share-check.sh` 过）：ElyDoc 354、`ely-ui` 185 过；`ely-lok` 912 过 1 败，是命令总数的登记，新增 6 条、去掉 2 条，376 改 380。其余四棵引擎树还没有 0291，随这批 PR 的内核改动一起编
   - 第 1 轮审查打回四处（2026-12-29），已改：选整表也列为不改文档；0291 再补两处，只画内部线时把共用边另一侧的旧粗线清掉、没要求就保留每格内距；例外的归属写进 `docs/standing.md`。测试加 `inner_borders_replace_both_sides_and_leave_the_rest`，界面那条改为先画外框、换虚线、只画内部竖线
+  - 第 2 轮审查打回一处（2026-12-29），已改：表格跨页时每页各成一个选区，续页首行的旧粗上边没清掉；0291 改照原外边界的判据，只有第一个选区的首行算表格顶边。测试加 `an_inner_border_clears_the_top_of_a_later_page`
 - [ ] R31.48 外部 PR #291（OmarGonD，2026-12-26T21:33Z，head 2ae3af7c，+295 −10）：表格样式选择
   - 读过 diff（2ae3af7c），不带内核补丁；内核 `SwFEShell::SetTableStyle` 套用时只记一步撤销（读源码所得，未实测）。合并时要改：
     - 下拉框总显示“选择”，不显示表格现有的样式：内核 `SID_STYLE_FAMILY6` 有这个值，但 `unoctitm.cxx` 的状态表没有登记 `TableStyle`；登记后照实显示

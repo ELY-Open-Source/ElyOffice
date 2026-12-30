@@ -308,6 +308,44 @@ fn inner_borders_replace_both_sides_and_leave_the_rest() {
     }
 }
 
+/// Each page of a table is selected on its own.
+#[test]
+fn an_inner_border_clears_the_top_of_a_later_page() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (start, rest) = WIDE_INSIDE.split_once("<table:table-row>").expect("rows");
+    let (_, end) = rest.split_once("</table:table>").expect("the table ends");
+    let row = r#"<table:table-row><table:table-cell table:style-name="T.A2" table:number-columns-repeated="2"><text:p>x</text:p></table:table-cell></table:table-row>"#;
+    let long = format!("{start}{}</table:table>{end}", row.repeat(90));
+    let (dir, mut worker, doc) = open(&long);
+    worker.post_key(&doc, 0, 1028).expect("home");
+    run(&mut worker, &doc, "table.select", &[]);
+    run(
+        &mut worker,
+        &doc,
+        "table.borders",
+        &["keep", "keep", "keep", "keep", "0:18:16711680", "keep"],
+    );
+    let text = saved(&dir, &mut worker, &doc, "long.fodt");
+    let wide = |cell: &str| {
+        let name = cell.split('"').next().expect("a style");
+        let at = text
+            .find(&format!("<style:style style:name=\"{name}\""))
+            .expect("its style");
+        let style = &text[at..at + text[at..].find("</style:style>").expect("it ends")];
+        style.contains("fo:border-top=\"6pt")
+    };
+    let cells: Vec<_> = text
+        .split("<table:table-cell table:style-name=\"")
+        .skip(1)
+        .collect();
+    assert_eq!(cells.len(), 180, "every cell is styled");
+    let kept: Vec<_> = (0..180).filter(|&at| wide(cells[at])).collect();
+    assert_eq!(kept, [0, 1], "only the table's own top stays wide");
+}
+
 #[test]
 fn images_insert_scale_wrap_crop_and_stack() {
     if install().is_none() {
