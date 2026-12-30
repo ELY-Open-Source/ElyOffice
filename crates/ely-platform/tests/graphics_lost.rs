@@ -186,8 +186,9 @@ fn a_desktop_that_never_answers_does_not_hold_the_log_back() {
 fn a_full_stderr_keeps_neither_the_dialog_nor_the_log_back() {
     let test = "a_full_stderr_keeps_neither_the_dialog_nor_the_log_back";
     if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
-        // As GPUI does; the last hook blocks on stderr.
+        // The last hook blocks on stderr.
         std::thread::spawn(|| {
+            // GPUI's own limit for the hook.
             std::thread::sleep(std::time::Duration::from_secs(5));
             std::process::abort();
         });
