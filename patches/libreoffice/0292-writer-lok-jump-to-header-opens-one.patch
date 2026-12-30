@@ -80,24 +80,27 @@ takes the cursor out of the body, so every selection is kept and put back.
      }
      if (bNew && !bModified)
          rSh.ResetModified();
-@@ -154,6 +177,40 @@
+@@ -154,6 +177,46 @@
      return bOk;
  }
  
 +// Ely: into the page's header or footer; false changes nothing.
 +bool JumpIntoPart(SwWrtShell& rSh, bool bHeader)
 +{
++    // A block selection being made stays, and nothing jumps.
++    if (rSh.IsBlockMode())
++        return false;
 +    if (IsInPart(rSh, bHeader))
 +    {
 +        rSh.MoveCursor();
 +        return true;
 +    }
-+    // A block selection stays, and nothing jumps.
-+    if (rSh.GetView().GetDocShell()->IsReadOnly() || rSh.IsBlockMode())
++    if (rSh.GetView().GetDocShell()->IsReadOnly())
 +        return false;
 +    // A selection would span body and part: tried without it.
 +    SwUnoInternalPaM aSeveral(*rSh.GetDoc());
 +    const bool bSeveral = !rSh.IsTableMode() && rSh.IsMultiSelection();
++    const bool bColumns = bSeveral && rSh.GetCursor()->IsColumnSelection();
 +    if (bSeveral)
 +        aSeveral = *rSh.GetCursor();
 +    rSh.Push();
@@ -107,6 +110,9 @@ takes the cursor out of the body, so every selection is kept and put back.
 +        rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
 +        if (bSeveral)
 +            rSh.SetSelection(aSeveral);
++        // Rows of a rectangle are copied as columns.
++        if (bColumns)
++            rSh.GetCursor()->SetColumnSelection(true);
 +        if (rSh.HasMark())
 +        {
 +            rSh.SttSelect();
@@ -121,7 +127,7 @@ takes the cursor out of the body, so every selection is kept and put back.
  // Ely: footer "3 / 12" as one undo step.
  bool PageOfCountInFooter(SwWrtShell& rSh)
  {
-@@ -163,23 +220,15 @@
+@@ -163,23 +226,15 @@
          return false;
      }
      rSh.MoveCursor();
@@ -148,7 +154,7 @@ takes the cursor out of the body, so every selection is kept and put back.
      if (bIn)
      {
          SwFieldMgr aMgr(&rSh);
-@@ -425,6 +474,7 @@
+@@ -425,6 +480,7 @@
      rSh.addCurrentPosition();
      const sal_uInt16 nSlot = rReq.GetSlot();
      bool bSetRetVal = true, bRet = true;
@@ -156,7 +162,7 @@ takes the cursor out of the body, so every selection is kept and put back.
      const SwPosition aBefore(*rSh.GetCursor()->GetPoint());
      const bool bElyJump = comphelper::LibreOfficeKit::isActive() && lcl_ElyJumps(nSlot);
      // Ely: several selections stay, and nothing jumps.
-@@ -484,6 +534,13 @@
+@@ -484,6 +540,13 @@
              bRet = rSh.GotoPrevFootnoteAnchor();
              break;
          case FN_TO_HEADER:
@@ -170,7 +176,7 @@ takes the cursor out of the body, so every selection is kept and put back.
              rSh.MoveCursor();
              if ( FrameTypeFlags::HEADER & rSh.GetFrameType(nullptr,false) )
                  rSh.SttPg();
-@@ -504,24 +561,18 @@
+@@ -504,24 +567,18 @@
                  bRet = PageOfCountInFooter(rSh);
                  break;
              }
@@ -202,7 +208,7 @@ takes the cursor out of the body, so every selection is kept and put back.
                  if ( !bMoved )
                      rSh.EndPg();
              }
-@@ -598,6 +649,12 @@
+@@ -598,6 +655,12 @@
          }
      }
  
@@ -215,3 +221,23 @@ takes the cursor out of the body, so every selection is kept and put back.
      if( bSetRetVal )
          rReq.SetReturnValue(SfxBoolItem( nSlot, bRet ));
      rReq.Done();
+            }
+            bRet = rInsDoc.InsCopyOfTable( aPos, aBoxes, nullptr, bCpyTableNm, false, pTableNd->GetTable().GetTableStyleName() );
+        }
+        else
+            bRet = false;
+    }
+    else
+    {
+        bool bColSel = GetCursor_()->IsColumnSelection();
+        if( bColSel && rInsDoc.IsClipBoard() )
+            rInsDoc.SetColumnSelection( true );
+        const ExtendedSelection oSelectAll(StartsWith_() != SwCursorShell::StartsWith::None
+            ? ExtendedSelectedAll()
+            : ExtendedSelection{});
+        {
+            for(SwPaM& rPaM : GetCursor()->GetRingContainer())
+            {
+                if( !rPaM.HasMark() )
+373:    SW_DLLPUBLIC SwCursor* GetCursor( bool bMakeTableCursor = true ) const;
+966:inline Point& SwCursorShell::GetCursorDocPos() const

@@ -711,3 +711,52 @@ fn a_refused_jump_keeps_every_selection() {
         }
     }
 }
+
+/// GitHub #290: a rectangle over two lines stays one.
+#[test]
+fn a_refused_jump_keeps_a_rectangle() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let lines = "<text:p>pick one</text:p><text:p>pick two</text:p>";
+    let guard = "<text:section text:name=\"S\" text:protected=\"true\">";
+    for (jump, tag) in [("header.go", "header"), ("footer.go", "footer")] {
+        for (open_tag, close_tag, enters) in [("", "", true), (guard, "</text:section>", false)] {
+            let part =
+                format!("<style:{tag}>{open_tag}<text:p>Kept</text:p>{close_tag}</style:{tag}>");
+            let fodt = TWO_STYLES_FODT
+                .replace(
+                    "<style:footer><text:p>Internal</text:p></style:footer>",
+                    &part,
+                )
+                .replace("<text:p>one</text:p>", lines);
+            let (_dir, mut worker, doc) = open(&fodt);
+            worker.post_key(&doc, 0, 0x2000 | 1028).expect("ctrl home");
+            let start = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+            let (x, y, _, h) = start.cursor.expect("the caret");
+            // Alt drags a rectangle over both lines.
+            for (kind, dx, dy) in [(0, 0, 0), (2, 200, h), (2, 400, h), (1, 400, h)] {
+                let event = Mouse {
+                    kind,
+                    x: x + dx,
+                    y: y + h / 2 + dy,
+                    count: 1,
+                    buttons: 1,
+                    modifiers: 0x4000,
+                };
+                worker.post_mouse(&doc, event).expect("the drag posts");
+            }
+            poll_until(&mut worker, &doc, &start, SETTLE, |_| false);
+            let picked = doc.selection_text(&mut worker).expect("the selection");
+            let rows: Vec<&str> = picked.lines().collect();
+            assert!(rows.len() == 2 && rows[0] == rows[1], "{picked:?}");
+            let jumped = worker.run(&doc, jump, &[]);
+            assert_eq!(jumped.is_ok(), enters, "{jump}");
+            if !enters {
+                let left = doc.selection_text(&mut worker).expect("the selection");
+                assert_eq!(left, picked, "{jump}: still a rectangle");
+            }
+        }
+    }
+}
