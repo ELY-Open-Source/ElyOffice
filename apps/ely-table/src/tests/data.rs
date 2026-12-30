@@ -666,6 +666,95 @@ fn a_column_of_many_values_builds_only_the_rows_in_view() {
     assert!(shown.debug_bounds("check v00200").is_some(), "came along");
     press(shown, "table-column-all");
     assert!(cleared(shown).is_empty(), "All ticks each");
+    // Scrolled away, the row Space ticks comes back.
+    press(shown, "check v00200");
+    let over = shown.debug_bounds("check v00200").expect("draws").center();
+    shown.simulate_keystrokes("end");
+    shown.run_until_parked();
+    shown.simulate_event(gpui::ScrollEvent {
+        position: over,
+        delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.), gpui::px(9e6))),
+        ..Default::default()
+    });
+    shown.run_until_parked();
+    assert!(
+        shown.debug_bounds("check v19999").is_none(),
+        "scrolled away"
+    );
+    shown.simulate_keystrokes("space");
+    shown.run_until_parked();
+    assert!(shown.debug_bounds("check v19999").is_some(), "back in view");
+    assert_eq!(cleared(shown), [200, MANY - 1]);
+}
+
+/// Presses `at` on the frame now drawn, before any other.
+fn press_drawn(window: &mut gpui::Window, app: &mut gpui::App, at: gpui::Point<gpui::Pixels>) {
+    let down = gpui::MouseDownEvent {
+        button: gpui::MouseButton::Left,
+        position: at,
+        click_count: 1,
+        ..Default::default()
+    };
+    let up = gpui::MouseUpEvent {
+        button: gpui::MouseButton::Left,
+        position: at,
+        click_count: 1,
+        ..Default::default()
+    };
+    window.dispatch_event(gpui::PlatformInput::MouseDown(down), app);
+    window.dispatch_event(gpui::PlatformInput::MouseUp(up), app);
+}
+
+#[test]
+fn a_press_on_a_listing_gone_by_leaves_the_new_one_alone() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let shown = many_values(&mut cx, &book, 5);
+    // One value repeats, then none: the list shortens, then empties.
+    for (first, left) in [(2, 1), (1, 0)] {
+        press(shown, "segment all");
+        // Twice on one frame: the last row is ticked again.
+        let last = shown.debug_bounds("check v00004").expect("draws").center();
+        shown.update(|window, app| {
+            press_drawn(window, app, last);
+            press_drawn(window, app, last);
+        });
+        shown.run_until_parked();
+        let old = [
+            "check v00000",
+            "check v00004",
+            "table-column-all",
+            "table-column-go",
+        ]
+        .map(|selector| shown.debug_bounds(selector).expect("draws").center());
+        shown.update(|window, app| {
+            book.update(app, |book, cx| {
+                if let Some(Dialog::Column { entries, show, .. }) = &mut book.dialog {
+                    (entries[0].count, *show) = (first, "repeated");
+                }
+                book.list_entries(cx);
+            });
+            for at in old {
+                press_drawn(window, app, at);
+            }
+            // A key draws first: these two undo each other.
+            for key in ["space", "up", "space"] {
+                let key = gpui::Keystroke::parse(key).expect("a key");
+                window.dispatch_keystroke(key, app);
+            }
+        });
+        assert_eq!(ticks(shown, &book), [true; 5], "{left} left");
+        shown.run_until_parked();
+        assert!(shown.debug_bounds("check v00004").is_none());
+        // The keyboard is on a row still there, if any.
+        shown.simulate_keystrokes("space down space");
+        shown.run_until_parked();
+        assert_eq!(ticks(shown, &book), [true; 5], "{left} left");
+    }
 }
 
 #[test]
@@ -696,22 +785,8 @@ fn a_press_meant_for_one_column_menu_leaves_the_next_alone() {
             (*rows, *old) = (crate::data::Rows::new(cx), search);
             book.list_entries(cx);
         });
-        for position in presses {
-            let (button, click_count) = (gpui::MouseButton::Left, 1);
-            let down = gpui::MouseDownEvent {
-                button,
-                position,
-                click_count,
-                ..Default::default()
-            };
-            let up = gpui::MouseUpEvent {
-                button,
-                position,
-                click_count,
-                ..Default::default()
-            };
-            window.dispatch_event(gpui::PlatformInput::MouseDown(down), app);
-            window.dispatch_event(gpui::PlatformInput::MouseUp(up), app);
+        for at in presses {
+            press_drawn(window, app, at);
         }
     });
     assert_eq!(ticks(shown, &book), [true, true]);
