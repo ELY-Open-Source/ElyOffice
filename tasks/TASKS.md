@@ -5040,6 +5040,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改法（2026-12-30，未送审）：在 `ely-gpui-pre`（2fbb8b3f6ab665bbfebe3e1e8fb06f0893dbbdcd）：落下或移出即结束这次拖动，之后才到的数据丢掉，不再开始一次没有结尾的拖动；本库的 GPUI 移到这一版
   - 完成标准：Linux 上编得过、整套 0 败；在 X11 上真拖一次，正常投放仍插入，数据迟到时下一次单击不插入；过审
   - Linux 上编得过，整套同 R31.80 的那次运行，0 败。X11 实测（同机，虚拟屏，按 XDND 协议发的拖放，非真人拖动）：数据迟到的一次，位置与落下两次都不当鼠标事件，落下后到的数据被丢掉，没有插图；正常的一次插入 1 张。落下后没有再点一次正文
+  - 第 1 轮打回（2026-12-30，报告 kdmbj3bl），已改（ely-gpui-pre ef9b20c0）：每次拖动只问一次数据，按窗口、类型、属性与时刻认自己的回答，相邻两次用不同的属性，读后清掉；旧的、失败的都不算。GPUI 的 Linux 平台测试 120 过，新测试 `a_file_drag_takes_only_the_data_it_asked_for`；X11 实测要重做，加“上一次的数据晚到下一次里”
 - [ ] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
   - 改法（2026-12-29，未送审）：没设“文档”目录时，保存与导出的面板改从用户目录打开，与 ElyMail 同；只有连用户目录都没有才报 `error.no_documents`。各应用都经 `ely_office::folder`，一处改。测试 `a_new_document_starts_at_home_without_a_documents_folder`
   - 完成标准：测试过；Linux 上没有 `user-dirs.dirs` 时，新文档的保存面板真能打开
@@ -5476,6 +5477,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试：`a_refused_jump_keeps_every_selection`，页眉与页脚、几处选中与单元格，各核能进与被拒两种
   - 完成标准：`ely-linux` 重编内核后整套 0 败，旧 0292 上新测试败；`share-check.sh` 过；过审
   - `ely-linux`（8cd231a6，内核 3febcc6d，到 0292 第三版，share-check 过，2026-12-30T05:10Z）：`ely-lok` 928（5 忽略）、ElyDoc 364、ElyShow 314、`ely-ui` 186、`ely-office` 100 过，0 败；旧 0292 上新测试败，只剩一处“pick”。其余各棵内核树仍缺 0291、0292，随本批一起编。待审
+  - 第 1 轮打回一处（2026-12-30，报告 kdmbj3bl），已改：按 Alt 拖出的矩形，松手后已不是块模式，被拒后却丢了“按列”的标志；放回选区时一并放回。仍在块模式里的，移到最前面拒绝，光标已在页眉里时也算。可编辑时矩形选区照样进去，没有照审查的建议一律拒绝，理由同上。测试加 `a_refused_jump_keeps_a_rectangle`
 - [ ] R31.50 外部 PR #282（OmarGonD，2026-12-26T17:22Z，head 00698262，+437 −8）：图片与形状的翻转旋转、衬于文字下方、锁定比例、形状样式
   - 读过 diff（00698262），不带内核补丁。合并时要改：
     - 内核的状态表 `unoctitm.cxx` 没有登记 `LineWidth`、`FillTransparence`、`WrapThroughTransparent`、`FlipHorizontal`、`FlipVertical`、`RotateLeft`、`RotateRight`、`RotateReset`：透明度与轮廓宽度只会显示“—”，“衬于文字下方”按下不亮，旋转与翻转该灰时不灰；与 #291 的 `TableStyle` 一起登记进同一份补丁，并核 `LineWidth` 报的单位
