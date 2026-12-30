@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::AppId;
+use crate::{AppId, lock::FileLock};
 
 /// Kept data the user may see and clear.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,11 +65,15 @@ pub fn clear(app: AppId, kind: Kind) -> io::Result<()> {
         log::info!("storage: {kind:?} clears at the next start");
         return Ok(());
     }
-    // The logger appends; emptying keeps its handle valid.
+    let place = dir.join(kind.place());
+    // Let go before logging, which takes it too.
+    let held = FileLock::take(&crate::logging::lock_of(&place))?;
+    // Emptying keeps the logger's handle valid.
     std::fs::OpenOptions::new()
         .write(true)
-        .open(dir.join(kind.place()))?
+        .open(place)?
         .set_len(0)?;
+    drop(held);
     log::info!("storage: {kind:?} cleared");
     Ok(())
 }

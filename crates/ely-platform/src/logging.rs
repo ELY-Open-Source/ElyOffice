@@ -10,28 +10,43 @@ use anyhow::{Context, Result};
 use env_logger::{Builder, Env, Logger, Target};
 use log::{Level, Log, Metadata, Record};
 
-use crate::{AppId, data_dir};
+use crate::{AppId, data_dir, lock::FileLock};
 
 static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
 
 /// A log trimmed as it grows: faults repeat endlessly (#306).
 struct Capped {
     file: File,
-    path: PathBuf,
+    lock: PathBuf,
     cap: u64,
 }
 
 impl Capped {
     fn open(path: PathBuf, cap: u64) -> io::Result<Self> {
-        let file = OpenOptions::new().create(true).append(true).open(&path)?;
-        Ok(Self { file, path, cap })
+        // Windows cannot trim through an append-only handle.
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)?;
+        let lock = lock_of(&path);
+        Ok(Self { file, lock, cap })
     }
 }
 
 impl Write for Capped {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.file.write_all(buf)?;
-        trimmed(&self.path, self.cap)?;
+        let _held = FileLock::take(&self.lock)?;
+        let line = &buf[..buf.len().min(self.cap as usize / 2 - 1)];
+        if self.file.metadata()?.len() + line.len() as u64 >= self.cap {
+            trim(&mut self.file, self.cap)?;
+        }
+        self.file.seek(SeekFrom::End(0))?;
+        self.file.write_all(line)?;
+        if line.len() < buf.len() {
+            self.file.write_all(b"\n")?;
+        }
         Ok(buf.len())
     }
 
@@ -110,25 +125,38 @@ const DEFAULT: &str = "info,zbus=warn";
 /// Past this a log keeps only its newer half (§18.3).
 const LOG_CAP: u64 = 8 * 1024 * 1024;
 
-/// Keeps a long log's newer half, from a whole line.
+/// Held to write, trim or clear the log at `path`.
+pub(crate) fn lock_of(path: &Path) -> PathBuf {
+    path.with_extension("lock")
+}
+
+/// Trims the log at `path` if it is past `cap`.
 fn trimmed(path: &Path, cap: u64) -> std::io::Result<()> {
-    let length = match fs::metadata(path) {
-        Ok(meta) => meta.len(),
+    let _held = FileLock::take(&lock_of(path))?;
+    let mut file = match OpenOptions::new().read(true).write(true).open(path) {
+        Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error),
     };
-    if length <= cap {
+    if file.metadata()?.len() <= cap {
         return Ok(());
     }
-    let mut file = File::open(path)?;
-    file.seek(SeekFrom::Start(length - cap / 2))?;
+    trim(&mut file, cap)
+}
+
+/// Keeps a log's last half cap, from a whole line.
+fn trim(file: &mut File, cap: u64) -> io::Result<()> {
+    let length = file.metadata()?.len();
+    file.seek(SeekFrom::Start(length.saturating_sub(cap / 2)))?;
     let mut tail = Vec::new();
-    file.read_to_end(&mut tail)?;
+    file.take(cap / 2).read_to_end(&mut tail)?;
     let whole = tail
         .iter()
         .position(|b| *b == b'\n')
         .map_or(tail.len(), |n| n + 1);
-    fs::write(path, &tail[whole..])
+    file.set_len(0)?;
+    file.seek(SeekFrom::Start(0))?;
+    file.write_all(&tail[whole..])
 }
 
 /// Milliseconds in each stamp: the bench times by them.
@@ -155,7 +183,7 @@ pub fn init_at(name: &str, path: &Path) -> Result<()> {
     attach(name, path.to_path_buf())
 }
 
-/// Logs into `app`'s log, which its running copy trims.
+/// Logs into `app`'s log beside its running copy.
 pub fn join(app: AppId) -> Result<()> {
     let dir = data_dir(app)?;
     fs::create_dir_all(&dir).with_context(|| format!("cannot create {}", dir.display()))?;
@@ -225,6 +253,70 @@ mod trim_tests {
             kept.starts_with("line ") && kept.ends_with("line 999\n"),
             "{kept}"
         );
+    }
+
+    #[test]
+    fn a_log_moved_aside_stays_capped_and_its_successor_whole() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let (path, aside) = (dir.path().join("ely.log"), dir.path().join("old"));
+        let mut log = super::Capped::open(path.clone(), 1000).unwrap();
+        std::fs::rename(&path, &aside).unwrap();
+        let successor = "theirs\n".repeat(400);
+        std::fs::write(&path, &successor).unwrap();
+        for _ in 0..5000 {
+            log.write_all(b"ours\n").unwrap();
+        }
+        assert!(std::fs::metadata(&aside).unwrap().len() <= 1000);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), successor);
+    }
+
+    #[test]
+    fn a_log_that_cannot_be_trimmed_stops_growing() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ely.log");
+        let mut log = super::Capped::open(path.clone(), 1000).unwrap();
+        log.file = std::fs::File::options().write(true).open(&path).unwrap();
+        let refused = (0..1000)
+            .filter(|_| log.write_all(b"a line\n").is_err())
+            .count();
+        assert!(refused > 0);
+        assert!(std::fs::metadata(&path).unwrap().len() <= 1000);
+    }
+
+    #[test]
+    fn one_line_past_the_cap_is_cut() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ely.log");
+        let mut log = super::Capped::open(path.clone(), 1000).unwrap();
+        log.write_all(&[b'x'; 5000]).unwrap();
+        log.write_all(b"next\n").unwrap();
+        let kept = std::fs::read_to_string(&path).unwrap();
+        assert!(kept.len() <= 1000 && kept.ends_with("x\nnext\n"), "{kept}");
+    }
+
+    #[test]
+    fn a_line_waits_for_a_clear_and_brings_nothing_back() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ely.log");
+        std::fs::write(&path, "cleared\n".repeat(125)).unwrap();
+        let mut log = super::Capped::open(path.clone(), 1000).unwrap();
+        let clearing = crate::lock::FileLock::take(&super::lock_of(&path)).unwrap();
+        let (says, said) = std::sync::mpsc::channel();
+        let writer = std::thread::spawn(move || {
+            log.write_all(b"after\n").unwrap();
+            says.send(()).unwrap();
+        });
+        let early = said.recv_timeout(std::time::Duration::from_millis(200));
+        assert!(early.is_err(), "the line waits");
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_len(0).unwrap();
+        drop(clearing);
+        writer.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "after\n");
     }
 
     #[cfg(unix)]

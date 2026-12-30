@@ -35,7 +35,7 @@ pub fn command_line(app: AppId) -> Option<i32> {
         AS_APP.get_or_init(|| ());
         return None;
     }
-    // The running copy owns the log; this one appends.
+    // The running copy's log, shared.
     if let Err(error) = ely_platform::logging::join(app) {
         eprintln!("{}: logging did not start: {error:#}", app.slug());
         return Some(1);
