@@ -18,14 +18,13 @@ mod gpu_recovery;
 const DIR: &str = "ELY_GRAPHICS_LOST_DIR";
 const HEARD: &str = "Graphics stopped responding, so ElyDoc could not restore";
 
-/// Reruns `test` on a private bus, `dir` first in PATH.
+/// Reruns `test` on a private bus, only `dir` in PATH.
 fn on_a_bus(test: &str, dir: &Path) -> Command {
-    let path = std::env::var("PATH").unwrap();
     let mut run = Command::new("dbus-run-session");
-    run.arg("--")
+    run.args(["--", "env"])
+        .arg(format!("PATH={}", dir.display()))
         .arg(std::env::current_exe().unwrap())
         .args(["--exact", test, "--nocapture"])
-        .env("PATH", format!("{}:{path}", dir.display()))
         .env(DIR, dir)
         .env_remove("ELY_NO_DIALOG");
     run
@@ -39,12 +38,12 @@ fn ended(mut run: Command, dir: &Path) -> String {
     std::fs::read_to_string(dir.join("ely.log")).unwrap()
 }
 
-/// A zenity in `dir` that writes down what it shows.
-fn stand_in_zenity(dir: &Path) {
-    let script = "#!/bin/sh\nd=$(dirname \"$0\")\nprintf '%s\\n' \"$@\" > \"$d/new\"\nmv \"$d/new\" \"$d/said\"\n";
-    std::fs::write(dir.join("zenity"), script).unwrap();
+/// `program` in `dir`, writing down what it shows.
+fn stand_in(program: &str, dir: &Path) {
+    let script = "#!/bin/sh\nPATH=/usr/bin:/bin\nd=$(dirname \"$0\")\nprintf '%s\\n' \"$@\" > \"$d/new\"\nmv \"$d/new\" \"$d/said\"\n";
+    std::fs::write(dir.join(program), script).unwrap();
     let runs = std::fs::Permissions::from_mode(0o755);
-    std::fs::set_permissions(dir.join("zenity"), runs).unwrap();
+    std::fs::set_permissions(dir.join(program), runs).unwrap();
 }
 
 /// What the stand-in showed, once it did.
@@ -54,10 +53,7 @@ fn shown(dir: &Path) -> String {
         std::thread::yield_now();
     }
     let text = std::fs::read_to_string(dir.join("said")).unwrap();
-    assert!(
-        text.starts_with("--error\n") && text.contains(HEARD),
-        "{text}"
-    );
+    assert!(text.contains("--error\n") && text.contains(HEARD), "{text}");
     text
 }
 
@@ -117,8 +113,8 @@ fn desktop(answers: bool) -> (Heard, zbus::Connection) {
 }
 
 #[test]
-fn the_desktop_shows_why_and_the_log_keeps_the_cause() {
-    let test = "the_desktop_shows_why_and_the_log_keeps_the_cause";
+fn without_a_dialog_the_desktop_shows_why() {
+    let test = "without_a_dialog_the_desktop_shows_why";
     if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
         let (heard, _bus) = desktop(true);
         lose(&dir);
@@ -135,23 +131,21 @@ fn the_desktop_shows_why_and_the_log_keeps_the_cause() {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    stand_in_zenity(dir.path());
     let log = ended(on_a_bus(test, dir.path()), dir.path());
     assert!(log.contains("the GPU was lost"), "{log}");
     assert!(!log.contains("cannot start"), "{log}");
-    assert!(!dir.path().join("said").exists(), "one notice is enough");
 }
 
 #[test]
-fn without_a_notifier_a_dialog_shows_why() {
-    let test = "without_a_notifier_a_dialog_shows_why";
+fn a_dialog_shows_why_and_the_log() {
+    let test = "a_dialog_shows_why_and_the_log";
     if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
         return lose(&dir);
     }
     let parent = tempfile::tempdir().unwrap();
     let dir = parent.path().join("A&B <b>");
     std::fs::create_dir(&dir).unwrap();
-    stand_in_zenity(&dir);
+    stand_in("zenity", &dir);
     ended(on_a_bus(test, &dir), &dir);
     let text = shown(&dir);
     let log = dir.join("ely.log").display().to_string();
@@ -159,8 +153,23 @@ fn without_a_notifier_a_dialog_shows_why() {
 }
 
 #[test]
-fn a_notifier_that_never_answers_gives_way_to_a_dialog() {
-    let test = "a_notifier_that_never_answers_gives_way_to_a_dialog";
+fn a_dialog_is_enough() {
+    let test = "a_dialog_is_enough";
+    if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
+        let (heard, _bus) = desktop(true);
+        lose(&dir);
+        assert!(heard.lock().unwrap().is_empty());
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    stand_in("kdialog", dir.path());
+    ended(on_a_bus(test, dir.path()), dir.path());
+    shown(dir.path());
+}
+
+#[test]
+fn a_desktop_that_never_answers_does_not_hold_the_log_back() {
+    let test = "a_desktop_that_never_answers_does_not_hold_the_log_back";
     if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
         let (heard, _bus) = desktop(false);
         lose(&dir);
@@ -168,9 +177,9 @@ fn a_notifier_that_never_answers_gives_way_to_a_dialog() {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    stand_in_zenity(dir.path());
-    ended(on_a_bus(test, dir.path()), dir.path());
-    shown(dir.path());
+    let log = ended(on_a_bus(test, dir.path()), dir.path());
+    assert!(log.contains("nothing showed why graphics ended"), "{log}");
+    assert!(log.contains("the GPU was lost"), "{log}");
 }
 
 #[test]
@@ -186,7 +195,7 @@ fn a_full_stderr_keeps_neither_the_dialog_nor_the_log_back() {
         return lose(&dir);
     }
     let dir = tempfile::tempdir().unwrap();
-    stand_in_zenity(dir.path());
+    stand_in("zenity", dir.path());
     let mut run = on_a_bus(test, dir.path());
     let mut child = run.stderr(std::process::Stdio::piped()).spawn().unwrap();
     // Open and unread until the child ends.

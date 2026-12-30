@@ -13,7 +13,7 @@ use zbus::zvariant::Value;
 
 use crate::{AppId, logging};
 
-/// GPUI ends the app with these words, from this file.
+/// As GPUI's `end` has them; its tests hold both.
 const SOURCE: &str = "gpu_recovery.rs";
 const CAUSE: &str = "the GPU was lost";
 /// The process ends five seconds after the panic.
@@ -33,12 +33,16 @@ pub(crate) fn tell(app: AppId) -> anyhow::Result<()> {
     if std::env::var_os("ELY_NO_DIALOG").is_some() {
         return Ok(());
     }
+    // GNOME may drop a notification once its sender ends.
+    let Err(unopened) = dialog(app) else {
+        return Ok(());
+    };
     let (says, said) = mpsc::channel();
     std::thread::Builder::new()
         .spawn(move || says.send(futures::executor::block_on(notify(app))))
         .map_err(anyhow::Error::from)
         .and_then(|_| said.recv_timeout(PATIENCE).context("no answer to Notify")?)
-        .or_else(|unnotified| dialog(app).with_context(|| format!("{unnotified:#}")))
+        .with_context(|| format!("{unopened:#}"))
 }
 
 /// A dialog in a process that outlives this one.
@@ -70,10 +74,7 @@ async fn notify(app: AppId) -> anyhow::Result<()> {
     let bus = zbus::Connection::session()
         .await
         .context("no session bus")?;
-    let hints = HashMap::from([
-        ("urgency", Value::from(2u8)),
-        ("desktop-entry", Value::from(app.slug())),
-    ]);
+    let hints = HashMap::from([("urgency", Value::from(2u8))]);
     let none: Vec<&str> = Vec::new();
     let body = (
         app.name(),
