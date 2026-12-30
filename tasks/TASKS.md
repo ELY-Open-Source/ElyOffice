@@ -5057,7 +5057,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.24 macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`；0.1.23 发布时首次见到）
 - [ ] R31.25 不稳的测试：ElyTable `a_windows_print_shows_its_pages_then_prints` 败过两次，原因未定；`tiled_image_page_matches_whole_render_and_reuses_decoded_image` 的计时断言在 Mac 忙时败过（尾块 65 毫秒，限 50）
   - 另有一条太慢：`a_new_chart_lands_beside_its_data` 一条占 8 到 11 分钟（数据在表格最后几格时内核慢），0.1.23 之前就如此；查慢在哪一步
-  - ElyDoc 的 `a_formula_too_deep_to_lay_out_comes_back_in_its_box` 在 `ely-linux`（1d0c7528）整套里败过一次：公式框要等内核答复才开，测试只跑空本进程的任务就断言。改为等框打开（2026-12-30，未送审）
+  - ElyDoc 的 `a_formula_too_deep_to_lay_out_comes_back_in_its_box` 在 `ely-linux`（1d0c7528）整套里败过一次：公式框要等内核答复才开，测试只跑空本进程的任务就断言。改为等框打开，审查第 1 轮 PASS（2026-12-30，162d1863）。同类的还有 `navigator_filter_enter_jumps_to_first_matching_heading`（162d1863 整套里败一次）：内核还没报光标就跳，没有可记的位置；改为先等光标（未送审）
 - [ ] R31.26 #273 放映动画的两项验证：与 Impress、PowerPoint 逐帧对照，低配电脑的帧时间
 - [ ] R31.27 接 R30.27e、R30.27f：ElyDoc 的合并形状与拖动时的半透明副本，都要内核补丁；不排期
   - 用户 2026-12-29 委托 Cindy 决定：单列为“不排期”，不挡 0.1.24

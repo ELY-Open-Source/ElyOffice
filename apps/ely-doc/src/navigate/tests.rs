@@ -538,7 +538,10 @@ fn navigator_filter_enter_jumps_to_first_matching_heading() {
         };
         navigator.update(app, |navigator, cx| navigator.show(Some((&view, &doc)), cx));
     });
-    settle(&cx, |app| navigator.read(app).outline.len() == 2);
+    // A jump marks the cursor once the kernel told it.
+    settle(&cx, |app| {
+        navigator.read(app).outline.len() == 2 && cursor_y(app, &docs).is_some()
+    });
     let second = cx.update(|app| navigator.read(app).outline[1].rect);
     with_window(&mut cx, &docs, |_, window, cx| {
         navigator.update(cx, |nav, cx| {
