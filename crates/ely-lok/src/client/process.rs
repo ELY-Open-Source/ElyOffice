@@ -177,7 +177,7 @@ impl Process {
         }
     }
 
-    /// The code a spawned, already reaped process exited with.
+    /// The exit code of a spawned process `end` has reaped.
     pub(super) fn code(&mut self) -> Option<i32> {
         match self {
             Self::Up(child) => child.try_wait().ok().flatten()?.code(),

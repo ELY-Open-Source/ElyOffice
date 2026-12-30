@@ -69,6 +69,8 @@ pub struct Worker {
     pub(crate) probe: crate::Probe,
     /// It may start once more if macOS never registered it.
     spare: bool,
+    /// Its exit code, once a broken request reaped it.
+    code: Option<i32>,
     /// The app whose idle engine it took.
     pub(crate) idle: Option<String>,
     /// Each document's copy mark the kernel still holds.
@@ -206,7 +208,7 @@ impl Worker {
 
     /// Whether macOS never registered it and it may start again.
     pub(crate) fn unregistered(&mut self) -> bool {
-        self.child.code() == Some(crate::UNREGISTERED)
+        self.code == Some(crate::UNREGISTERED)
             && std::mem::take(&mut self.spare)
             && self.stopper.succeed()
     }
@@ -214,7 +216,7 @@ impl Worker {
     /// Another process takes over; what others hold stays good.
     pub(crate) fn again(&mut self) -> io::Result<()> {
         log::warn!("lok: macOS never registered the worker; starting another");
-        self.feed.revive();
+        feed::outlast(&self.replies, &self.feed);
         let mut next = Self::spawn_on(
             self.start.clone(),
             None,
@@ -264,6 +266,7 @@ impl Worker {
             start,
             probe: crate::Probe::default(),
             spare: true,
+            code: None,
             idle: None,
         }
     }
@@ -485,6 +488,7 @@ impl Worker {
     fn broken(&mut self, request: u8, error: io::Error) -> io::Error {
         *self.stopper.gate() = true;
         let status = self.child.end();
+        self.code = self.child.code();
         let said = match (&self.check, self.stderr.said().error) {
             // The start check adds the last lines.
             (Check::Checking, _) | (_, None) => String::new(),

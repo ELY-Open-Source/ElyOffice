@@ -16,6 +16,11 @@ code=$(sed -n "$(wc -l <"$2/starts" | tr -d ' ')p" "$2/plan")
 exec "$REAL_WORKER" "$@"
 "#;
 
+const FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:body><office:text><text:p>Hello</text:p></office:text></office:body>
+</office:document>"#;
+
 /// A profile whose engine first exits with each of `codes`.
 fn planned(root: &Path, name: &str, codes: &[i32]) -> PathBuf {
     let profile = root.join(name);
@@ -56,10 +61,13 @@ fn only_an_unregistered_engine_starts_once_more() {
     let once = planned(dir.path(), "once", &[code]);
     let mut worker = Worker::launch(&install, &once, Default::default()).expect("launches");
     // Taken before the first start fails, as apps do.
-    let stopper = worker.stopper();
+    let (stopper, feed) = (worker.stopper(), worker.feed());
     worker.ready().expect("the second start is up");
     assert_eq!(starts(&once), 2);
-    worker.build_id().expect("it answers");
+    let file = dir.path().join("a.fodt");
+    std::fs::write(&file, FODT).expect("a document");
+    let doc = worker.load(&ely_lok::file_url(&file)).expect("it loads");
+    feed.wait(&doc, 0, 1000).expect("the old feed hears it");
     stopper.stop().expect("the stop lands");
     assert!(
         worker.build_id().is_err(),
@@ -68,9 +76,14 @@ fn only_an_unregistered_engine_starts_once_more() {
     assert_eq!(starts(&once), 2, "a stop starts none");
 
     let twice = planned(dir.path(), "twice", &[code, code]);
-    let error = Worker::spawn(&install, &twice).err().expect("it gives up");
+    let mut worker = Worker::launch(&install, &twice, Default::default()).expect("launches");
+    let feed = worker.feed();
+    let error = worker.ready().expect_err("it gives up");
     assert!(error.to_string().contains(&code.to_string()), "{error}");
+    assert!(worker.ready().is_err(), "it stays down");
     assert_eq!(starts(&twice), 2);
+    let gone = feed.wait(&doc, 0, 0).expect_err("no engine");
+    assert_eq!(gone.kind(), std::io::ErrorKind::BrokenPipe, "{gone}");
 
     let other = planned(dir.path(), "other", &[1]);
     let error = Worker::spawn(&install, &other).err().expect("it fails");

@@ -139,6 +139,8 @@ impl Worker {
     fn start_failed(&mut self, error: io::Error) -> io::Error {
         *self.stopper.gate() = true;
         self.child.end();
+        // A second start may have failed before any reader.
+        self.feed().died();
         // No document but the check's own is open yet.
         let lines = Vec::from(self.stderr.said().lines).join(" | ");
         let (install, profile, _) = &self.start;

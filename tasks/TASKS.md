@@ -5108,7 +5108,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 根因：0293 在选区通知里就补做换工具，而通知会在命令执行到一半时来，正在执行的那个工具当场被销毁，命令回来再用它
   - 改法：改在每条命令开始之前补做（`settleViews`，0026 给 ElyShow 加的同一处），通知与点击里都不做
   - `ely-linux`（2026-12-30，新 0293，内核 c0cb1677，share-check 过）：上面那条与 R31.83 的两条都过；整套 `ely-lok` 932、ElyDoc 365 过，0 败
-  - 第 1 轮审查代码 PASS（2026-12-30，08128021、793b9e76）；`ely-windows` 新内核 a71b7dc8，share-check 过，整套在跑；`ely-arm` 与两种 Mac 在编
+  - 第 1 轮审查代码 PASS（2026-12-30，08128021、793b9e76）
+  - `ely-arm`（内核 8ea5ab4a，share-check 过，2026-12-30）：`ely-lok` 932、ElyDoc 365、ElyShow 314、ElyTable 209、`ely-ui` 186、`ely-platform` 158、`ely-office` 100 过，0 败；公式那条与 R31.83 的两条都在内
+  - 两种 Mac 内核已编（arm64 5b8d35a0、Intel 5929cdff，share-check 过），整套在跑。`ely-windows` 的内核编后补丁又改过一行注释，核对不过，已换成现在的补丁重编，整套随后跑
   - 完成标准：`ely-windows`、`ely-linux`、`ely-arm` 与两种 Mac 的新内核上，`ely-lok` 整套 0 败，含上面那条与 R31.83 的两条；过审
   - 教训：0293 在 Linux 两种机器上过了就勾了 R31.83。以后改内核补丁的条目，`ely-windows` 上 `ely-lok` 整套过了才勾
 - [ ] R31.88 新议题 #308（Trsitamskull，2026-12-30T05:46Z，功能请求）：ElyDoc 右键图片另存为文件
@@ -5125,7 +5127,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 要定的：失败在连上之后、内核载入时才知道，进程号换不了，只能由应用这边另起一个引擎进程；只对这一种失败重起一次，别的失败照旧报出
   - 完成标准：先写会败的测试（引擎头一次以这种失败退出，第二次正常）；重起一次后可用，再败即报错；过审
   - 改法（2026-12-30）：引擎遇到这一种就以专门的退出码 75 结束；应用开头的核对见到它，原地另起一个进程再核一次，只此一次，停止、等待与事件三个句柄沿用原来的，被用户停掉的不再起。预先待机的引擎不重起，应用取不到它会自己另起
-  - 测试 `only_an_unregistered_engine_starts_once_more`（Linux、macOS；替身程序头几次按写好的退出码结束，其后真的起来）：一次后可用且旧的停止句柄仍管用，两次即报错，别的退出码不重起，已停的不重起。改前败。真的 -1 在 Mac 上造不出来，那一步只有读代码核。待审
+  - 测试 `only_an_unregistered_engine_starts_once_more`（Linux、macOS；替身程序头几次按写好的退出码结束，其后真的起来）：一次后可用且旧的停止句柄仍管用，两次即报错，别的退出码不重起，已停的不重起。改前败。真的 -1 在 Mac 上造不出来，那一步只有读代码核
+  - 第 1 轮审查打回两处（2026-12-30），已改：退出码只在进程已收掉、停止句柄已标记之后才取；旧读取线程退出之后才让事件句柄复活，免得它晚一步把新引擎的标死，最终起不来时事件句柄一律报已停。新测试 `a_late_reader_leaves_the_next_engine_its_feed`，去掉等待即败；上面那条加核事先取走的事件句柄能读到真文档、反复核对不再多起。待审
 - [ ] R31.25 不稳的测试：ElyTable `a_windows_print_shows_its_pages_then_prints` 败过两次，原因未定；`tiled_image_page_matches_whole_render_and_reuses_decoded_image` 的计时断言在 Mac 忙时败过（尾块 65 毫秒，限 50）
   - 另有一条太慢：`a_new_chart_lands_beside_its_data` 一条占 8 到 11 分钟（数据在表格最后几格时内核慢），0.1.23 之前就如此；查慢在哪一步
   - ElyDoc 的 `a_formula_too_deep_to_lay_out_comes_back_in_its_box` 在 `ely-linux`（1d0c7528）整套里败过一次：公式框要等内核答复才开，测试只跑空本进程的任务就断言。改为等框打开，审查第 1 轮 PASS（2026-12-30，162d1863）。同类的还有 `navigator_filter_enter_jumps_to_first_matching_heading`（162d1863 整套里败一次）：内核还没报光标就跳，没有可记的位置；改为先等光标，审查第 1 轮 PASS（287714bc），`ely-linux` 上 ElyDoc 364 过；公式那条加负载连跑 10 次全过

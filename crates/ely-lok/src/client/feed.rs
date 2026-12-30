@@ -102,7 +102,7 @@ impl Feed {
     }
 
     /// Another engine serves this feed; none opened a document yet.
-    pub(super) fn revive(&self) {
+    fn revive(&self) {
         self.docs().dead = false;
     }
 
@@ -171,9 +171,38 @@ impl Feed {
     }
 }
 
+/// Revives `feed` once the reader behind `replies` is gone.
+pub(super) fn outlast<T>(replies: &std::sync::mpsc::Receiver<T>, feed: &Feed) {
+    // It marks the feed dead before it lets go.
+    while replies.recv().is_ok() {}
+    feed.revive();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_reader_leaves_the_next_engine_its_feed() {
+        let feed = Feed::default();
+        let (sender, replies) = std::sync::mpsc::channel();
+        let (go, going) = std::sync::mpsc::channel();
+        let old = feed.clone();
+        std::thread::spawn(move || {
+            going.recv().expect("the test says when");
+            old.died();
+            sender.send(()).expect("the reason");
+        });
+        let (next, (done, over)) = (feed.clone(), std::sync::mpsc::channel());
+        std::thread::spawn(move || {
+            outlast(&replies, &next);
+            done.send(()).expect("the test waits");
+        });
+        assert!(over.try_recv().is_err(), "the old reader still lives");
+        go.send(()).expect("the reader waits");
+        over.recv().expect("the feed is revived");
+        assert!(!feed.docs().dead);
+    }
 
     #[test]
     fn queued_batches_keep_their_one_shot_parts() {
