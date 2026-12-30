@@ -42,6 +42,8 @@ pub struct Docs {
     pub bar: Entity<crate::props::Bar>,
     pub minibar: Entity<crate::minibar::MiniBar>,
     pub review: Entity<Review>,
+    /// The original shown, and its reports.
+    original: Option<(gpui::EntityId, gpui::Subscription)>,
     /// What the right column shows.
     pub side: Side,
     pub offer: Option<ely_ui::menu::Offer<ely_lok::menu::Offered>>,
@@ -155,7 +157,8 @@ impl Host for Docs {
     }
 
     fn search_from(&self, cx: &App) -> Option<ely_office::Spot> {
-        self.place(cx)
+        // Back returns to no place in the original.
+        self.displayed_view(cx).and_then(|_| self.place(cx))
     }
 
     fn search_left(&mut self, from: ely_office::Spot, cx: &mut Context<Self>) {
@@ -176,6 +179,7 @@ impl Host for Docs {
 
     fn tab_shown(&mut self, id: u64, cx: &mut Context<Self>) {
         self.follow_deletions(id, cx);
+        self.follow_front(cx);
     }
 }
 
@@ -319,6 +323,8 @@ impl Docs {
         .detach();
         cx.subscribe(&review, move |docs, _, error, cx| failed(docs, error, cx))
             .detach();
+        cx.observe(&review, |docs, _, cx| docs.follow_original(cx))
+            .detach();
         cx.subscribe(&navigator, move |docs, _, error, cx| {
             failed(docs, error, cx)
         })
@@ -343,6 +349,7 @@ impl Docs {
             bar,
             minibar,
             review,
+            original: None,
             side: Side::Props,
             offer: None,
             merge,
@@ -355,6 +362,24 @@ impl Docs {
             menu_state: MenuState::default(),
             recent_symbols: Vec::new(),
         }
+    }
+
+    /// Find searches the original while it shows, then the document.
+    fn follow_original(&mut self, cx: &mut Context<Self>) {
+        let original = self.review.read(cx).original_view();
+        let of = original.as_ref().map(Entity::entity_id);
+        if self.original.as_ref().map(|(of, _)| *of) == of {
+            return;
+        }
+        self.original = original.map(|view| {
+            let heard = cx.subscribe(&view, |docs, view, _: &ely_lok::Reported, cx| {
+                if let Some(id) = docs.core.active() {
+                    docs.found(id, &view, cx);
+                }
+            });
+            (view.entity_id(), heard)
+        });
+        self.follow_front(cx);
     }
 
     /// Shows `side` in the right column, opening it.

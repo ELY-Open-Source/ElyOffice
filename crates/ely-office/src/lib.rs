@@ -300,8 +300,8 @@ pub struct Core<H: Host> {
     pub queued_saves: Vec<(u64, Waiting<H>)>,
     /// The open find box.
     pub finder: Option<Finder>,
-    /// Closed finds' unanswered asks: tab, count then, asks.
-    pub find_left: Vec<(u64, u64, u64)>,
+    /// Closed finds' unanswered asks: view, count then, asks.
+    pub find_left: Vec<(gpui::EntityId, u64, u64)>,
     /// The tab menu asked for, while it shows.
     pub tab_offer: Option<ely_ui::menu::Offer<()>>,
     /// The start panel shows over open tabs.

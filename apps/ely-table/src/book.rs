@@ -317,7 +317,7 @@ impl Book {
                     }
                     Err(error) => book.engine_failed(&error.to_string(), cx),
                 }
-                book.place_match(id, &view, cx);
+                book.place_match(&view, cx);
                 cx.notify();
                 // The kernel may have moved again meanwhile.
                 book.reread(id, &view, cx);

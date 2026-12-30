@@ -1,10 +1,12 @@
 //! What a pre-filled find takes, and what a miss leaves.
 
 use ely_office::{FindNext, prelude::*};
-use gpui::{Focusable as _, TestAppContext};
+use gpui::{Entity, Focusable as _, TestAppContext};
 
+use super::{finder, total};
+use crate::docs::Docs;
 use crate::props::bar_tests::{frames, typed};
-use crate::tests::{settle, settled};
+use crate::tests::{settle, settled, type_into};
 
 #[test]
 fn a_closed_finds_words_never_steer_the_next_one() {
@@ -69,6 +71,53 @@ fn a_find_over_the_original_takes_its_words() {
         let finder = docs.read(app).core.finder.as_ref();
         finder.is_some_and(|finder| finder.query.read(app).text() == "alpha")
     });
+}
+
+/// Tracked words: the original has one alpha, the markup two.
+#[test]
+fn a_find_counts_and_steps_in_the_original_while_it_shows() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "alpha") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let review = crate::review::tests::panel(&mut cx, &docs);
+    cx.update(|app| docs.update(app, |docs, cx| docs.run_active("track.toggle", &[], cx)));
+    settled(&cx, &docs);
+    type_into(&mut cx, &docs, " alpha");
+    settled(&cx, &docs);
+    shown.update(|window, app| docs.update(app, |docs, cx| docs.open_find(false, window, cx)));
+    let query = finder(&cx, &docs, |finder| finder.query.clone());
+    cx.update(|app| query.update(app, |query, cx| query.set_text("alpha", cx)));
+    settle(&cx, |app| total(app, &docs) == Some(2));
+
+    let show = |cx: &mut TestAppContext, how: &str| {
+        cx.update(|app| review.update(app, |review, cx| review.show_as(how, cx)))
+    };
+    show(&mut cx, "original");
+    settle(&cx, |app| review.read(app).original_view().is_some());
+    settle(&cx, |app| total(app, &docs) == Some(1));
+    let original = cx.update(|app| review.read(app).original_view().expect("it shows"));
+    let own = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    let before = cx.update(|app| own.read(app).selection().to_vec());
+    cx.update(|app| docs.update(app, |docs, cx| docs.step(true, cx)));
+    settle(&cx, |app| original.read(app).selects_found());
+    settle(&cx, |app| finder_at(app, &docs) == Some(0));
+    assert_eq!(
+        cx.update(|app| own.read(app).selection().to_vec()),
+        before,
+        "the document behind stays"
+    );
+
+    show(&mut cx, "markup");
+    settle(&cx, |app| total(app, &docs) == Some(2));
+    assert!(cx.update(|app| review.read(app).original_view().is_none()));
+}
+
+fn finder_at(app: &gpui::App, docs: &Entity<Docs>) -> Option<usize> {
+    let finder = docs.read(app).core.finder.as_ref();
+    finder.and_then(|finder| finder.current)
 }
 
 #[test]

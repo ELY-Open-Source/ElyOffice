@@ -424,7 +424,7 @@ impl Deck {
                 if missed {
                     deck.force_reread(id, cx);
                 }
-                deck.place_match(id, &view, cx);
+                deck.place_match(&view, cx);
                 // The kernel may have moved again meanwhile.
                 deck.reread(id, &view, cx);
             },

@@ -62,6 +62,8 @@ pub type Request = (Asked, bool, Option<Spot>);
 pub struct Finder {
     /// The tab it searches.
     tab: u64,
+    /// The tab's own view, or the one in front.
+    view: Entity<LokView>,
     pub query: Entity<TextInput>,
     pub replace: Option<Entity<TextInput>>,
     pub options: FindOptions,
@@ -193,22 +195,12 @@ pub trait Finding: Host<Engine = crate::Lok> {
             }
             return;
         }
-        let seen = tab.view.read(cx).search().0;
-        let edited = tab.view.read(cx).edited();
-        let front = self.front_view(id, cx);
-        let shown = front.as_ref().unwrap_or(&tab.view).read(cx);
-        let has_selection = !shown.selection().is_empty();
+        let view = (self.front_view(id, cx)).unwrap_or_else(|| tab.view.clone());
+        let edited = view.read(cx).edited();
+        let has_selection = !view.read(cx).selection().is_empty();
         self.mark_found(Vec::new(), cx);
         self.set_aside();
-        // A closed find's late answers are void.
-        let left = &mut self.core_mut().find_left;
-        let dead = left
-            .iter()
-            .position(|(tab, ..)| *tab == id)
-            .map_or(0, |at| {
-                let (_, then, asks) = left.remove(at);
-                asks.saturating_sub(seen - then)
-            });
+        let (seen, pending) = self.take_up(&view, cx);
         let query = cx.new(|cx| TextInput::new(window, cx));
         let subscription = cx.subscribe(&query, |host, _, event, cx| match event {
             InputEvent::Changed => host.count_matches(cx),
@@ -224,6 +216,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
         window.focus(&query.focus_handle(cx), cx);
         self.core_mut().finder = Some(Finder {
             tab: id,
+            view,
             query,
             replace: replace_field,
             options: FindOptions::default(),
@@ -231,7 +224,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
             current: None,
             reached: None,
             seen,
-            pending: (0..dead).map(|_| (Asked::Step, false, None)).collect(),
+            pending,
             queued: VecDeque::new(),
             left: false,
             edited,
@@ -247,6 +240,48 @@ pub trait Finding: Host<Engine = crate::Lok> {
             self.prefill_selection(id, replace, cx);
         }
         cx.notify();
+    }
+
+    /// The view's count, and asks a closed find left there.
+    fn take_up(&mut self, view: &Entity<LokView>, cx: &App) -> (u64, VecDeque<Request>) {
+        let seen = view.read(cx).search().0;
+        let left = &mut self.core_mut().find_left;
+        let dead = left
+            .iter()
+            .position(|(of, ..)| *of == view.entity_id())
+            .map_or(0, |at| {
+                let (_, then, asks) = left.remove(at);
+                asks.saturating_sub(seen - then)
+            });
+        let pending = (0..dead).map(|_| (Asked::Step, false, None)).collect();
+        (seen, pending)
+    }
+
+    /// Counts anew once another view fronts the tab.
+    fn follow_front(&mut self, cx: &mut Context<Self>) {
+        let Some(finder) = self.here() else {
+            return;
+        };
+        let id = finder.tab;
+        let own = self.tab(id).map(|tab| tab.view.clone());
+        let Some(view) = self.front_view(id, cx).or(own) else {
+            return;
+        };
+        if finder.view == view {
+            return;
+        }
+        self.mark_found(Vec::new(), cx);
+        self.leave_asks();
+        let (seen, pending) = self.take_up(&view, cx);
+        let edited = view.read(cx).edited();
+        let finder = self.core_mut().finder.as_mut().expect("the finder is open");
+        finder.all.clear();
+        finder.queued.clear();
+        (finder.view, finder.seen, finder.pending) = (view, seen, pending);
+        (finder.current, finder.reached, finder.replacing) = (None, None, None);
+        (finder.edited, finder.checked, finder.history) = (edited, edited, None);
+        self.check_history(id, edited, false, cx);
+        self.count_matches(cx);
     }
 
     /// Reads the active selection off-thread to pre-fill an empty query.
@@ -303,9 +338,13 @@ pub trait Finding: Host<Engine = crate::Lok> {
 
     /// Checks the undo history in the background; moves mark stale.
     fn check_history(&mut self, id: u64, edited: u64, counted: bool, cx: &mut Context<Self>) {
+        let Some(view) = (self.core().finder.as_ref()).map(|finder| finder.view.entity_id()) else {
+            return;
+        };
+        let front = (self.front_view(id, cx)).map(|view| view.read(cx).read_at());
         self.read_in(
             id,
-            |worker, doc| worker.values(doc, ".uno:Undo"),
+            move |worker, doc| worker.values(front.as_ref().unwrap_or(doc), ".uno:Undo"),
             move |host, read, _, cx| {
                 let history = match read {
                     Ok(history) => history,
@@ -313,7 +352,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
                 };
                 let slug = Self::KIND.app.slug();
                 let open = host.core_mut().finder.as_mut();
-                let Some(finder) = open.filter(|finder| finder.tab == id) else {
+                let Some(finder) = open.filter(|finder| finder.view.entity_id() == view) else {
                     return;
                 };
                 // A check for older edits never overrides a newer one.
@@ -364,7 +403,13 @@ pub trait Finding: Host<Engine = crate::Lok> {
             finder.pending.push_back((asked, true, from));
         }
         let values: Vec<&str> = values.iter().map(String::as_str).collect();
-        self.run_active(id, &values, cx);
+        let active = self.core().active();
+        let Some(front) = active.and_then(|tab| self.front_view(tab, cx)) else {
+            return self.run_active(id, &values, cx);
+        };
+        if let Err(error) = front.update(cx, |view, _| view.run(id, &values)) {
+            self.find_failed(&error, cx);
+        }
     }
 
     fn find_failed(&self, error: &std::io::Error, cx: &mut Context<Self>) {
@@ -450,7 +495,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
             .core()
             .finder
             .as_ref()
-            .filter(|finder| finder.tab == id)
+            .filter(|finder| finder.view == *view)
         else {
             return;
         };
@@ -531,7 +576,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
         } else {
             std::mem::take(&mut finder.queued)
         };
-        self.place_match(id, view, cx);
+        self.place_match(view, cx);
         for forward in queued {
             self.step(forward, cx);
         }
@@ -541,8 +586,8 @@ pub trait Finding: Host<Engine = crate::Lok> {
     }
 
     /// Numbers the reached match while the selection is on it.
-    fn place_match(&mut self, id: u64, view: &Entity<LokView>, cx: &App) {
-        let Some(finder) = (self.core_mut().finder.as_mut()).filter(|finder| finder.tab == id)
+    fn place_match(&mut self, view: &Entity<LokView>, cx: &App) {
+        let Some(finder) = (self.core_mut().finder.as_mut()).filter(|finder| finder.view == *view)
         else {
             return;
         };
@@ -570,8 +615,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
             .core()
             .finder
             .as_ref()
-            .and_then(|finder| self.tab(finder.tab))
-            .map(|tab| tab.view.clone())
+            .map(|finder| finder.view.clone())
         else {
             return;
         };
@@ -582,21 +626,31 @@ pub trait Finding: Host<Engine = crate::Lok> {
         self.mark_found(Vec::new(), cx);
         self.set_aside();
         if let Some(tab) = self.active_tab() {
-            window.focus(&tab.view.read(cx).focus_handle().clone(), cx);
+            let view = (self.front_view(tab.id, cx)).unwrap_or_else(|| tab.view.clone());
+            window.focus(&view.read(cx).focus_handle().clone(), cx);
         }
         cx.notify();
     }
 
     /// Drops the finder; its unanswered asks stay counted.
     fn set_aside(&mut self) {
-        let Some(finder) = self.core_mut().finder.take() else {
+        self.leave_asks();
+        self.core_mut().finder = None;
+    }
+
+    /// Keeps the count of asks its view has not answered.
+    fn leave_asks(&mut self) {
+        let Some(finder) = &self.core().finder else {
             return;
         };
         // Counted from the last answer it took.
         if !finder.pending.is_empty() {
-            self.core_mut()
-                .find_left
-                .push((finder.tab, finder.seen, finder.pending.len() as u64));
+            let left = (
+                finder.view.entity_id(),
+                finder.seen,
+                finder.pending.len() as u64,
+            );
+            self.core_mut().find_left.push(left);
         }
     }
 
