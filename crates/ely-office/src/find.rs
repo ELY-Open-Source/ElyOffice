@@ -274,7 +274,9 @@ pub trait Finding: Host<Engine = crate::Lok> {
         self.leave_asks();
         let (seen, pending) = self.take_up(&view, cx);
         let edited = view.read(cx).edited();
-        let finder = self.core_mut().finder.as_mut().expect("the finder is open");
+        let Some(finder) = self.core_mut().finder.as_mut() else {
+            return;
+        };
         finder.all.clear();
         finder.queued.clear();
         (finder.view, finder.seen, finder.pending) = (view, seen, pending);
