@@ -1,0 +1,140 @@
+Writer: under LOK, a snapshot's own layout gives way to input
+
+A recovery snapshot of a DOCX first lays the whole document out, and that
+layout never asked for input: soon after a long file opened, its first
+snapshot held a key back for the length of the layout, 421 pages at once in
+the test, 5 to 10 seconds on a real file (Ely R31.12). SwLayAction can stop
+for input, as the idle layout does; CalcLayout now tells it to while a
+snapshot runs. A layout cut short stops the snapshot for good, whichever
+input cut it, so no filter exports half a layout: the DOCX, RTF and DOC
+filters check right after it. The pages laid out stay; the idle layout and
+the next snapshot go on from there. A user's save still lays out all of it.
+
+--- a/comphelper/source/misc/lok.cxx
++++ b/comphelper/source/misc/lok.cxx
+@@ -427,6 +427,10 @@
+     g_bSnapshotStopped = false;
+ }
+ 
++bool isSnapshot() { return g_bSnapshot; }
++
++void stopSnapshot() { g_bSnapshotStopped = g_bSnapshot; }
++
+ bool isSnapshotStopped() { return g_bSnapshotStopped; }
+ 
+ void checkSnapshot(const std::source_location& rWhere)
+--- a/include/comphelper/snapshot.hxx
++++ b/include/comphelper/snapshot.hxx
+@@ -17,6 +17,10 @@
+ {
+ /// A snapshot export runs; waiting input stops it.
+ COMPHELPER_DLLPUBLIC void setSnapshot(bool bSnapshot);
++/// Whether a snapshot export runs.
++COMPHELPER_DLLPUBLIC bool isSnapshot();
++/// Stops the running snapshot: its next check throws.
++COMPHELPER_DLLPUBLIC void stopSnapshot();
+ /// Whether the running snapshot gave way to input.
+ COMPHELPER_DLLPUBLIC bool isSnapshotStopped();
+ /// Throws if a snapshot runs and input waits.
+--- a/sw/source/core/view/viewsh.cxx
++++ b/sw/source/core/view/viewsh.cxx
+@@ -78,6 +78,7 @@
+ #include <svx/sdrpagewindow.hxx>
+ #include <svx/svdpagv.hxx>
+ #include <comphelper/lok.hxx>
++#include <comphelper/snapshot.hxx>
+ #include <sfx2/lokhelper.hxx>
+ #include <tools/UnitConversion.hxx>
+ 
+@@ -1239,7 +1240,11 @@
+         ::StartProgress( STR_STATSTR_REFORMAT, 0, nEndPage, GetDoc()->GetDocShell() );
+     }
+ 
++    // Ely: a snapshot's layout gives way to input.
++    const VclInputFlags nInput = comphelper::LibreOfficeKit::isSnapshot()
++        ? VCL_INPUT_ANY & VclInputFlags(~VclInputFlags::TIMER) : VclInputFlags::NONE;
+     SwLayAction aAction( GetLayout(), Imp() );
++    aAction.SetInputType( nInput );
+     aAction.SetPaint( false );
+     aAction.SetStatBar( true );
+     aAction.SetCalcLayout( true );
+@@ -1250,9 +1255,10 @@
+ 
+     //the SetNewFieldLst() on the Doc was cut off and must be fetched again
+     //(see flowfrm.cxx, txtfld.cxx)
+-    if ( aAction.IsExpFields() )
++    if ( aAction.IsExpFields() && !aAction.IsInterrupt() )
+     {
+         aAction.Reset();
++        aAction.SetInputType( nInput );
+         aAction.SetPaint( false );
+         aAction.SetStatBar( true );
+         aAction.SetReschedule( true );
+@@ -1263,6 +1269,10 @@
+         aAction.Action(GetOut());
+     }
+ 
++    // Ely: half a layout is never exported.
++    if ( aAction.IsInterrupt() )
++        comphelper::LibreOfficeKit::stopSnapshot();
++
+     if ( VisArea().HasArea() )
+         InvalidateWindows( VisArea() );
+     if ( bEndProgress )
+--- a/sw/source/filter/ww8/docxexportfilter.cxx
++++ b/sw/source/filter/ww8/docxexportfilter.cxx
+@@ -29,6 +29,7 @@
+ #include <viewsh.hxx>
+ 
+ #include <comphelper/scopeguard.hxx>
++#include <comphelper/snapshot.hxx>
+ #include <unotools/mediadescriptor.hxx>
+ 
+ #include <wrtsh.hxx>
+@@ -59,6 +60,8 @@
+     SwViewShell* pViewShell = pDoc->getIDocumentLayoutAccess().GetCurrentViewShell();
+     if (pViewShell != nullptr)
+         pViewShell->CalcLayout();
++    // Ely: a layout cut short exports nothing.
++    comphelper::LibreOfficeKit::checkSnapshot();
+ 
+     // if we have an active postit window, update the document model
+     if (pViewShell &&
+--- a/sw/source/filter/ww8/rtfexportfilter.cxx
++++ b/sw/source/filter/ww8/rtfexportfilter.cxx
+@@ -20,6 +20,7 @@
+ #include "rtfexportfilter.hxx"
+ #include "rtfexport.hxx"
+ 
++#include <comphelper/snapshot.hxx>
+ #include <docsh.hxx>
+ #include <IDocumentLayoutAccess.hxx>
+ #include <unotxdoc.hxx>
+@@ -64,6 +65,8 @@
+     SwViewShell* pViewShell = pDoc->getIDocumentLayoutAccess().GetCurrentViewShell();
+     if (pViewShell != nullptr)
+         pViewShell->CalcLayout();
++    // Ely: a layout cut short exports nothing.
++    comphelper::LibreOfficeKit::checkSnapshot();
+ 
+     // get SwPaM*
+     // we get SwPaM for the entire document; copy&paste is handled internally, not via UNO
+--- a/sw/source/filter/ww8/wrtww8.cxx
++++ b/sw/source/filter/ww8/wrtww8.cxx
+@@ -94,6 +94,7 @@
+ #include <comphelper/sequenceashashmap.hxx>
+ #include <comphelper/processfactory.hxx>
+ #include <comphelper/scopeguard.hxx>
++#include <comphelper/snapshot.hxx>
+ #include "writerhelper.hxx"
+ #include "writerwordglue.hxx"
+ #include "ww8attributeoutput.hxx"
+@@ -3907,6 +3908,8 @@
+     SwViewShell* pViewShell = m_pDoc->getIDocumentLayoutAccess().GetCurrentViewShell();
+     if( pViewShell != nullptr )
+         pViewShell->CalcLayout();
++    // Ely: a layout cut short exports nothing.
++    comphelper::LibreOfficeKit::checkSnapshot();
+ 
+     SwNodeOffset nMaxNode = m_pDoc->GetNodes().Count();
+     ::StartProgress( STR_STATSTR_W4WWRITE, 0, sal_Int32(nMaxNode), m_pDoc->GetDocShell() );

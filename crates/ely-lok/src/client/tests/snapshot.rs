@@ -507,6 +507,30 @@ fn a_stopped_writer_snapshot_keeps_the_document_and_its_changes() {
     assert!(again.contains("Typed"), "the point holds the edit");
 }
 
+#[test]
+fn a_snapshot_gives_way_while_it_lays_the_document_out() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let text = dir.path().join("long.fodt");
+    write(&text, &big_text(60));
+    let mut worker = Worker::spawn_dev(&install, &dir.path().join("profile")).expect("the worker");
+    let doc = worker.load(&crate::file_url(&text)).expect("loads");
+    let point = |name: &str| crate::file_url(&dir.path().join(name));
+    // Check 1 precedes the export; its layout asks next.
+    let error = doc
+        .snapshot_probed(&mut worker, &point("stopped.docx"), "docx", 2)
+        .expect_err("the second check stops it");
+    assert_eq!(error.kind(), ErrorKind::Interrupted, "{error}");
+    let partly = doc.pages(&mut worker).expect("the pages").len();
+    doc.snapshot(&mut worker, &point("whole.docx"), "docx")
+        .expect("the next snapshot");
+    let whole = doc.pages(&mut worker).expect("the pages").len();
+    assert!(whole > 300, "{whole} pages are too few to tell");
+    assert!(partly * 2 < whole, "{partly} of {whole} pages came first");
+}
+
 /// About half of each export's input checks (1469, 1706, 409).
 const WRITER_CHECK: u64 = 700;
 const CALC_CHECK: u64 = 850;
