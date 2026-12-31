@@ -5876,10 +5876,17 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 现象（2026-12-31，Mac arm64，995d19012，真内核）：`escape_from_a_picture_after_a_save_lets_the_next_in` 单独跑 24 次全败，四个一起跑 24 次败 14；两台 Linux 各 12 次全过。0294 那次整套在满载下过了
   - 根因（内核里临时加日志核出）：丢图的那次，日志里先是 `insert sel=20 curshell=SwGrfShell`，后才是 `escape`。收键当场处理，但 Writer 的 Escape 等命令标着 `Asynchron`，`AcceleratorExecute` 派发时没要求同步，又排成用户事件；Mac 上下一条请求经 GCD 进来，可能先跑。旧图还选中，插入便走替换，撤销里仍记作插入
   - 0.1.23 有没有：读代码应当也有，没有在它上面跑
-  - 改法：内核补丁 0296，快捷键派发时带 `SynchronMode`，按键返回时命令已做完
+  - 改法（现状）：内核补丁 0296，只有 `.uno:Escape`、且收到按键的文档不在就地编辑时，派发带 `SynchronMode`；其余快捷键照旧
   - 实测（2026-12-31，Mac arm64，235e98ba5，正式脚本编的 0296 内核）：`escape_from_a_picture_after_a_save` 与 `pictures_dropped_in_turn` 单独、四个一起各跑 40 次，160 次全过；两种 Mac 内核都编成
   - 第 1 轮（235e98ba5）没过：同步了所有快捷键，`.uno:EditDoc` 这类会重载视图的命令会在 Writer 的按键处理里换掉自己的视图，返回后仍访问旧视图（读源码得出，未实测崩溃）。改为只同步 `.uno:Escape`，其余照旧；上面 160 次是旧版的结果，要重跑
   - 完成标准：上述测试在 Mac 上单独与并行各连跑 40 次全过；五处重编 0296 后整套过；过审
+  - 第 2 轮（1865336fc）没过：就地编辑的内嵌 Writer 按 Escape 会同步关掉自己的框。该版在 Mac arm64 上插图测试 160 次全过。问过 advisor：排除就地编辑的文档，判断放在 `SfxViewShell::ExecKey_Impl`
+  - 实测（2026-12-31，`ely-arm`，0295 内核）：FODS、FODP、FODT 里的内嵌 Writer，双击或选中后回车，再键入与按 Escape，键都没进内嵌文档，引擎不崩；这条路在 Ely 里没有走到，不能证明走不到
+  - 已知边界，不是回归：就地编辑时的 Escape 与其余标 `Asynchron` 的快捷键，在 Mac 上仍可能被下一条请求抢先
+- [ ] R31.103 按 `Ctrl+Shift+M`（编辑模式）或 `Ctrl+Alt+E`（扩展管理器）引擎即崩溃（做 R31.102 时查出，挡 0.1.24）
+  - 实测（2026-12-31，`ely-arm`，0295 内核）：文字、表格、演示的 486 个默认快捷键各在新打开的文件里按一次，只有这两个段错误：前者只在文字文档，后者三种都崩。0.1.23 没有实跑；没有核应用界面会不会先截住这两个键
+  - 改法：worker 与关闭框的键一样拒收，报错不崩；测试 `the_kernels_close_and_crash_keys_are_refused`
+  - 完成标准：测试改前败、改后过；486 个快捷键重跑一遍不崩；过审
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：照 `docs/standing.md` 发布条前置核本节的冻结清单。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.24 的两份

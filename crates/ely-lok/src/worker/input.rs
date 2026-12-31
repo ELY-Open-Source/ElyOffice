@@ -101,6 +101,8 @@ pub(super) fn painted(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
 
 /// The kernel's accelerators that close its frame or quit.
 const CLOSING: [i64; 3] = [534, 771, 528];
+/// Edit Mode and the Extension Manager crash the kernel here.
+const CRASHING: [i64; 2] = [0x320c, 0x6204];
 
 /// A key press and release (LOK-06).
 pub(super) fn key(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
@@ -109,6 +111,11 @@ pub(super) fn key(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     if key_code & 0x2000 != 0 && CLOSING.contains(&(key_code & 0x0fff)) {
         return Err(io::Error::other(format!(
             "key {key_code} closes the kernel's frame"
+        )));
+    }
+    if CRASHING.contains(&key_code) {
+        return Err(io::Error::other(format!(
+            "key {key_code} would crash the kernel"
         )));
     }
     // Return opens a selected formula in the app (#270).

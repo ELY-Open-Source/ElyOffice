@@ -126,7 +126,7 @@ fn keys_carry_chars_and_modifiers() {
 }
 
 #[test]
-fn the_kernels_close_keys_are_refused() {
+fn the_kernels_close_and_crash_keys_are_refused() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");
         return;
@@ -137,6 +137,14 @@ fn the_kernels_close_keys_are_refused() {
         let refused = worker.post_key(&doc, 0, MOD1 | key).expect_err("refused");
         assert!(
             refused.to_string().contains("closes the kernel's frame"),
+            "{refused}"
+        );
+    }
+    // Mod1+Shift+M reloads the view; Mod1+Mod2+E wants a window.
+    for key in [0x320c, 0x6204] {
+        let refused = worker.post_key(&doc, 0, key).expect_err("refused");
+        assert!(
+            refused.to_string().contains("would crash the kernel"),
             "{refused}"
         );
     }

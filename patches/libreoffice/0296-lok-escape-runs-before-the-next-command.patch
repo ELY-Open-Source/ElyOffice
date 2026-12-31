@@ -5,11 +5,60 @@ marked Asynchron, as Writer's Escape is, was still put off to a user event.
 On macOS the next request may come first: Escape was meant to let go of a
 picture, .uno:InsertGraphic came while it was still selected, and the new
 picture took the place of the old one (Ely R31.102). .uno:Escape is now
-dispatched with SynchronMode. Other shortcuts stay as they were: some, as
-.uno:EditDoc, may replace the view whose key handler is still running.
+dispatched with SynchronMode, but not in a document edited in place, where
+it closes the view whose key handler is still running. Other shortcuts stay
+as they were: some, as .uno:EditDoc, may replace that view.
 
+--- a/include/svtools/acceleratorexecute.hxx
++++ b/include/svtools/acceleratorexecute.hxx
+@@ -157,8 +157,9 @@
+                     Attention: This state does not mean the success state
+                     of the corresponding execute. Because it's done asynchronously!
+          */
+-        bool execute(const vcl::KeyCode&       aKey);
+-        bool execute(const css::awt::KeyEvent& aKey);
++        /// Ely: bEscapeNow runs .uno:Escape before this returns.
++        bool execute(const vcl::KeyCode&       aKey, bool bEscapeNow = false);
++        bool execute(const css::awt::KeyEvent& aKey, bool bEscapeNow = false);
+ 
+         /** search the command for the given key event.
+         *
+--- a/sfx2/source/view/viewsh.cxx
++++ b/sfx2/source/view/viewsh.cxx
+@@ -3252,7 +3252,9 @@
+             pImpl->m_xAccExec->lok_setModuleConfig(acceleratorConfs[key]);
+     }
+ 
+-    return pImpl->m_xAccExec->execute(aKey.GetKeyCode());
++    // Ely: in place, Escape closes the key's own view.
++    const SfxObjectShell* pDoc = GetObjectShell();
++    return pImpl->m_xAccExec->execute(aKey.GetKeyCode(), pDoc && !pDoc->IsInPlaceActive());
+ }
+ 
+ void SfxViewShell::setLibreOfficeKitViewCallback(SfxLokCallbackInterface* pCallback)
 --- a/svtools/source/misc/acceleratorexecute.cxx
 +++ b/svtools/source/misc/acceleratorexecute.cxx
+@@ -168,14 +168,14 @@
+ }
+ 
+ 
+-bool AcceleratorExecute::execute(const vcl::KeyCode& aVCLKey)
++bool AcceleratorExecute::execute(const vcl::KeyCode& aVCLKey, bool bEscapeNow)
+ {
+     css::awt::KeyEvent aAWTKey = AcceleratorExecute::st_VCLKey2AWTKey(aVCLKey);
+-    return execute(aAWTKey);
+-}
+-
+-
+-bool AcceleratorExecute::execute(const css::awt::KeyEvent& aAWTKey)
++    return execute(aAWTKey, bEscapeNow);
++}
++
++
++bool AcceleratorExecute::execute(const css::awt::KeyEvent& aAWTKey, bool bEscapeNow)
+ {
+     OUString sCommand = impl_ts_findCommand(aAWTKey);
+ 
 @@ -211,7 +211,16 @@
          if (vcl::lok::isUnipoll())
          { // tdf#130382 - all synchronous really.
@@ -17,7 +66,7 @@ dispatched with SynchronMode. Other shortcuts stay as they were: some, as
 -                xDispatch->dispatch (aURL, css::uno::Sequence< css::beans::PropertyValue >());
 +                css::uno::Sequence<css::beans::PropertyValue> aArgs;
 +                // Ely: others may replace the view the key is in.
-+                if (sCommand == ".uno:Escape")
++                if (bEscapeNow && sCommand == ".uno:Escape")
 +                {
 +                    css::beans::PropertyValue aSync;
 +                    aSync.Name = "SynchronMode";
