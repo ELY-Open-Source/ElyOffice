@@ -48,8 +48,16 @@ fi
 env -u CARGO_TARGET_DIR make -C "$src" $flags ${compiler[@]+"${compiler[@]}"} -j"$jobs" install # Git's Rust uses its target/
 # Without gettext nothing reads it; still it names the build.
 helper=$out/libexec/git-core/git-sh-i18n
-sed "s|TEXTDOMAINDIR=\"$out/share/locale\"|TEXTDOMAINDIR=|" "$helper" >"$helper.new"
-cat "$helper.new" >"$helper" && rm "$helper.new"
-python3 "$root/scripts/blank-home.py" "$out"
+python3 - "$helper" "$out/share/locale" <<'PY'
+import sys
+path, folder = sys.argv[1:]
+text = open(path, encoding="utf-8").read()
+line = f'TEXTDOMAINDIR="{folder}"\n'
+if text.count(line) != 1:
+    sys.exit(f"build-git.sh: {path} sets its folder otherwise")
+with open(path, "w", encoding="utf-8") as f:
+    f.write(text.replace(line, "TEXTDOMAINDIR=\n"))
+PY
+python3 "$root/scripts/no-home.py" --blank "$out"
 echo "$record" >"$out.flags"
 "$out/bin/git" --version

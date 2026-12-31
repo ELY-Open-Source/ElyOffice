@@ -245,7 +245,7 @@ if [ "$(uname)" = Darwin ]; then
   "$root/scripts/inert-lo.sh" "$src/instdir/LibreOffice.app"
 fi
 case $(uname) in
-  Darwin | Linux) python3 "$root/scripts/blank-home.py" "$kernel" ;;
+  Darwin | Linux) python3 "$root/scripts/no-home.py" --blank "$kernel" ;;
 esac
 # The id the engine and the app agree on.
 "$root/scripts/kernel-id.sh" "$kernel" "$id"

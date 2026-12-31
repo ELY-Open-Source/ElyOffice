@@ -87,6 +87,7 @@ fn main() {
         crypto.display()
     );
     println!("cargo:rustc-link-arg-bin={bin}={}", crypto.display());
+    println!("cargo:rerun-if-changed={}", crypto.display());
     if windows {
         for lib in ["crypt32.lib", "ws2_32.lib", "advapi32.lib", "user32.lib"] {
             println!("cargo:rustc-link-arg-bin={bin}={lib}");
