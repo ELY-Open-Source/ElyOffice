@@ -7,3 +7,4 @@ minimumReleaseAgeExclude:
   - wrangler@4.149.0
 overrides:
   undici: 7.30.2
+  ws: 8.23.4

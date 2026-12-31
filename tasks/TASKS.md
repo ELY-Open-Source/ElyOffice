@@ -5113,6 +5113,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 两种 Mac 内核已编（arm64 5b8d35a0、Intel 5929cdff，share-check 过），整套在跑。`ely-windows` 的内核编后补丁又改过一行注释，核对不过，已换成现在的补丁重编，整套随后跑
   - 完成标准：`ely-windows`、`ely-linux`、`ely-arm` 与两种 Mac 的新内核上，`ely-lok` 整套 0 败，含上面那条与 R31.83 的两条；过审
   - 教训：0293 在 Linux 两种机器上过了就勾了 R31.83。以后改内核补丁的条目，`ely-windows` 上 `ely-lok` 整套过了才勾
+- [ ] R31.93 Dependabot 警报 26 至 29（high，2026-12-30T23:17Z）：`ws` 低于 8.23.2、`js-yaml` 低于 4.3.3，可被特制数据拖垮。只在 `site/pnpm-lock.yaml`（开发依赖）与 `site/video/update-0.1.5/package-lock.json`，不进安装包、官网
+  - 改法（2026-12-31）：`ws` 到 8.23.4、`js-yaml` 到 4.3.3；`miniflare` 把 `ws` 锁死，照 `undici` 的做法在 `site/pnpm-workspace.yaml` 加覆盖；`pnpm audit` 另报的 `semver` 一并升。网站构建、25 条单测、64 条端到端测试过（有两三条本来就时过时不过，用旧依赖也一样，见 R31.25）。待审
+  - 完成标准：四条警报关闭；过审
 - [ ] R31.88 新议题 #308（Trsitamskull，2026-12-30T05:46Z，功能请求）：ElyDoc 右键图片另存为文件
   - 尚未接受的提议，不挡 0.1.24；对照 PRD 后定进哪一批
 - [x] R31.21 接 R30.92：Linux 没设“文档”目录时，新文档不能保存、导出
@@ -5130,6 +5133,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试 `only_an_unregistered_engine_starts_once_more`（Linux、macOS；替身程序头几次按写好的退出码结束，其后真的起来）：一次后可用且旧的停止句柄仍管用，两次即报错，别的退出码不重起，已停的不重起。改前败。真的 -1 在 Mac 上造不出来，那一步只有读代码核
   - 第 1 轮审查打回两处（2026-12-30），已改：退出码只在进程已收掉、停止句柄已标记之后才取；旧读取线程退出之后才让事件句柄复活，免得它晚一步把新引擎的标死，最终起不来时事件句柄一律报已停。新测试 `a_late_reader_leaves_the_next_engine_its_feed`，去掉等待即败；上面那条加核事先取走的事件句柄能读到真文档、反复核对不再多起。第 2 轮审查 PASS（2026-12-30，e31c2611）。待 Mac 编过并跑过那条测试
 - [ ] R31.25 不稳的测试：ElyTable `a_windows_print_shows_its_pages_then_prints` 败过两次，原因未定；`tiled_image_page_matches_whole_render_and_reuses_decoded_image` 的计时断言在 Mac 忙时败过（尾块 65 毫秒，限 50）
+  - 网站端到端测试也不稳（2026-12-31，本机）：`the lamp turns the page dark in a wave` 与 `film.spec.ts`、`tour.spec.ts` 各一条，抓动画途中的颜色或位置时差一帧。依赖升级前 4 次败 2 次，升级后 5 次败 3 次，同一类
   - 另有一条太慢：`a_new_chart_lands_beside_its_data` 一条占 8 到 11 分钟（数据在表格最后几格时内核慢），0.1.23 之前就如此；查慢在哪一步
   - ElyDoc 的 `a_formula_too_deep_to_lay_out_comes_back_in_its_box` 在 `ely-linux`（1d0c7528）整套里败过一次：公式框要等内核答复才开，测试只跑空本进程的任务就断言。改为等框打开，审查第 1 轮 PASS（2026-12-30，162d1863）。同类的还有 `navigator_filter_enter_jumps_to_first_matching_heading`（162d1863 整套里败一次）：内核还没报光标就跳，没有可记的位置；改为先等光标，审查第 1 轮 PASS（287714bc），`ely-linux` 上 ElyDoc 364 过；公式那条加负载连跑 10 次全过
   - 公式框、导航栏两处随 bc06cd5e 推送（2026-12-30），CI 运行 52705270486 三系统全绿
