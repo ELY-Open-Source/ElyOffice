@@ -5112,9 +5112,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - `ely-arm`（内核 8ea5ab4a，share-check 过，2026-12-30）：`ely-lok` 932、ElyDoc 365、ElyShow 314、ElyTable 209、`ely-ui` 186、`ely-platform` 158、`ely-office` 100 过，0 败；公式那条与 R31.83 的两条都在内
   - 两种 Mac 内核已编（arm64 5b8d35a0、Intel 5929cdff，share-check 过），整套在跑。`ely-windows` 的内核编后补丁又改过一行注释，核对不过，已换成现在的补丁重编，整套随后跑：内核重编过（2026-12-31T00:04:20Z，c7c810a5，share-check 过），整套在跑
     - 第一遍 ElyDoc 361 过 2 败：`a_point_owed_a_minute_no_longer_gives_way`、`a_snapshot_stopped_by_input_stays_owed_and_unshown`，都是等满 60 秒；日志里 400 页文档存一次恢复点花了 101 秒与 91 秒（处理器时间 67、61 秒），内容无误。当时同一宿主上的 `ely-linux` 也在跑整套，推断是抢处理器。同一次的第二遍 363 过 0 败。待机器空闲时重跑 ElyDoc 整套，过了才算
-    - `ely-windows` 达标（1cfec0e9，2026-12-31T01:47:03Z）：第二遍跑完全部测试包，0 败，`ely-lok` 937、ElyShow 313、ElyTable 206 过，公式那条（旧补丁上必败）与两条插图都在内；机器空闲时 ElyDoc 整套连跑两遍，都是 363 过 0 败（02:18:34Z），那两条超时确是抢处理器。整套脚本首遍败后没走到 vendor 的测试，另补
+    - `ely-windows` 达标（1cfec0e9，2026-12-31T01:47:03Z）：第二遍跑完全部测试包，0 败，`ely-lok` 937、ElyShow 313、ElyTable 206 过，公式那条（旧补丁上必败）与两条插图都在内；机器空闲时 ElyDoc 整套连跑两遍，都是 363 过 0 败（02:18:34Z），那两条超时确是抢处理器。整套脚本首遍败后没走到 vendor 的测试，补跑退出 0
   - `ely-linux` 同样换过（内核 9bd95c91，share-check 过）：整份 `scripts/release-tests.sh` 退出 0（e31c2611），`ely-lok` 933、ElyDoc 365 过，0 败，三条都在内
-  - Mac arm64（内核 5b8d35a0，4e6224a2，2026-12-31T00:33:07Z）：整份 `scripts/release-tests.sh` 退出 0，5196 过 0 败 10 忽略，三条都在内；Intel 那套接着在跑
+  - Mac arm64（内核 5b8d35a0，4e6224a2，2026-12-31T00:33:07Z）：整份 `scripts/release-tests.sh` 退出 0，5196 过 0 败 10 忽略，三条都在内
+  - Mac Intel（内核 5929cdff，4e6224a2，2026-12-31T02:24:40Z）达标：第一遍 ElyDoc 363 过 1 败（同样是 `a_point_owed_a_minute_no_longer_gives_way` 等满 60 秒，存恢复点 64 秒里处理器只用了 12 秒，那台负载两百多），第二遍跑完全部测试包 3875 过 0 败 10 忽略，ElyDoc 364 过，三条都在内
+  - `ely-arm` 上先前只跑了主要的几个包，不算整套，整份 `scripts/release-tests.sh` 补跑中
   - 完成标准：`ely-windows`、`ely-linux`、`ely-arm` 与两种 Mac 的新内核上，`ely-lok` 整套 0 败，含上面那条与 R31.83 的两条；过审
   - 教训：0293 在 Linux 两种机器上过了就勾了 R31.83。以后改内核补丁的条目，`ely-windows` 上 `ely-lok` 整套过了才勾
 - [x] R31.93 Dependabot 警报 26 至 29（high，2026-12-30T23:17Z）：`ws` 低于 8.23.2、`js-yaml` 低于 4.3.3，可被特制数据拖垮。只在 `site/pnpm-lock.yaml`（开发依赖）与 `site/video/update-0.1.5/package-lock.json`，不进安装包、官网
@@ -5132,7 +5134,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 一、Rust（2026-12-31 已改）：发布构建都经 `scripts/release-build.sh`，把检出与 Cargo 的文件夹换成固定名；写死在程序里的开发期后备路径，发布档改为从程序自己的位置找。`scripts/no-home.py` 在打包时核 Ely 自己的程序，有即不出包。`ely-arm` 上 ElyDoc 由 2172 处到 0，ElyDoc、ElyTree 打成的目录过检，打包与未打包的 ElyDoc 都能启动
     - 第 1 轮审查打回四处，已改：发布档只认真的源码检出，装好的应用不去安装目录外找引擎；登录启动项也核；中文、重音与 `/root` 的路径查得出；路径里的引号不再弄坏构建
     - 第 2 轮打回两处（生僻字与表情符号、冒号结尾的目录）。根因（问过 advisor）：两个脚本各自拼路径，拼得不一致就既换不掉也查不出，而且不报错。已改：要藏哪些文件夹只在 `scripts/no-home.py` 一处定，经链接的用户文件夹连真实路径一起藏；相对路径、控制字符、非 UTF-8 的直接拒绝。测试改用真的 cargo 编小程序来核，去掉“真实路径”即败
-    - 第 3 轮审查 PASS（2026-12-31，20483f48）。非阻断：链接的真实路径含控制字符时不提前拒绝，没有发现因此放过的情形。Windows 与 macOS 的真实发布构建与 rustc 原有选项待试
+    - 第 3 轮审查 PASS（2026-12-31，20483f48）。非阻断：链接的真实路径含控制字符时不提前拒绝，没有发现因此放过的情形。Windows 与 macOS 的真实发布构建待试
+    - 实核 rustc 的命令行（b5ebe123，2026-12-31）：`ely-windows` 上 `crt-static`、`/Brepro` 与三条路径替换同在，Mac arm64 上 `no_fixup_chains` 与三条同在；两边的登录启动项都过检。ElyDoc、ElyPDF 整个打包在试
   - 二、引擎（未做）：在用户文件夹之外的固定路径重编内核、Git、MuPDF 与 OpenSSL，不改编译选项；`ely-windows` 的树本就在 `C:\ely`。R31.92 各平台跑完再动，编后重跑整套，检查放开到整个包
 - [ ] R31.23 接 R30.104：`tests/scripts/records.py` 查不出以批次命名的记录里“已勾选而末轮未过”的条目
   - 不排期（lead 2026-12-30 照用户 2026-12-29 的委托定）：实测 176 份批次记录，首行多不是结论，做这项检查要先逐份考证约 282 份旧记录；R31-i 起审查结论直接写进本表，不再有新的批次记录，做了也拦不到以后的事。只是流程文字，不挡发布；现有检查一项没有放宽
