@@ -411,34 +411,58 @@ fn a_copied_cell_pastes_into_an_open_cell_without_a_break() {
         html: "<table><tr><td>out</td></tr></table>".into(),
         text: "out\r\n".into(),
     };
+    let empty = |text: &str| Clip::Html {
+        html: "<table><tr><td></td></tr></table>".into(),
+        text: text.into(),
+    };
     for (cell, clip, want) in [
         ("C1", clip.clone(), "x6"),
         ("C2", Clip::Text("plain".into()), "xplain"),
         ("C3", outside, "xout"),
         ("C4", block, "x2 6\n7 "),
-        ("C5", Clip::Text("p\tq\nr".into()), "xp q\nr"),
+        ("C5", Clip::Text("p\tq\n8".into()), "xp q\n8"),
+        ("C6", empty("\r\n"), "x"),
+        ("C7", empty("\n"), "x"),
     ] {
+        let blank = want == "x";
+        if blank {
+            // A paste that sends nothing keeps the held copy.
+            worker
+                .copied_as(&to, Some("held".into()))
+                .expect("it marks");
+        }
         worker.run(&to, "cell.goto", &[cell]).expect("the cell");
         worker.post_key(&to, 'x' as u32, 535).expect("x types");
         paste_clip(&mut worker, &to, clip).expect("it pastes in the edit");
+        if blank {
+            let held = worker.copy_mark(&to).expect("the mark reads");
+            assert_eq!(held, Some("held"), "{cell}");
+        }
         worker.post_key(&to, 0, 1280).expect("Enter enters");
         // The kernel may capitalize a first letter.
-        let text = text_at(&mut worker, &to, cell).to_lowercase();
-        assert_eq!(text, want, "{cell}");
+        let text = text_at(&mut worker, &to, cell);
+        assert_eq!(text.replacen('X', "x", 1), want, "{cell}");
     }
     // Outside an edit the cell comes with its format.
     worker.run(&to, "cell.goto", &["D1"]).expect("the cell");
+    let plain = weights(&mut worker, &to, dir.path());
     let bold = Clip::Html {
         html: "<table><tr><td><b>6</b></td></tr></table>".into(),
         text: "6".into(),
     };
     paste_clip(&mut worker, &to, bold).expect("it pastes");
     assert_eq!(text_at(&mut worker, &to, "D1"), "6");
-    let out = dir.path().join("out.fods");
-    to.save_as(&mut worker, &crate::file_url(&out), "fods")
+    let bold = weights(&mut worker, &to, dir.path());
+    assert!(bold > plain, "the format comes: {plain} then {bold}");
+}
+
+/// How often the saved book says bold.
+fn weights(worker: &mut Worker, doc: &Doc, dir: &std::path::Path) -> usize {
+    let out = dir.join("out.fods");
+    doc.save_as(worker, &crate::file_url(&out), "fods")
         .expect("saves");
     let xml = std::fs::read_to_string(&out).expect("the save reads");
-    assert!(xml.contains("fo:font-weight=\"bold\""), "the format comes");
+    xml.matches("fo:font-weight=\"bold\"").count()
 }
 
 /// `cell`'s text on the book's sheet.

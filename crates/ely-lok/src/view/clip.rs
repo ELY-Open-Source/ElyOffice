@@ -145,9 +145,12 @@ pub(super) fn paste_clip(worker: &mut Worker, doc: &Doc, clip: Clip) -> io::Resu
         Clip::Html { text, .. } | Clip::Pictured { text, .. }
             if !text.is_empty() && in_cell(worker, doc)? =>
         {
-            // Each copied row ends in a break, the last too.
-            let rows = text.strip_suffix('\n').unwrap_or(&text);
-            Clip::Text(untabbed(rows.strip_suffix('\r').unwrap_or(rows)))
+            let text = cell_text(&text);
+            if text.is_empty() {
+                log::info!("lok: the copied cells hold no text to paste");
+                return Ok(());
+            }
+            Clip::Text(text)
         }
         Clip::Text(text) if text.contains('\t') && in_cell(worker, doc)? => {
             Clip::Text(untabbed(&text))
@@ -156,6 +159,14 @@ pub(super) fn paste_clip(worker: &mut Worker, doc: &Doc, clip: Clip) -> io::Resu
     };
     let (mime, data) = flavor_of(clip);
     worker.paste(doc, mime, &data)
+}
+
+/// Copied rows as text, without the last break.
+fn cell_text(text: &str) -> String {
+    let rows = text
+        .strip_suffix("\r\n")
+        .or_else(|| text.strip_suffix('\n'));
+    untabbed(rows.unwrap_or(text))
 }
 
 /// The kernel keeps tabs between lines as U+0001.
@@ -183,5 +194,23 @@ impl super::LokView {
     /// Pastes the clipboard's text alone.
     pub fn paste_text(&mut self) {
         self.send(super::input::Input::PasteText);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn copied_rows_lose_one_last_break() {
+        for (text, want) in [
+            ("out\r\n", "out"),
+            ("out\n", "out"),
+            ("out\r", "out\r"),
+            ("out\n\n", "out\n"),
+            ("a\tb\nc\t\n", "a b\nc "),
+            ("\r\n", ""),
+            ("\n", ""),
+        ] {
+            assert_eq!(super::cell_text(text), want, "{text:?}");
+        }
     }
 }
