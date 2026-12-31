@@ -1,19 +1,23 @@
-LOK: a workbook that recommends read-only opens without asking
+LOK: a question about opening read-only no longer waits for an answer
 
-After an Excel file whose fileSharing recommends read-only, or holds a
-password to modify, sfx2 sends LoadReadOnlyRequest: open it read-only? The
-kit's handler passed that on to the desktop's own dialog, which no one in
-Ely can answer, so the load never returned and the whole engine stood still
-(Ely R31.100). It now answers no: a recommendation leaves the file open to
-edit. A password to modify still makes it read-only, as SetReadOnly runs
-before the question.
+When sfx2 asks whether to open an Excel workbook read-only
+(LoadReadOnlyRequest), or VCL whether to do so for a document whose embedded
+font allows no editing (FontsDisallowEditingRequest), the kit's handler
+passed that on to the desktop's own dialog, which no one in Ely can answer,
+so the load never returned and the whole engine stood still (Ely R31.100).
+It now answers no to both: a recommendation leaves the file open to edit,
+and the font is dropped, its text shown in another. A password to modify
+still makes it read-only, as SetReadOnly runs before the question.
 
 --- a/desktop/source/lib/lokinteractionhandler.cxx
 +++ b/desktop/source/lib/lokinteractionhandler.cxx
-@@ -170,11 +170,6 @@
-     if (document::FontsDisallowEditingRequest aStruct; request >>= aStruct)
+@@ -167,14 +167,6 @@
+     if (document::FilterOptionsRequest aStruct; request >>= aStruct)
          return true;
  
+-    if (document::FontsDisallowEditingRequest aStruct; request >>= aStruct)
+-        return true;
+-
 -    if (beans::NamedValue aStruct; request >>= aStruct)
 -        if (aStruct.Name == "LoadReadOnlyRequest")
 -            if (OUString aFileName; aStruct.Value >>= aFileName)
@@ -22,12 +26,14 @@ before the question.
      return false;
  }
  
-@@ -421,6 +416,15 @@
+@@ -421,6 +413,17 @@
          }
      }
  
-+    // Ely: no one answers a dialog.
-+    if (beans::NamedValue aHint; (request >>= aHint) && aHint.Name == "LoadReadOnlyRequest")
++    // Ely: no one answers a dialog; both open to edit.
++    beans::NamedValue aHint;
++    document::FontsDisallowEditingRequest aFonts;
++    if (((request >>= aHint) && aHint.Name == "LoadReadOnlyRequest") || (request >>= aFonts))
 +    {
 +        for (auto const & rContinuation : aContinuations)
 +            if (uno::Reference<task::XInteractionDisapprove> xNo(rContinuation, uno::UNO_QUERY); xNo.is())
