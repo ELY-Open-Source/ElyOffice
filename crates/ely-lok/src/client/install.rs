@@ -62,8 +62,10 @@ pub fn install_dir() -> io::Result<PathBuf> {
     {
         return Ok(installed);
     }
-    let dev = ely_ipc::checkout()?.join("engines/lo-src").join(BUILT);
-    if dev.join(library).try_exists()? {
+    let dev = ely_ipc::checkout().map(|root| root.join("engines/lo-src").join(BUILT));
+    if let Some(dev) = dev
+        && dev.join(library).try_exists()?
+    {
         return Ok(dev);
     }
     Err(io::Error::new(

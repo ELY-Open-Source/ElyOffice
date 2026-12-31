@@ -120,7 +120,7 @@ fn own(exe: &Path) -> io::Result<PathBuf> {
     let trees = crate::apps::beside(exe, AppId::Tree)
         .into_iter()
         .chain(crate::apps::registered(AppId::Tree));
-    let built = ely_ipc::checkout()?.join("engines/git").join(GIT);
+    let built = ely_ipc::checkout().map(|root| root.join("engines/git").join(GIT));
     find(exe, trees, built)
 }
 
@@ -128,7 +128,7 @@ fn own(exe: &Path) -> io::Result<PathBuf> {
 fn find(
     exe: &Path,
     trees: impl IntoIterator<Item = PathBuf>,
-    built: PathBuf,
+    built: Option<PathBuf>,
 ) -> io::Result<PathBuf> {
     exe.parent()
         .map(Path::to_path_buf)
@@ -144,7 +144,7 @@ fn find(
                 dir.join("../Resources/git").join(GIT),
             ]
         })
-        .chain([built])
+        .chain(built)
         .find(|path| path.is_file())
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, NoGit))
 }
@@ -262,7 +262,11 @@ mod tests {
 
     /// `find` with only temp folders: no installed or built Git.
     fn found(exe: &Path, root: &Path) -> std::io::Result<std::path::PathBuf> {
-        find(exe, beside(exe, AppId::Tree), root.join("built").join(GIT))
+        find(
+            exe,
+            beside(exe, AppId::Tree),
+            Some(root.join("built").join(GIT)),
+        )
     }
 
     fn same(found: std::path::PathBuf, git: &Path) {

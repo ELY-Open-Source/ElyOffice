@@ -62,6 +62,7 @@ build=${CARGO_TARGET_DIR:-$root/target}/release
 "$root/scripts/release-build.sh" -p ely-login
 mkdir -p "$work/login/Library/LaunchAgents" "$work/login/Library/Application Support/Ely Office"
 cp "$build/ely-login" "$work/login$login"
+python3 "$root/scripts/no-home.py" "$work/login$login"
 if [ -n "${ELY_SIGN_IDENTITY:-}" ]; then
   codesign --force --options runtime --timestamp --sign "$ELY_SIGN_IDENTITY" "$work/login$login"
 else

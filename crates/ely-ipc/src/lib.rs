@@ -8,19 +8,26 @@ pub use stop::Stopper;
 pub use worded::{Locked, Then, Worded};
 
 use std::io::{self, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The checkout this build runs from, for engines not packaged.
-pub fn checkout() -> io::Result<PathBuf> {
+/// The checkout this build runs from; none once installed.
+pub fn checkout() -> Option<PathBuf> {
     // A release names no folder of its build machine.
-    #[cfg(debug_assertions)]
-    let root = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."));
-    #[cfg(not(debug_assertions))]
-    let root = std::env::current_exe()?
-        .parent()
-        .map(|dir| dir.join("../.."));
-    root.ok_or_else(|| io::Error::other("the program has no folder"))
+    if cfg!(debug_assertions) {
+        return Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    }
+    built_in(std::env::current_exe().ok()?.parent()?)
+}
+
+/// The checkout whose `target/release` is `dir`.
+fn built_in(dir: &Path) -> Option<PathBuf> {
+    let root = dir
+        .ends_with("target/release")
+        .then(|| dir.ancestors().nth(2))??;
+    root.join("crates/ely-ipc/Cargo.toml")
+        .is_file()
+        .then(|| root.to_path_buf())
 }
 
 /// A child that opens no console window on Windows.
@@ -199,6 +206,18 @@ impl<'a> Unpack<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_checkout_s_release_folder_leads_to_its_engines() {
+        let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        assert_eq!(built_in(&here.join("target/release")), Some(here.clone()));
+        // Installed, as Windows and Linux lay it out.
+        for dir in ["Programs/Ely Office/ely-doc", "opt/ely-office/ely-doc/bin"] {
+            assert_eq!(built_in(&here.join(dir)), None, "{dir}");
+        }
+        let elsewhere = here.join("crates/target/release");
+        assert_eq!(built_in(&elsewhere), None, "no checkout above it");
+    }
 
     #[test]
     fn frames_and_payloads_round_trip_and_short_ones_fail() {

@@ -6,13 +6,21 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
+def plain(data):
+    """ASCII in lower case, one slash: for both sides."""
+    return data.lower().replace(b"\\", b"/")
+
+
 def needles(folders):
-    """Each folder, lower case: either slash, UTF-8 and UTF-16."""
+    """Each folder in UTF-8 and UTF-16, but no bare root."""
     found = set()
     for folder in folders:
-        for sep in "/\\":
-            text = folder.rstrip("/\\").replace("\\", "/").replace("/", sep).lower()
-            found |= {text.encode(), text.encode("utf-16-le")}
+        text = folder.replace("\\", "/").rstrip("/")
+        if not text or text.endswith(":"):
+            continue
+        # "/root" alone may be any word.
+        text += "/" if text == "/root" else ""
+        found |= {plain(text.encode()), plain(text.encode("utf-16-le"))}
     return found
 
 
@@ -25,16 +33,14 @@ def naming(paths, wanted):
         if os.path.islink(path):
             continue
         with open(path, "rb") as f:
-            data = f.read().lower()
+            data = plain(f.read())
         if any(needle in data for needle in wanted):
             yield path
 
 
 def main():
     home = os.path.expanduser("~")
-    folders = {ROOT, home, os.environ.get("CARGO_HOME") or os.path.join(home, ".cargo")}
-    # A root user's home is a word in any program.
-    wanted = needles(folder for folder in folders if folder not in ("/", "/root"))
+    wanted = needles({ROOT, home, os.environ.get("CARGO_HOME") or os.path.join(home, ".cargo")})
     missing = [path for path in sys.argv[1:] if not os.path.exists(path)]
     if missing or not sys.argv[1:]:
         sys.exit(f"no-home.py: nothing to check at {missing or 'no path'}")

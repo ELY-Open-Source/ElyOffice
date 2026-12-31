@@ -49,6 +49,7 @@ echo '!macroend' >>"$apps"
 if [ -d "$kernel" ]; then
   "$root/scripts/release-build.sh" -p ely-login
   cp "${CARGO_TARGET_DIR:-$root/target}/release/ely-login.exe" "$kernel/"
+  python3 "$root/scripts/no-home.py" "$kernel/ely-login.exe" >&2
   "$root/scripts/kernel-id.sh" "$kernel" "$kernel/program/ely-kernel-id"
 fi
 "$root/packaging/windows/files.sh" "$kernel" >"$stages/kernel-files.txt"

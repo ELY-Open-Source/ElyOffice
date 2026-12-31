@@ -19,14 +19,11 @@ pub struct OcrLine {
 }
 
 /// Beside the app, in its macOS bundle, or this build's.
-fn beside(dir: &Path) -> io::Result<PathBuf> {
-    let found = [dir.join("tessdata"), dir.join("../Resources/tessdata")]
+fn beside(dir: &Path) -> Option<PathBuf> {
+    [dir.join("tessdata"), dir.join("../Resources/tessdata")]
         .into_iter()
-        .find(|found| found.is_dir());
-    match found {
-        Some(found) => Ok(found),
-        None => Ok(ely_ipc::checkout()?.join("engines/tessdata")),
-    }
+        .find(|found| found.is_dir())
+        .or_else(|| Some(ely_ipc::checkout()?.join("engines/tessdata")))
 }
 
 /// The language data: `ELY_TESSDATA`, the app's, or this build's.
@@ -35,7 +32,8 @@ pub fn tessdata() -> io::Result<PathBuf> {
         Some(dir) => PathBuf::from(dir),
         None => {
             let exe = std::env::current_exe()?;
-            beside(exe.parent().unwrap_or(Path::new(".")))?
+            let dir = exe.parent().unwrap_or(Path::new("."));
+            beside(dir).unwrap_or_else(|| dir.join("tessdata"))
         }
     };
     match found.join("eng.traineddata").is_file() {
