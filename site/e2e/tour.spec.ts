@@ -8,7 +8,12 @@ test.beforeEach(async ({ page }) => {
   errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  page.on("requestfailed", (r) => errors.push(`${r.url()} ${r.failure()?.errorText}`));
+  page.on("requestfailed", (r) => {
+    const why = r.failure()?.errorText;
+    // Leaving an app stops its clip's load.
+    if (why === "net::ERR_ABORTED" && new URL(r.url()).pathname.startsWith("/clips/")) return;
+    errors.push(`${r.url()} ${why}`);
+  });
   page.on("response", (r) => r.status() >= 400 && errors.push(`${r.url()} ${r.status()}`));
 });
 

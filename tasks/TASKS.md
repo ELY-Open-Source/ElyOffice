@@ -5151,6 +5151,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.25 不稳的测试：ElyTable `a_windows_print_shows_its_pages_then_prints` 败过两次，原因未定；`tiled_image_page_matches_whole_render_and_reuses_decoded_image` 的计时断言在 Mac 忙时败过（尾块 65 毫秒，限 50）
   - 打印那条的线索（2026-12-31，读代码与旧记录）：空闲时单跑也要 12 到 19 秒，整套里与别的慢测试同跑时等满 60 秒即败，像是慢而不是错。`ely-windows` 空出来后先量慢在哪一步，不放宽上限
   - 网站端到端测试也不稳（2026-12-31，本机）：`the lamp turns the page dark in a wave` 与 `film.spec.ts`、`tour.spec.ts` 各一条，抓动画途中的颜色或位置时差一帧。依赖升级前 4 次败 2 次，升级后 5 次败 3 次，同一类
+    - 已改两条（2026-12-31，待审）：night 用定时器等到波浪中途再读，机器忙就错过，改为把动画拨到那一刻；tour 把“滚走即停下载”这种页面自己的中止也算成网络错误，改为只放过短片的中止。三份文件 16 路并行，改前 12 轮败 11 次（tour 9、night 2），改后 24 轮 408 条全过；去掉波浪延迟仍败。film 那条在 36 轮里一次没败，没有改
   - 另有一条太慢：`a_new_chart_lands_beside_its_data` 一条占 8 到 11 分钟（数据在表格最后几格时内核慢），0.1.23 之前就如此；查慢在哪一步
   - ElyDoc 的 `a_formula_too_deep_to_lay_out_comes_back_in_its_box` 在 `ely-linux`（1d0c7528）整套里败过一次：公式框要等内核答复才开，测试只跑空本进程的任务就断言。改为等框打开，审查第 1 轮 PASS（2026-12-30，162d1863）。同类的还有 `navigator_filter_enter_jumps_to_first_matching_heading`（162d1863 整套里败一次）：内核还没报光标就跳，没有可记的位置；改为先等光标，审查第 1 轮 PASS（287714bc），`ely-linux` 上 ElyDoc 364 过；公式那条加负载连跑 10 次全过
   - 公式框、导航栏两处随 bc06cd5e 推送（2026-12-30），CI 运行 52705270486 三系统全绿

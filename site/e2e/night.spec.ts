@@ -32,16 +32,16 @@ test("the lamp turns the page dark in a wave", async ({ page }) => {
   expect(await desk(page)).toBe(DESK.light);
 
   // Read the nearest and farthest hero blocks mid-wave.
-  const mid = await page.evaluate(async () => {
+  const mid = await page.evaluate(() => {
     const tops = [...document.querySelectorAll<SVGGElement>(".model .block")];
     document.querySelector<HTMLButtonElement>(".night")!.click();
     const wave = (g: SVGGElement) => parseFloat(g.style.getPropertyValue("--wave"));
     tops.sort((a, b) => wave(a) - wave(b));
     const [near, far] = [tops[0], tops[tops.length - 1]];
     const fill = (g: SVGGElement) => getComputedStyle(g.querySelector(".face.top")!).fill;
-    // Sample between the near landing and the far start.
+    // Set between the near landing and the far start.
     const gap = (wave(near) + 0.2 + wave(far)) / 2;
-    await new Promise((r) => setTimeout(r, gap * 1000));
+    for (const a of document.getAnimations()) a.currentTime = gap * 1000;
     return {
       steps: [wave(near), wave(far)],
       near: [fill(near), near.style.getPropertyValue("--tone-dark")],
