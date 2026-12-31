@@ -145,12 +145,22 @@ pub(super) fn paste_clip(worker: &mut Worker, doc: &Doc, clip: Clip) -> io::Resu
         Clip::Html { text, .. } | Clip::Pictured { text, .. }
             if !text.is_empty() && in_cell(worker, doc)? =>
         {
-            Clip::Text(text)
+            // Each copied row ends in a break, the last too.
+            let rows = text.strip_suffix('\n').unwrap_or(&text);
+            Clip::Text(untabbed(rows.strip_suffix('\r').unwrap_or(rows)))
+        }
+        Clip::Text(text) if text.contains('\t') && in_cell(worker, doc)? => {
+            Clip::Text(untabbed(&text))
         }
         clip => clip,
     };
     let (mime, data) = flavor_of(clip);
     worker.paste(doc, mime, &data)
+}
+
+/// The kernel keeps tabs between lines as U+0001.
+fn untabbed(text: &str) -> String {
+    text.replace('\t', " ")
 }
 
 /// Served only by Calc's cell edit shell, never disabled.
@@ -166,7 +176,7 @@ pub(super) fn paste_text(worker: &mut Worker, doc: &Doc) -> io::Result<()> {
     let text = clipboard::text()
         .map_err(|error| io::Error::other(format!("{error:#}")))?
         .ok_or_else(|| io::Error::other("the clipboard holds no text to paste"))?;
-    worker.paste(doc, "text/plain;charset=utf-8", text.as_bytes())
+    paste_clip(worker, doc, Clip::Text(text))
 }
 
 impl super::LokView {

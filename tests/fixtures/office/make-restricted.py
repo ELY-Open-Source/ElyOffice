@@ -88,7 +88,7 @@ def eot(rights):
 
 
 def pptx(name, rights):
-    """t.pptx, its first text in the embedded font."""
+    """t.pptx with the font embedded and no text in it."""
     with zipfile.ZipFile(os.path.join(HERE, "t.pptx")) as deck:
         parts = {item.filename: deck.read(item.filename) for item in deck.infolist()}
 

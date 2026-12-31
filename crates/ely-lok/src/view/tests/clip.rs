@@ -393,29 +393,52 @@ fn a_copied_cell_pastes_into_an_open_cell_without_a_break() {
             .expect("the book loads")
     };
     let (from, to) = (load("from.fods"), load("to.fods"));
-    let mut copied = None;
-    worker.run(&from, "cell.goto", &["B1"]).expect("the cell");
-    copy_out(&mut worker, &from, false, |clip| {
-        copied = Some(clip.clone());
-        Ok(())
-    })
-    .expect("the cell copies");
-    let clip = copied.expect("a clip");
+    worker.run(&from, "cell.goto", &["A2"]).expect("the cell");
+    worker.run(&from, "cell.enter", &["7"]).expect("7 enters");
+    let mut copy = |cells: &str| {
+        let mut copied = None;
+        worker.run(&from, "cell.goto", &[cells]).expect("the cells");
+        copy_out(&mut worker, &from, false, |clip| {
+            copied = Some(clip.clone());
+            Ok(())
+        })
+        .expect("the cells copy");
+        copied.expect("a clip")
+    };
+    let (clip, block) = (copy("B1"), copy("A1:B2"));
     assert!(matches!(clip, Clip::Html { .. } | Clip::Pictured { .. }));
+    let outside = Clip::Html {
+        html: "<table><tr><td>out</td></tr></table>".into(),
+        text: "out\r\n".into(),
+    };
     for (cell, clip, want) in [
         ("C1", clip.clone(), "x6"),
         ("C2", Clip::Text("plain".into()), "xplain"),
+        ("C3", outside, "xout"),
+        ("C4", block, "x2 6\n7 "),
+        ("C5", Clip::Text("p\tq\nr".into()), "xp q\nr"),
     ] {
         worker.run(&to, "cell.goto", &[cell]).expect("the cell");
         worker.post_key(&to, 'x' as u32, 535).expect("x types");
         paste_clip(&mut worker, &to, clip).expect("it pastes in the edit");
         worker.post_key(&to, 0, 1280).expect("Enter enters");
-        assert_eq!(text_at(&mut worker, &to, cell), want, "{cell}");
+        // The kernel may capitalize a first letter.
+        let text = text_at(&mut worker, &to, cell).to_lowercase();
+        assert_eq!(text, want, "{cell}");
     }
     // Outside an edit the cell comes with its format.
     worker.run(&to, "cell.goto", &["D1"]).expect("the cell");
-    paste_clip(&mut worker, &to, clip).expect("it pastes");
+    let bold = Clip::Html {
+        html: "<table><tr><td><b>6</b></td></tr></table>".into(),
+        text: "6".into(),
+    };
+    paste_clip(&mut worker, &to, bold).expect("it pastes");
     assert_eq!(text_at(&mut worker, &to, "D1"), "6");
+    let out = dir.path().join("out.fods");
+    to.save_as(&mut worker, &crate::file_url(&out), "fods")
+        .expect("saves");
+    let xml = std::fs::read_to_string(&out).expect("the save reads");
+    assert!(xml.contains("fo:font-weight=\"bold\""), "the format comes");
 }
 
 /// `cell`'s text on the book's sheet.
