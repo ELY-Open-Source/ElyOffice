@@ -491,7 +491,7 @@ fn image_pdf(w: usize, h: usize) -> Vec<u8> {
 #[test]
 fn tiled_image_page_matches_whole_render_and_reuses_decoded_image() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let (mut worker, doc) = opened(dir.path(), &image_pdf(1600, 2000));
+    let (mut worker, doc) = opened(dir.path(), &image_pdf(4000, 5000));
     let (scale, w, h) = (2.0f32, 1224i32, 1584i32);
     let whole = worker
         .render(doc, 1, (scale, 0), [0, 0, w, h])
@@ -502,12 +502,19 @@ fn tiled_image_page_matches_whole_render_and_reuses_decoded_image() {
     for ty in (0..h).step_by(512) {
         for tx in (0..w).step_by(512) {
             let (tw, th) = (512.min(w - tx), 512.min(h - ty));
-            let t0 = std::time::Instant::now();
-            let tile = worker
-                .render(doc, 0, (scale, 0), [tx, ty, tw, th])
-                .expect("image tile")
-                .bgra;
-            let dt = t0.elapsed().as_millis();
+            let mut render = || {
+                let started = std::time::Instant::now();
+                let tile = worker
+                    .render(doc, 0, (scale, 0), [tx, ty, tw, th])
+                    .expect("image tile")
+                    .bgra;
+                (tile, started.elapsed().as_millis())
+            };
+            let (tile, mut dt) = render();
+            // Load delays one; decoding again slows every one.
+            if ty >= 1024 {
+                dt = (0..4).fold(dt, |best, _| best.min(render().1));
+            }
             if tx == 0 && ty == 0 {
                 first_ms = dt;
             } else if ty >= 1024 {
@@ -525,7 +532,7 @@ fn tiled_image_page_matches_whole_render_and_reuses_decoded_image() {
         }
     }
     assert!(
-        tail_ms <= first_ms.max(25) * 2,
+        tail_ms * 3 < first_ms,
         "bottom tiles should reuse cached decode (first={first_ms}ms, tail={tail_ms}ms)"
     );
 }
