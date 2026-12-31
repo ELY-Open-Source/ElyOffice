@@ -491,49 +491,50 @@ fn image_pdf(w: usize, h: usize) -> Vec<u8> {
 #[test]
 fn tiled_image_page_matches_whole_render_and_reuses_decoded_image() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let (mut worker, doc) = opened(dir.path(), &image_pdf(4000, 5000));
+    let pdf = image_pdf(4000, 5000);
     let (scale, w, h) = (2.0f32, 1224i32, 1584i32);
+    let (mut worker, doc) = opened(dir.path(), &pdf);
     let whole = worker
         .render(doc, 1, (scale, 0), [0, 0, w, h])
         .expect("whole image page")
         .bgra;
-    let mut first_ms = 0u128;
-    let mut tail_ms = 0u128;
-    for ty in (0..h).step_by(512) {
-        for tx in (0..w).step_by(512) {
-            let (tw, th) = (512.min(w - tx), 512.min(h - ty));
-            let mut render = || {
+    let (mut cold, mut warm) = (std::time::Duration::MAX, std::time::Duration::MAX);
+    // Load slows some rounds; decoding for each tile slows all.
+    for _ in 0..5 {
+        // A new worker has decoded nothing.
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (mut worker, doc) = opened(dir.path(), &pdf);
+        let mut slowest = std::time::Duration::ZERO;
+        for ty in (0..h).step_by(512) {
+            for tx in (0..w).step_by(512) {
+                let (tw, th) = (512.min(w - tx), 512.min(h - ty));
                 let started = std::time::Instant::now();
                 let tile = worker
                     .render(doc, 0, (scale, 0), [tx, ty, tw, th])
                     .expect("image tile")
                     .bgra;
-                (tile, started.elapsed().as_millis())
-            };
-            let (tile, mut dt) = render();
-            // Load delays one; decoding again slows every one.
-            if ty >= 1024 {
-                dt = (0..4).fold(dt, |best, _| best.min(render().1));
-            }
-            if tx == 0 && ty == 0 {
-                first_ms = dt;
-            } else if ty >= 1024 {
-                tail_ms = tail_ms.max(dt);
-            }
-            for row in 0..th {
-                let a = ((ty + row) as usize * w as usize + tx as usize) * 4;
-                let b = row as usize * tw as usize * 4;
-                assert_eq!(
-                    &tile[b..b + tw as usize * 4],
-                    &whole[a..a + tw as usize * 4],
-                    "image tile ({tx},{ty}) row {row}"
-                );
+                let took = started.elapsed();
+                if tx == 0 && ty == 0 {
+                    cold = cold.min(took);
+                } else if ty >= 1024 {
+                    slowest = slowest.max(took);
+                }
+                for row in 0..th {
+                    let a = ((ty + row) as usize * w as usize + tx as usize) * 4;
+                    let b = row as usize * tw as usize * 4;
+                    assert_eq!(
+                        &tile[b..b + tw as usize * 4],
+                        &whole[a..a + tw as usize * 4],
+                        "image tile ({tx},{ty}) row {row}"
+                    );
+                }
             }
         }
+        warm = warm.min(slowest);
     }
     assert!(
-        tail_ms * 3 < first_ms,
-        "bottom tiles should reuse cached decode (first={first_ms}ms, tail={tail_ms}ms)"
+        warm * 3 < cold,
+        "bottom tiles should reuse the decode (first={cold:?}, tail={warm:?})"
     );
 }
 
