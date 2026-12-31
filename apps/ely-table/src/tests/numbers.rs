@@ -123,8 +123,9 @@ fn a_windows_print_shows_its_pages_then_prints() {
         return;
     };
     let window = cx.add_window(|_, _| Whole(book.clone()));
-    let fixture =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/pdf/sizes.pdf");
+    // Small pages: the system driver takes 600 dots an inch.
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/pdf/stamps.pdf");
     let (pdf, printed) = (dir.path().join("print.pdf"), dir.path().join("printed.pdf"));
     std::fs::copy(fixture, &pdf).expect("the print copy");
     // The file printer writes the job; no dialog asks.

@@ -6,6 +6,7 @@
 - media/clip.mp4：1 秒 H.264/AAC
 - pdf/aes128.pdf：AES-128 加密，打开密码 user、所有者密码 owner
 - pdf/sizes.pdf：LibreOffice 26.2 由 Writer 文档导出的 PDF，30 段拉丁与中文（子集 Liberation Serif、Noto Serif CJK）、一张图，存后大小的测试用
+- pdf/stamps.pdf：两页，各 2 英寸见方、一个色块；Windows 打印的测试用，页面小，系统驱动交得快
 - pdf/signer.p12 与 signer.der：自签名测试证书，密码 ely
 - pdf/chain-root.der 与 chain-leaf.der：测试用的根与其签发的证书
 - pdf/slanted.pdf：Letter 一页，一条转 45° 的高亮（QuadPoints 照规范的交叉序），由同目录 make-slanted.py 生成（#188）
