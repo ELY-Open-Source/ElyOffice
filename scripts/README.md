@@ -10,7 +10,7 @@ scripts/build-libreoffice.sh [--symbols]  构建钉住的 LibreOffice 加 patche
 scripts/fetch-fonts.sh             内核随附的字体：照 `packaging/libreoffice/fonts/SOURCES.tsv`（文件夹、文件、地址、该文件的 SHA-256、上游原件的 SHA-256；地址带 `#包内路径` 即从该 zip 里取）下载到 engines/fonts；上游原件按散列存在 engines/fonts/.upstream，坏的重取；任一散列不符、取不到或包里没有该成员即失败，不留半成品；已有且相符的跳过
 scripts/build-git.sh           构建钉住的 Git 到 engines/git（随 ElyTree）
 scripts/fetch-git-lfs.sh       取 git-lfs 放进 engines/git（核散列）
-scripts/build-openssl.sh       构建钉住的静态 OpenSSL 至 engines/openssl（Intel Mac 与 Linux 的 MuPDF 用，核散列；下载遇超时或 HTTP 408、429、500、502、503、504 至多重试 3 次；Mac 核架构；Linux 记 glibc 于 engines/openssl/glibc）
+scripts/build-openssl.sh       构建钉住的静态 OpenSSL 至 engines/openssl（Intel Mac 与 Linux 的 MuPDF 用，核散列；下载遇超时或 HTTP 408、429、500、502、503、504 至多重试 3 次；Mac 核架构；编完核库里没有构建机的文件夹；Linux 记 glibc 于 engines/openssl/glibc）
 scripts/build-bash.sh [目录]   构建钉住的 GNU bash 5.3 为 x86_64，默认装到 ~/ely-share/bash-x86_64（Intel 版发布在 Rosetta 下以它跑 ci.sh；核散列与架构）
 scripts/review.sh ID 轮次 路径  已停用，现行审查见 `docs/standing.md` 的审查行；原为审查一条任务：herdr 里的 Pi（K3.1 Pro，思考 high）审查，结论进 `tasks/reviews/`；审查者的窗格设 `ELY_DATA_ROOT=.work/<ID>-r<轮次>/data/ElyOffice`，有 `.work/bin/cargo` 时把它排在 PATH 最前；细则见 `tests/scripts/README.md` 的 review-rules.sh
 scripts/apply-lo-patches.sh [--check] engines/lo-src  源码已到补丁序列第几个，补上其余（构建脚本调用）；--check 只核不打：须在钉住的提交上且带全序列，否则说缺哪几个并失败（ci.sh 核共享引擎）；两种都拒绝序列之外的已跟踪文件与钉住提交不同的树，并点名这些文件
@@ -50,7 +50,7 @@ scripts/inert-lo.sh 路径.app    构建出的 LibreOffice.app 去掉文档类�
 scripts/bench.ps1 -Exe 程序 -File 文件 [-Log ely.log] [-Runs 5]  Windows 测试机上的热打开：每轮关掉程序（引擎留着）再开，给了 -Log 即量到日志里的“first tile drawn”（按日志的时刻），不给即量到 Office 窗口标题带上文件名；末行是中位；须在桌面会话里跑（`schtasks /IT`）
 scripts/release-build.sh 参数   发布档的 cargo build，程序里不留构建机的文件夹路径；打包脚本都经它编
 scripts/no-home.py 路径…       其中有文件含构建机的检出、Cargo 或用户文件夹路径即败（正反斜杠、大小写、UTF-16 都认；打包脚本核整个包）；`--flags` 给出藏起它们的 rustc 选项
-scripts/no-home.py --blank 路径…  把编好的 ELF、Mach-O 与静态库里构建账户的名字换成等长的 x，macOS 上在副本里重签好才替换；别的文件或认不准的命中即败、不改（各引擎的构建脚本收尾时调用）
+scripts/no-home.py --blank 路径…  把编好的 ELF 与 Mach-O 里构建账户的名字换成等长的 x（只换后面紧跟 / 的），macOS 上在副本里重签好才替换；别的文件、或换完仍有构建机文件夹的，不动并败（内核与 Git 的构建脚本收尾时调用；OpenSSL 编时就不写进去）
 scripts/kernel-id.sh 内核 文件   内核目录各文件的 SHA-256 与各链接的指向合成内核编号，写进 `ely-kernel-id`（在版本文件旁）；应用与引擎握手时核对（build-libreoffice.sh、stage.sh、macOS 的 kernel.sh 调用；已建的引擎跑一次）
 scripts/extract-official-lo.sh 用 7zz 把官方镜像的 Frameworks 与 Resources 解到 engines/lo-official 并写其内核编号（不挂载；“未打补丁即拒绝”的单测用）
 scripts/check.sh [根]            规则检查，即 `python3 scripts/verify.py --rules [根]`：根须是 git 检出的顶层且跟踪文件（rules.py）、入库代码文件不超 1000 行（vendor、reference、patches 除外）、AGENTS.md 不超 30000 字节、行尾（以上 rules.py）、注释（comments.py）、测试的等待（waits.py）、横幅只有 `doc-fonts`（banners.py）、关窗、启动与文件类型（guides.py）；JS、TS、TSX 与 HTML 的注释经 `tests/scripts/comments.mjs` 由官网的 TypeScript、parse5 解析，先在 `site/` 跑 `pnpm install`

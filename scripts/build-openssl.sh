@@ -30,11 +30,12 @@ tar -xzf "$work/openssl.tar.gz" -C "$work"
 # The bundles say macOS 14; OpenSSL must not need newer.
 export MACOSX_DEPLOYMENT_TARGET=14.0
 cd "$work/openssl-$version"
-./Configure "$target" no-shared no-tests --prefix="$out" --libdir=lib
-make -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+# The prefix names a folder that users may write.
+./Configure "$target" no-shared no-tests --prefix="$out" --libdir=lib --openssldir=/var/empty/ssl
+make MODULESDIR=/var/empty/ossl-modules -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 rm -rf "$out"
 make install_sw
-python3 "$root/scripts/no-home.py" --blank "$out"/lib/*.a
+python3 "$root/scripts/no-home.py" "$out"/lib/*.a
 # Packaging ships the licence from this prefix.
 cp LICENSE.txt "$out/"
 # ci.sh compares it with the container's glibc.

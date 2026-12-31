@@ -10,10 +10,8 @@ import tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
-# Single-machine ELF and Mach-O, and archives of them.
-BUILT = (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"!<arch>\n")
-# What may follow a folder's name.
-ENDS = rb"(?=[/\0\"' \t\r\n:;,)\]>]|$)"
+# Programs for one machine: ELF and Mach-O.
+BUILT = (b"\x7fELF", b"\xcf\xfa\xed\xfe")
 
 
 def accounts():
@@ -102,43 +100,35 @@ def under(paths):
             yield from (os.path.join(at, name) for name in inside if os.path.islink(os.path.join(at, name)))
 
 
-def crossed(data, home):
-    """`data` without the account's name, or why it stays."""
-    top, name = home.rsplit("/", 1)
-    whole, count = re.subn(re.escape(home.encode()) + ENDS, f"{top}/".encode() + b"x" * len(name.encode()), data)
-    # A longer name is a neighbour's; other ends are unclear.
-    if re.search(re.escape(home.encode()) + rb"(?![A-Za-z0-9._-])", whole):
-        return whole, count, "it is unclear where the folder's name ends"
-    return whole, count, None
-
-
 def blank(paths):
-    """Crosses the account out of whole built files."""
-    changed, left = 0, []
+    """Crosses the account out of programs, or tells why not."""
+    wanted, changed, left = needles(), 0, []
     for path in sorted(set(under(paths))):
         if os.path.islink(path):
             continue
         with open(path, "rb") as f:
             data = before = f.read()
-        fault = None
+        # Only a slash proves where the name ends.
         for home in accounts():
-            data, _, unclear = crossed(data, home)
-            fault = fault or unclear
-        if data == before and not fault:
+            top, name = home.rsplit("/", 1)
+            data = data.replace(f"{home}/".encode(), f"{top}/".encode() + b"x" * len(name.encode()) + b"/")
+        whole = plain(data)
+        named = any(needle in whole for needle in wanted)
+        if data == before and not named:
             continue
         kept = os.stat(path)
         if not before.startswith(BUILT):
-            fault = "it is not a built file: a setting, or under a checksum"
+            left.append(f"{path}: it is no program")
+        elif named:
+            left.append(f"{path}: it names a folder in another way")
         elif kept.st_nlink > 1:
-            fault = "it has another hard link"
-        if fault:
-            left.append(f"{path}: {fault}")
-            continue
-        replace(path, data, kept)
-        changed += 1
+            left.append(f"{path}: it has another hard link")
+        else:
+            replace(path, data, kept)
+            changed += 1
     if left:
-        sys.exit("FAIL: these name the home folder and stay as they were:\n" + "\n".join(left))
-    print(f"no-home.py: {changed} built files no longer name the home folder")
+        sys.exit("FAIL: these name the build machine's folders and stay as they were:\n" + "\n".join(left))
+    print(f"no-home.py: {changed} programs no longer name the home folder")
 
 
 def replace(path, data, kept):
@@ -152,9 +142,8 @@ def replace(path, data, kept):
             subprocess.run(["codesign", "--force", "--sign", "-", new], check=True)
             subprocess.run(["codesign", "--verify", "--strict", new], check=True)
         shutil.copymode(path, new)
-        # Cargo links a changed archive again; make keeps the rest.
-        if not data.startswith(b"!<arch>\n"):
-            os.utime(new, ns=(kept.st_atime_ns, kept.st_mtime_ns))
+        # An unchanged time keeps make from building it again.
+        os.utime(new, ns=(kept.st_atime_ns, kept.st_mtime_ns))
         os.replace(new, path)
 
 

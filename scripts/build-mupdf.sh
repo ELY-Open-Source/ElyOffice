@@ -63,5 +63,4 @@ if [ "$(cat "$out/.flags" 2>/dev/null)" != "$record" ]; then
 fi
 # shellcheck disable=SC2086
 make -C "$src" OUT="$out" $flags ${compilers[@]+"${compilers[@]}"} -j"$jobs" libs "$out/libmupdf-pkcs7.a"
-python3 "$root/scripts/no-home.py" --blank "$out"/*.a
 echo "$record" >"$out/.flags"
