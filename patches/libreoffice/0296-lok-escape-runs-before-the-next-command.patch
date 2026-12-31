@@ -1,0 +1,30 @@
+LOK: Escape runs before the next command
+
+A key that is a shortcut is dispatched at once under unipoll, but a slot
+marked Asynchron, as Writer's Escape is, was still put off to a user event.
+On macOS the next request may come first: Escape was meant to let go of a
+picture, .uno:InsertGraphic came while it was still selected, and the new
+picture took the place of the old one (Ely R31.102). .uno:Escape is now
+dispatched with SynchronMode. Other shortcuts stay as they were: some, as
+.uno:EditDoc, may replace the view whose key handler is still running.
+
+--- a/svtools/source/misc/acceleratorexecute.cxx
++++ b/svtools/source/misc/acceleratorexecute.cxx
+@@ -211,7 +211,16 @@
+         if (vcl::lok::isUnipoll())
+         { // tdf#130382 - all synchronous really.
+             try {
+-                xDispatch->dispatch (aURL, css::uno::Sequence< css::beans::PropertyValue >());
++                css::uno::Sequence<css::beans::PropertyValue> aArgs;
++                // Ely: others may replace the view the key is in.
++                if (sCommand == ".uno:Escape")
++                {
++                    css::beans::PropertyValue aSync;
++                    aSync.Name = "SynchronMode";
++                    aSync.Value <<= true;
++                    aArgs = { aSync };
++                }
++                xDispatch->dispatch(aURL, aArgs);
+             }
+             catch(const css::uno::Exception&ev)
+             {
