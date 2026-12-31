@@ -386,9 +386,7 @@ fn charted(
         .map(|(from, to)| (cell(&mut worker, &doc, from), cell(&mut worker, &doc, to)))
         .collect();
     let all = written(&mut worker, &doc, source);
-    worker
-        .run(&doc, "cell.goto", &[stand])
-        .expect("where the chart goes");
+    cell(&mut worker, &doc, stand);
     worker
         .run(
             &doc,

@@ -26,26 +26,33 @@ fn book(rtl: bool, other: &str) -> String {
     )
 }
 
-/// The selection's first cell, such as `C5`.
-fn first(worker: &mut Worker, doc: &Doc) -> String {
+/// The selection's sheet and first cell, as `S`, `C5`.
+fn first(worker: &mut Worker, doc: &Doc) -> (String, String) {
     let read = worker.values(doc, sheet::SELECTED).expect("the selection");
     let range = sheet::selected_range(&read)
         .expect("parses")
         .expect("one range")
         .range
         .replace('$', "");
-    let cells = range.rsplit(['!', '.']).next().expect("cells");
+    let (sheet, cells) = range.rsplit_once(['!', '.']).expect("a sheet");
     let cell = cells.split(':').next().expect("a cell");
     // Whole rows read as `1:10`.
-    match cell.parse::<u32>() {
+    let cell = match cell.parse::<u32>() {
         Ok(row) => format!("A{row}"),
         Err(_) => cell.to_string(),
-    }
+    };
+    (sheet.to_string(), cell)
 }
 
 /// The cell's rect, once the cursor shows it.
 pub(super) fn cell(worker: &mut Worker, doc: &Doc, name: &str) -> Rect {
     let there = first(worker, doc);
+    let (sheet, address) = name.rsplit_once('!').unwrap_or((&there.0, name));
+    // Another sheet's same cell may have the same rect.
+    if there.0 != sheet && there.1 == address {
+        let aside = if address == "C5" { "A1" } else { "C5" };
+        cell(worker, doc, &format!("{}!{aside}", there.0));
+    }
     let before = poll_until(
         worker,
         doc,
@@ -55,11 +62,13 @@ pub(super) fn cell(worker: &mut Worker, doc: &Doc, name: &str) -> Rect {
     );
     worker.run(doc, "cell.goto", &[name]).expect("the cell");
     let now = first(worker, doc);
-    assert_eq!(Some(now.as_str()), name.rsplit('!').next(), "{name}");
+    assert_eq!((now.0.as_str(), now.1.as_str()), (sheet, address));
     // A cursor already there sends no event.
-    let moved = |seen: &Events| now == there || seen.cell.cursor != before.cell.cursor;
-    let seen = poll_until(worker, doc, &before, HANG, moved);
-    assert!(moved(&seen), "the cursor never got to {name}");
+    let shown = |seen: &Events| {
+        seen.cell.cursor.is_some() && (now == there || seen.cell.cursor != before.cell.cursor)
+    };
+    let seen = poll_until(worker, doc, &before, HANG, shown);
+    assert!(shown(&seen), "the cursor never got to {name}");
     seen.cell.cursor.expect("the cell's rect")
 }
 
