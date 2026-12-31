@@ -4993,6 +4993,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.12 接 R30.69：打开长 DOCX 后不久键入再停顿，头一次恢复点把整篇排版一次做完，其间键入要等约 5 至 10 秒；违反“恢复点给键入让路”，要内核补丁
   - 查清（2026-12-31）：DOCX、RTF、DOC 的导出过滤器开头都调 `CalcLayout` 把整篇排完，那次排版没有告诉 `SwLayAction` 要看输入；空闲排版早就会看。补丁 0294：恢复点运行时 `CalcLayout` 照空闲排版的办法被输入打断，一打断即记下“这个恢复点已停”，过滤器随后检查，不拿半截排版导出。已排的页留着，下次接着排。用户自己的保存仍等整篇
   - 测试 `a_snapshot_gives_way_while_it_lays_the_document_out`：刚载入 421 页就存恢复点，第 2 次查输入时停。现内核上停时 421 页已全排完，败；改后不到一半。在 `ely-arm` 的内核副本上：`ely-lok` 934 过 0 败，`ely-office` 100 过；ElyDoc 363 过 2 败，两条都是等满 60 秒，当时那台同跑别的项目，单跑 4 遍都过。待审，过后各机重编
+  - 第 1 轮打回三处（285c39581），已改：DOC 的过滤器改为返回而不抛，否则视图锁、动作计数与写入标记不还原；只有真的输入才算停，排版自带的防死循环不算，普通保存不受影响；为 OLE 排版时停下的，`SaveAs`、`ConvertTo` 随即返回。测试改成 DOCX、DOC、RTF 三条，停后键入、看光标、再存、读回核到末段，现内核三条都败。`ely-arm` 的内核副本（c89af749）上：`ely-lok` 936 过 0 败 5 忽略，ElyDoc 365 过 0 败，`ely-office` 100 过
 - [ ] R31.13 在 `ely-windows` 上从头编成一次内核，不等发布日：现用的 b149cf81 是搬来的，那台上唯一一次尝试没成（`engines/lo-src.failed`），原来编它的机器已删，不先解决，一有新补丁 Windows 就发不了
   - Defender 排除 `C:\ely\ElyOffice\engines\lo-src` 已加（用户 2026-12-26 同意）。在另一个目录里编，不动现用的树；另一个目录是否要另加排除，编前先查
   - 完成标准：从空目录编到 `scripts/share-check.sh` 退出码 0，记起止时刻与内核编号
@@ -5131,7 +5132,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改法（2026-12-29，未送审）：没设“文档”目录时，保存与导出的面板改从用户目录打开，与 ElyMail 同；只有连用户目录都没有才报 `error.no_documents`。各应用都经 `ely_office::folder`，一处改。测试 `a_new_document_starts_at_home_without_a_documents_folder`
   - 完成标准：测试过；Linux 上没有 `user-dirs.dirs` 时，新文档的保存面板真能打开
   - 第 1 轮审查 PASS（2026-12-29，45789a82）。Linux 真面板试过（2026-12-30，`ely-arm`，ElyDoc，独立的虚拟屏与一个没有 `user-dirs.dirs` 的用户目录，GTK 的桌面门户）：改过的新文档关闭时选保存，系统的“Save File”面板打开，位置是用户目录，名字 `Untitled 2.docx`
-- [ ] R31.22 接 R30.94：发布的程序里有构建机用户文件夹的路径；换了机器，先重数
+- [x] R31.22 接 R30.94：发布的程序里有构建机用户文件夹的路径；换了机器，先重数
   - 重数（2026-12-31，`ely-arm` 上 0.1.23 的 arm64 deb）：3603 个文件里 60 个含构建账户的用户文件夹路径：应用与两个 worker（ElyDoc 一个文件里 2172 处）、内核 24 个、两份 Git 各 11 个
   - 三类来源：Rust 的源码路径（含 `~/.cargo`）与 `env!("CARGO_MANIFEST_DIR")` 的开发期后备；内核；Git 与 MuPDF 的 C 代码。advisor 建议内核、Git、MuPDF、OpenSSL 放到 0.1.24 之后，但要用户定；用户定过已纳入的不为赶时间移出，所以不移出，仍在本批做
   - 一、Rust（2026-12-31 已改）：发布构建都经 `scripts/release-build.sh`，把检出与 Cargo 的文件夹换成固定名；写死在程序里的开发期后备路径，发布档改为从程序自己的位置找。`scripts/no-home.py` 在打包时核 Ely 自己的程序，有即不出包。`ely-arm` 上 ElyDoc 由 2172 处到 0，ElyDoc、ElyTree 打成的目录过检，打包与未打包的 ElyDoc 都能启动
@@ -5144,11 +5145,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 第 3 版：只换后面紧跟 `/` 的，只收 ELF 与 Mach-O；换完用整包检查同一套规则再查，还有剩就整个文件不动并报错。OpenSSL 改为编时写 `/var/empty`，也不再去用户可写的文件夹读配置。一次运行里已换的不退回，重跑即续上
     - 真树的副本上试过（2026-12-30，共享树没动）：`ely-linux` 46 个程序 437 处，两种 Mac 各 41 个程序 6912 与 6910 处，换后剩余 0，再跑零改动；剩两个 Git 的文本是旧树遗留，新的构建脚本不再留下。Mac 上换过的都核过签名；核不过的在原树上就如此。`ely-arm` 上 OpenSSL 重编约 1 分钟，PDF 签名的测试全过；那棵树先前用第 1 版换过，再跑零改动，其上整份 `scripts/release-tests.sh` 5260 过 0 败 13 忽略，七个应用整包过检
     - Windows 不用做：内核里没有我们的路径，`t64.exe` 等 6 个上游 Python 启动器里写的是别人的 `C:/Users/Vinay`，不动
-    - 打包检查放开到整个包。第 3 轮审查 PASS（2026-12-30，d5a3a83e）。四棵树都已换、OpenSSL 都已重编，share-check 过：`ely-arm` 内核 ddeeb4dd，`ely-linux` 29644185，Mac arm64 0c824c0b，Mac Intel 0dc16c92；换后整套（cd968290）：`ely-linux` 5260 过 0 败 13 忽略，两种 Mac 各 5199 过 0 败 10 忽略；七个应用整包过检：`ely-linux`、`ely-arm` 过，Mac 与 `ely-windows` 在跑
+    - 打包检查放开到整个包。第 3 轮审查 PASS（2026-12-30，d5a3a83e）。四棵树都已换、OpenSSL 都已重编，share-check 过：`ely-arm` 内核 ddeeb4dd，`ely-linux` 29644185，Mac arm64 0c824c0b，Mac Intel 0dc16c92；换后整套（cd968290）：`ely-linux` 5260 过 0 败 13 忽略，两种 Mac 各 5199 过 0 败 10 忽略；七个应用整包过检：`ely-linux`、`ely-arm`、两种 Mac 的整个 `.pkg`（临时签名，拆开逐个文件查，cd968290）、`ely-windows`（六个在 df8bae8c，ElyTree 在 7cf8dbf8，见 R31.95）
     - `ely-arm` 用的是第 1 版工具，核过与过审的一版等价（2026-12-30）：换掉的 383 处都是 9 个 x、后面都紧跟 `/`，只在 45 个 ELF 程序里，没有硬链接；第 1 版会多换的写法（别的结尾、静态库）一处没有，故不恢复重换。重编 OpenSSL 之后的整套 5260 过 0 败 13 忽略，七个应用整包过检（b0bb4bf3）
-- [ ] R31.95 接 R31.22：整包检查把别人的文件夹认成我们的，挡住 Windows 的 ElyTree 包（挡 0.1.24）
+- [x] R31.95 接 R31.22：整包检查把别人的文件夹认成我们的，挡住 Windows 的 ElyTree 包（挡 0.1.24）
   - `ely-windows` 上七个应用试打（9726e486 之前的 df8bae8c，2026-12-31）：六个过检，ElyTree 败在 Git for Windows 自带的 `docx2txt.exe`、`docx-strip-pii.exe`。里面是上游在 GitHub 上编译时的 `C:/Users/runneradmin`，而打包账户叫 `runner`，正是它的前缀
-  - 改：文件夹名后面还接着字母、数字、`_`、`-` 或“点加字母”的，是另一个名字，不算；别的结尾（到头、句点、空格、引号、分号、重音字母）照旧算。换名那边用同一条规则，邻居的名字留着不动。`no-home.sh` 的写法由 24 种加到 56 种（Windows 50 种），改前败在 `ely2`。Linux x86_64、Mac arm64、Windows 过；对 Windows 的整份 Git 以 `runner` 的身份查，过。第 1 轮审查 PASS（7cf8dbf8）；待 Windows 重打 ElyTree
+  - 改：文件夹名后面还接着字母、数字、`_`、`-` 或“点加字母”的，是另一个名字，不算；别的结尾（到头、句点、空格、引号、分号、重音字母）照旧算。换名那边用同一条规则，邻居的名字留着不动。`no-home.sh` 的写法由 24 种加到 56 种（Windows 50 种），改前败在 `ely2`。Linux x86_64、Mac arm64、Windows 过；对 Windows 的整份 Git 以 `runner` 的身份查，过。第 1 轮审查 PASS（7cf8dbf8）；Windows 重打 ElyTree 过检（7cf8dbf8，2026-12-31T07:04Z）
 - [ ] R31.23 接 R30.104：`tests/scripts/records.py` 查不出以批次命名的记录里“已勾选而末轮未过”的条目
   - 不排期（lead 2026-12-30 照用户 2026-12-29 的委托定）：实测 176 份批次记录，首行多不是结论，做这项检查要先逐份考证约 282 份旧记录；R31-i 起审查结论直接写进本表，不再有新的批次记录，做了也拦不到以后的事。只是流程文字，不挡发布；现有检查一项没有放宽
 - [x] R31.24 macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`；0.1.23 发布时首次见到）
@@ -5826,6 +5827,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第三项在做（用户 2026-12-29 指定这台，从头做）：8 核、14 GB 内存，都放 `/home`。那台的 Docker 等一个总失败的联网检查，起不来；不改系统服务，用已装的 Podman 免特权跑，`docker` 由一个转调脚本代替。容器、OpenSSL、MuPDF、Git、git-lfs、tessdata 已成（12:46Z 至 13:17Z）；内核已成（14:16Z，26c2fc14，第二版 0290，`scripts/share-check.sh` 过）。为免测试窗口弹到桌面，装了系统包 xorg-server-xvfb。`scripts/release-tests.sh` 退出 0（db2d021aa 的内容，内核 2d23d83b，14:55Z 至 15:14Z）：5251 过 0 败 16 忽略，vendor 五包过，像素核对只在 macOS 跑。前两轮各败在测试环境：那台桌面自己的 fontconfig 把等宽字体改成 Maple Mono（用户规则优先，见 R30.29），空的 XDG_CONFIG_HOME 又缺用户文件夹的登记；测试改用只留 user-dirs 的配置目录。试出包（15:26Z 至 15:53Z，`packaging/linux/package.sh`、`bundle.sh`）：deb、rpm、Arch 包与 AppImage 皆成，`tests/scripts/linux-glibc.sh` 过，最高只要 GLIBC_2.28；AppImage 里 7 个应用以 ELY_SMOKE 各启动一次，皆答 ready。那台的显卡驱动在 Xvfb 下不能显示，启动这一步用了只解到 `~/upkeep/swrast` 的软件 Vulkan，没装进系统；真显卡上没有开过窗。没有试 `scripts/ci.sh` 整条，它要有标签
 - 接管（用户 2026-12-29）：五个仓库的维护归到一个 Cindy 会话，见 `docs/decisions.md`。接手时 HEAD 6d106578f，6 个未提交文件即 R31.66
 
+- [ ] R31.96 新议题 #309（Marcus112-CS，2026-12-30T07:53Z，功能请求）：ElyTable 查找加范围，工作表、整个工作簿、所有打开的工作簿
+  - 尚未接受的提议，不挡 0.1.24；对照 PRD 的 TABLE-08 后定进哪一批
+- [ ] R31.97 新议题 #310（Phantomcyber-ai，2026-12-30T12:01Z；#311 是十一秒后重发的同一份）：ElyTable 0.1.23 在 Windows 上粘贴没有内容，粘贴为值报错
+  - 读代码（2026-12-31）：两种失败不是一回事。粘贴为值没有发到引擎，是 `view/clip.rs` 的 `paste_copied` 认为剪贴板不是内核还留着的那份；粘贴文本到了引擎，内核没有多出撤销步骤，报“没有粘贴”。日志里看不出原因
+  - 待查：申报表多半带工作表保护，锁住的单元格是不是就这样失败（推测，未证实）；复制后剪贴板记号为何对不上
+  - 实测（2026-12-31，`ely-linux`，真内核）：工作表受保护时，粘贴文本与 HTML 都报“引擎没有粘贴”，与日志相符；不受保护时都成。内核其实说了原因（“Protected cells can not be modified.”），Ely 没有转给用户。报告者的文件是否受保护待问
+  - 完成标准：复现并写会败的测试，修好或说清原因；失败时告诉用户为什么；#310 答复，#311 作重复关闭
+- [ ] R31.98 新议题 #312（zrmin，2026-12-30T14:47Z，功能请求）：ElyPDF 加护眼底色
+  - 尚未接受的提议，不挡 0.1.24；ElyDoc 已有阅读底色（#189），ElyPDF 的页面现定为照文件原色，要做须改常设决定
+- [ ] R31.99 `tests/perf/test_child.py` 的 `test_a_ready_line_in_bytes_is_read` 在托管 Windows 上败过一次（9726e486，运行 52914561654 第 1 次）：量得的时间不大于 0；该提交没动这部分，已重跑。同一次的 macOS 任务 0 步骤，是没分到机器
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：照 `docs/standing.md` 发布条前置核本节的冻结清单。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.24 的两份

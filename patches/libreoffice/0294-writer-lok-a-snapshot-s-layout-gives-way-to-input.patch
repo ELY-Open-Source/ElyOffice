@@ -1,14 +1,17 @@
 Writer: under LOK, a snapshot's own layout gives way to input
 
-A recovery snapshot of a DOCX first lays the whole document out, and that
-layout never asked for input: soon after a long file opened, its first
-snapshot held a key back for the length of the layout, 421 pages at once in
-the test, 5 to 10 seconds on a real file (Ely R31.12). SwLayAction can stop
-for input, as the idle layout does; CalcLayout now tells it to while a
-snapshot runs. A layout cut short stops the snapshot for good, whichever
-input cut it, so no filter exports half a layout: the DOCX, RTF and DOC
-filters check right after it. The pages laid out stay; the idle layout and
-the next snapshot go on from there. A user's save still lays out all of it.
+A recovery snapshot of a DOCX, RTF or DOC first lays the whole document
+out, and that layout never asked for input: soon after a long file opened,
+its first snapshot held a key back for the length of the layout, 421 pages
+at once in the test, 5 to 10 seconds on a real file (Ely R31.12).
+SwLayAction can stop for input, as the idle layout does; CalcLayout now
+tells it to while a snapshot runs. Only input stops the snapshot, not the
+layout's own loop guard, so any other save does as before. Stopped once,
+the snapshot stays stopped: the DOCX and RTF filters throw right after the
+layout, the DOC filter returns, as SwWriter unlocks the view only after a
+return, and SaveAs and ConvertTo return after the layout for OLE objects.
+The pages laid out stay; the idle layout and the next snapshot go on from
+there. A user's save still lays out all of it.
 
 --- a/comphelper/source/misc/lok.cxx
 +++ b/comphelper/source/misc/lok.cxx
@@ -36,6 +39,34 @@ the next snapshot go on from there. A user's save still lays out all of it.
  /// Whether the running snapshot gave way to input.
  COMPHELPER_DLLPUBLIC bool isSnapshotStopped();
  /// Throws if a snapshot runs and input waits.
+--- a/sw/source/core/layout/layact.cxx
++++ b/sw/source/core/layout/layact.cxx
+@@ -71,6 +71,7 @@
+ #include <vector>
+ #include <comphelper/diagnose_ex.hxx>
+ #include <comphelper/lok.hxx>
++#include <comphelper/snapshot.hxx>
+ #include <drawdoc.hxx>
+ 
+ namespace
+@@ -103,6 +104,7 @@
+ // Time over already?
+ inline void SwLayAction::CheckIdleEnd()
+ {
++    const bool bGoesOn = !IsInterrupt();
+     if (!IsInterrupt())
+         m_bInterrupt = bool(GetInputType()) && Application::AnyInput(GetInputType());
+ 
+@@ -111,6 +113,9 @@
+         // Also check if the LOK client has any pending input events.
+         m_bInterrupt = comphelper::LibreOfficeKit::anyInput();
+     }
++    // Ely: input stops a snapshot; the loop guard does not.
++    if (bGoesOn && IsInterrupt())
++        comphelper::LibreOfficeKit::stopSnapshot();
+ }
+ 
+ void SwLayAction::SetStatBar( bool bNew )
 --- a/sw/source/core/view/viewsh.cxx
 +++ b/sw/source/core/view/viewsh.cxx
 @@ -78,6 +78,7 @@
@@ -63,24 +94,13 @@ the next snapshot go on from there. A user's save still lays out all of it.
      //the SetNewFieldLst() on the Doc was cut off and must be fetched again
      //(see flowfrm.cxx, txtfld.cxx)
 -    if ( aAction.IsExpFields() )
-+    if ( aAction.IsExpFields() && !aAction.IsInterrupt() )
++    if ( aAction.IsExpFields() && !comphelper::LibreOfficeKit::isSnapshotStopped() )
      {
          aAction.Reset();
 +        aAction.SetInputType( nInput );
          aAction.SetPaint( false );
          aAction.SetStatBar( true );
          aAction.SetReschedule( true );
-@@ -1263,6 +1269,10 @@
-         aAction.Action(GetOut());
-     }
- 
-+    // Ely: half a layout is never exported.
-+    if ( aAction.IsInterrupt() )
-+        comphelper::LibreOfficeKit::stopSnapshot();
-+
-     if ( VisArea().HasArea() )
-         InvalidateWindows( VisArea() );
-     if ( bEndProgress )
 --- a/sw/source/filter/ww8/docxexportfilter.cxx
 +++ b/sw/source/filter/ww8/docxexportfilter.cxx
 @@ -29,6 +29,7 @@
@@ -129,12 +149,43 @@ the next snapshot go on from there. A user's save still lays out all of it.
  #include "writerhelper.hxx"
  #include "writerwordglue.hxx"
  #include "ww8attributeoutput.hxx"
-@@ -3907,6 +3908,8 @@
+@@ -3907,6 +3908,9 @@
      SwViewShell* pViewShell = m_pDoc->getIDocumentLayoutAccess().GetCurrentViewShell();
      if( pViewShell != nullptr )
          pViewShell->CalcLayout();
-+    // Ely: a layout cut short exports nothing.
-+    comphelper::LibreOfficeKit::checkSnapshot();
++    // Ely: returned, not thrown: SwWriter unlocks after this.
++    if (comphelper::LibreOfficeKit::isSnapshotStopped())
++        return ERRCODE_ABORT;
  
      SwNodeOffset nMaxNode = m_pDoc->GetNodes().Count();
      ::StartProgress( STR_STATSTR_W4WWRITE, 0, sal_Int32(nMaxNode), m_pDoc->GetDocShell() );
+--- a/sw/source/uibase/app/docsh.cxx
++++ b/sw/source/uibase/app/docsh.cxx
+@@ -40,6 +40,7 @@
+ #include <sfx2/printer.hxx>
+ #include <sfx2/linkmgr.hxx>
+ #include <editeng/flstitem.hxx>
++#include <comphelper/snapshot.hxx>
+ #include <comphelper/lok.hxx>
+ #include <comphelper/classids.hxx>
+ #include <basic/sbmod.hxx>
+@@ -415,6 +416,9 @@
+     }
+ 
+     CalcLayoutForOLEObjects();  // format for OLE objects
++    // Ely: a snapshot stopped there writes nothing.
++    if (comphelper::LibreOfficeKit::isSnapshotStopped())
++        return false;
+ 
+     const bool bURLChanged = GetMedium() && GetMedium()->GetURLObject() != rMedium.GetURLObject();
+     const SwDBManager* const pMgr = m_xDoc->GetDBManager();
+@@ -662,6 +666,9 @@
+         m_xDoc->getIDocumentStatistics().UpdateDocStat( false, true );
+ 
+     CalcLayoutForOLEObjects();  // format for OLE objects
++    // Ely: a snapshot stopped there writes nothing.
++    if (comphelper::LibreOfficeKit::isSnapshotStopped())
++        return false;
+     // #i62875#
+     // reset compatibility flag <DoNotCaptureDrawObjsOnPage>, if possible
+     if (m_pWrtShell &&

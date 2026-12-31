@@ -507,8 +507,8 @@ fn a_stopped_writer_snapshot_keeps_the_document_and_its_changes() {
     assert!(again.contains("Typed"), "the point holds the edit");
 }
 
-#[test]
-fn a_snapshot_gives_way_while_it_lays_the_document_out() {
+/// A text stopped mid-layout, then edited, saved and read.
+fn stopped_mid_layout(format: &str) {
     let Some(install) = install() else {
         return eprintln!("SKIP: no pinned LOK build");
     };
@@ -517,18 +517,55 @@ fn a_snapshot_gives_way_while_it_lays_the_document_out() {
     write(&text, &big_text(60));
     let mut worker = Worker::spawn_dev(&install, &dir.path().join("profile")).expect("the worker");
     let doc = worker.load(&crate::file_url(&text)).expect("loads");
-    let point = |name: &str| crate::file_url(&dir.path().join(name));
+    let point = dir.path().join(format!("point.{format}"));
+    let url = crate::file_url(&point);
     // Check 1 precedes the export; its layout asks next.
     let error = doc
-        .snapshot_probed(&mut worker, &point("stopped.docx"), "docx", 2)
+        .snapshot_probed(&mut worker, &url, format, 2)
         .expect_err("the second check stops it");
     assert_eq!(error.kind(), ErrorKind::Interrupted, "{error}");
+    assert!(!point.exists(), "a stopped snapshot leaves no file");
     let partly = doc.pages(&mut worker).expect("the pages").len();
-    doc.snapshot(&mut worker, &point("whole.docx"), "docx")
+    // A locked view would show no cursor for typing.
+    let still = poll_until(
+        &mut worker,
+        &doc,
+        &Events::default(),
+        Duration::ZERO,
+        |_| true,
+    );
+    type_in(&mut worker, &doc, "Typed ");
+    let seen = poll_until(&mut worker, &doc, &still, HANG, |now| {
+        modified(now) && now.cursor.is_some() && now.cursor != still.cursor
+    });
+    assert!(modified(&seen), "the edit marks it modified");
+    assert_ne!(seen.cursor, still.cursor, "the cursor follows the text");
+    doc.snapshot(&mut worker, &url, format)
         .expect("the next snapshot");
     let whole = doc.pages(&mut worker).expect("the pages").len();
     assert!(whole > 300, "{whole} pages are too few to tell");
     assert!(partly * 2 < whole, "{partly} of {whole} pages came first");
+    let read = reread(&mut worker, &point, &dir.path().join("read.fodt"));
+    assert!(read.contains("Typed"), "the point holds the edit");
+    assert!(
+        read.contains("Paragraph 299 of section 59"),
+        "the point holds the end"
+    );
+}
+
+#[test]
+fn a_docx_snapshot_gives_way_while_it_lays_the_document_out() {
+    stopped_mid_layout("docx");
+}
+
+#[test]
+fn a_doc_snapshot_gives_way_while_it_lays_the_document_out() {
+    stopped_mid_layout("doc");
+}
+
+#[test]
+fn an_rtf_snapshot_gives_way_while_it_lays_the_document_out() {
+    stopped_mid_layout("rtf");
 }
 
 /// About half of each export's input checks (1469, 1706, 409).
