@@ -1,3 +1,4 @@
+use super::chart_place::cell;
 use super::rules::row;
 use super::sheet::open_book;
 use super::*;
@@ -379,18 +380,10 @@ fn charted(
     let (_dir, mut worker, doc) = open_book(sheet);
     doc.visible_area(&mut worker, visible, (256, 3840))
         .expect("the area");
-    let mut seen = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
-    let mut cell = |worker: &mut Worker, name: &str| {
-        worker.run(&doc, "cell.goto", &[name]).expect("the cell");
-        let before = seen.cell.cursor;
-        seen = poll_until(worker, &doc, &seen, HANG, |now| {
-            now.cell.cursor.is_some() && now.cell.cursor != before
-        });
-        seen.cell.cursor.expect("the cell's rect")
-    };
+    let seen = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     let spans: Vec<_> = data
         .iter()
-        .map(|(from, to)| (cell(&mut worker, from), cell(&mut worker, to)))
+        .map(|(from, to)| (cell(&mut worker, &doc, from), cell(&mut worker, &doc, to)))
         .collect();
     let all = written(&mut worker, &doc, source);
     worker

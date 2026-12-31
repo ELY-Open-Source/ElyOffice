@@ -26,8 +26,26 @@ fn book(rtl: bool, other: &str) -> String {
     )
 }
 
+/// The selection's first cell, such as `C5`.
+fn first(worker: &mut Worker, doc: &Doc) -> String {
+    let read = worker.values(doc, sheet::SELECTED).expect("the selection");
+    let range = sheet::selected_range(&read)
+        .expect("parses")
+        .expect("one range")
+        .range
+        .replace('$', "");
+    let cells = range.rsplit(['!', '.']).next().expect("cells");
+    let cell = cells.split(':').next().expect("a cell");
+    // Whole rows read as `1:10`.
+    match cell.parse::<u32>() {
+        Ok(row) => format!("A{row}"),
+        Err(_) => cell.to_string(),
+    }
+}
+
 /// The cell's rect, once the cursor shows it.
-fn cell(worker: &mut Worker, doc: &Doc, name: &str) -> Rect {
+pub(super) fn cell(worker: &mut Worker, doc: &Doc, name: &str) -> Rect {
+    let there = first(worker, doc);
     let before = poll_until(
         worker,
         doc,
@@ -36,9 +54,12 @@ fn cell(worker: &mut Worker, doc: &Doc, name: &str) -> Rect {
         |_| true,
     );
     worker.run(doc, "cell.goto", &[name]).expect("the cell");
-    let seen = poll_until(worker, doc, &before, HANG, |seen| {
-        seen.cell.cursor.is_some() && seen.cell.cursor != before.cell.cursor
-    });
+    let now = first(worker, doc);
+    assert_eq!(Some(now.as_str()), name.rsplit('!').next(), "{name}");
+    // A cursor already there sends no event.
+    let moved = |seen: &Events| now == there || seen.cell.cursor != before.cell.cursor;
+    let seen = poll_until(worker, doc, &before, HANG, moved);
+    assert!(moved(&seen), "the cursor never got to {name}");
     seen.cell.cursor.expect("the cell's rect")
 }
 
