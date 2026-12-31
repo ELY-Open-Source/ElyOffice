@@ -5113,8 +5113,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 两种 Mac 内核已编（arm64 5b8d35a0、Intel 5929cdff，share-check 过），整套在跑。`ely-windows` 的内核编后补丁又改过一行注释，核对不过，已换成现在的补丁重编，整套随后跑：内核重编过（2026-12-31T00:04:20Z，share-check 过），整套在跑。`ely-linux` 同样换过（内核 c7c810a5，share-check 过），整份 `scripts/release-tests.sh` 在跑
   - 完成标准：`ely-windows`、`ely-linux`、`ely-arm` 与两种 Mac 的新内核上，`ely-lok` 整套 0 败，含上面那条与 R31.83 的两条；过审
   - 教训：0293 在 Linux 两种机器上过了就勾了 R31.83。以后改内核补丁的条目，`ely-windows` 上 `ely-lok` 整套过了才勾
-- [ ] R31.93 Dependabot 警报 26 至 29（high，2026-12-30T23:17Z）：`ws` 低于 8.23.2、`js-yaml` 低于 4.3.3，可被特制数据拖垮。只在 `site/pnpm-lock.yaml`（开发依赖）与 `site/video/update-0.1.5/package-lock.json`，不进安装包、官网
-  - 改法（2026-12-31）：`ws` 到 8.23.4、`js-yaml` 到 4.3.3；`miniflare` 把 `ws` 锁死，照 `undici` 的做法在 `site/pnpm-workspace.yaml` 加覆盖；`pnpm audit` 另报的 `semver` 一并升。网站构建、25 条单测、64 条端到端测试过（有两三条本来就时过时不过，用旧依赖也一样，见 R31.25）。待审
+- [x] R31.93 Dependabot 警报 26 至 29（high，2026-12-30T23:17Z）：`ws` 低于 8.23.2、`js-yaml` 低于 4.3.3，可被特制数据拖垮。只在 `site/pnpm-lock.yaml`（开发依赖）与 `site/video/update-0.1.5/package-lock.json`，不进安装包、官网
+  - 改法（2026-12-31）：`ws` 到 8.23.4、`js-yaml` 到 4.3.3；`miniflare` 把 `ws` 锁死，照 `undici` 的做法在 `site/pnpm-workspace.yaml` 加覆盖；`pnpm audit` 另报的 `semver` 一并升。网站构建、25 条单测、64 条端到端测试过（有两三条本来就时过时不过，用旧依赖也一样，见 R31.25）。第 1 轮审查 PASS（e7c9d6b2）；推送后四条警报皆关闭（2026-12-31T00:24Z 核）
   - 完成标准：四条警报关闭；过审
 - [ ] R31.88 新议题 #308（Trsitamskull，2026-12-30T05:46Z，功能请求）：ElyDoc 右键图片另存为文件
   - 尚未接受的提议，不挡 0.1.24；对照 PRD 后定进哪一批
