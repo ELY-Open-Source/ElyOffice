@@ -104,9 +104,11 @@ fn typed(name: &str) -> Option<bool> {
 
 #[test]
 fn a_font_that_bars_editing_is_dropped_and_told() {
-    let Some(dropped) = typed("font-restricted.odt") else {
-        return;
-    };
-    assert!(dropped, "the load tells of the font it dropped");
+    for name in ["font-restricted.odt", "font-restricted.docx"] {
+        let Some(dropped) = typed(name) else {
+            return;
+        };
+        assert!(dropped, "{name}: the load tells of the font it dropped");
+    }
     assert_eq!(typed("font-free.odt"), Some(false), "a free font stays");
 }

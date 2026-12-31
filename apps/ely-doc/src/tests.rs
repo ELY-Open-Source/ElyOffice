@@ -476,6 +476,7 @@ fn an_outside_change_asks_and_keep_mine_overwrites() {
     );
 }
 
+mod barred;
 mod closing;
 mod compare;
 mod dropped;

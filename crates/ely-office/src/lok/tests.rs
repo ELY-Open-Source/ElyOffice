@@ -41,7 +41,7 @@ fn a_saved_font_pick_reaches_the_running_engine() {
 }
 
 #[test]
-fn a_file_whose_font_bars_editing_is_not_saved_over() {
+fn a_file_whose_font_bars_editing_is_a_risk() {
     ely_platform::test_root();
     let Some(install) = ely_lok::test_install() else {
         eprintln!("SKIP: no LOK build");
@@ -53,6 +53,7 @@ fn a_file_whose_font_bars_editing_is_not_saved_over() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office");
     for (name, risk) in [
         ("font-restricted.odt", Some(crate::Risk::Font)),
+        ("font-restricted.docx", Some(crate::Risk::Font)),
         ("font-free.odt", None),
     ] {
         let loaded = Lok::load(&mut worker, Load::File(&office.join(name), "")).expect(name);

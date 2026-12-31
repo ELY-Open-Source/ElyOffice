@@ -442,10 +442,14 @@ mod tests {
         let ours = identity(&install).expect("the identity");
         let wire = format!("+wire{}", ipc::WIRE);
         assert!(ours.0.ends_with(&wire), "{}", ours.0);
-        // wire10 frames lack the asking sheet's number.
-        let older = ours.0.replace(&wire, "+wire10");
-        for (version, welcome) in [(ours.0.clone(), true), (older, false)] {
-            let name = name(u64::from(welcome)).expect("a name");
+        // wire10 lacks the asking sheet's number, wire18 dropped fonts.
+        let older = |wire_then| ours.0.replace(&wire, wire_then);
+        for (at, version, welcome) in [
+            (0, ours.0.clone(), true),
+            (1, older("+wire10"), false),
+            (2, older("+wire18"), false),
+        ] {
+            let name = name(at).expect("a name");
             let listener = os::Listener::bind(&name, false).expect("bound");
             let engine = {
                 let ours = ours.clone();
