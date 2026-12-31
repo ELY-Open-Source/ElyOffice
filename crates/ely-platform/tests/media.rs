@@ -40,10 +40,16 @@ fn main() {
     pump(&|| player.position() >= seconds - 0.05);
     assert!(!player.ended());
     let (state, playing, at) = (player.state(), player.playing(), player.position());
-    assert!(
-        matches!(state, State::Ready { .. }) && !playing,
-        "held near the end: {state:?}, playing {playing}, at {at}"
-    );
+    if playing || !matches!(state, State::Ready { .. }) {
+        // Whether it plays on, or its rate was only late.
+        let later = Instant::now() + Duration::from_secs(1);
+        pump(&|| Instant::now() > later);
+        panic!(
+            "held near the end: {state:?}, playing {playing}, at {at}; a second later playing {}, at {}",
+            player.playing(),
+            player.position()
+        );
+    }
     assert_eq!(
         player.tick(true),
         Ok(false),
