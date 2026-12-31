@@ -448,6 +448,7 @@ fn a_delete_stays_with_its_workbook() {
 mod aids;
 mod analysis;
 mod annotate;
+mod barred;
 mod chinese;
 mod codepage;
 mod data;

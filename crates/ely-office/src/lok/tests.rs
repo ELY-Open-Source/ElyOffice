@@ -54,6 +54,9 @@ fn a_file_whose_font_bars_editing_is_a_risk() {
     for (name, risk) in [
         ("font-restricted.odt", Some(crate::Risk::Font)),
         ("font-restricted.docx", Some(crate::Risk::Font)),
+        ("font-restricted.ods", Some(crate::Risk::Font)),
+        ("font-restricted.odp", Some(crate::Risk::Font)),
+        ("font-restricted.pptx", Some(crate::Risk::Font)),
         ("font-free.odt", None),
     ] {
         let loaded = Lok::load(&mut worker, Load::File(&office.join(name), "")).expect(name);
