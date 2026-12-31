@@ -24,7 +24,7 @@ case $profile in
 esac
 build() { # cargo build arguments
   case $profile in
-    release) cargo build --manifest-path "$root/Cargo.toml" --release "$@" ;;
+    release) "$root/scripts/release-build.sh" "$@" ;;
     debug) cargo build --manifest-path "$root/Cargo.toml" "$@" ;;
   esac
 }
@@ -116,6 +116,12 @@ $("$root/packaging/macos/documents.sh" "$slug")
 </dict>
 </plist>
 PLIST
+# Ely's own programs; the engines come later (R31.22).
+if [ "$profile" = release ]; then
+  own=("$app/Contents/MacOS/$slug")
+  ! uses ely-lok || own+=("$engine/Contents/MacOS/ely-lok-worker")
+  python3 "$root/scripts/no-home.py" "${own[@]}" >&2
+fi
 # Nested code is signed before the app that holds it.
 for target in ${inner[@]+"${inner[@]}"} "$app"; do
   if [ "$identity" = - ]; then

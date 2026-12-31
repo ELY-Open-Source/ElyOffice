@@ -8,7 +8,20 @@ pub use stop::Stopper;
 pub use worded::{Locked, Then, Worded};
 
 use std::io::{self, Read, Write};
+use std::path::PathBuf;
 use std::process::Command;
+
+/// The checkout this build runs from, for engines not packaged.
+pub fn checkout() -> io::Result<PathBuf> {
+    // A release names no folder of its build machine.
+    #[cfg(debug_assertions)]
+    let root = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    #[cfg(not(debug_assertions))]
+    let root = std::env::current_exe()?
+        .parent()
+        .map(|dir| dir.join("../.."));
+    root.ok_or_else(|| io::Error::other("the program has no folder"))
+}
 
 /// A child that opens no console window on Windows.
 pub fn windowless(command: &mut Command) -> &mut Command {

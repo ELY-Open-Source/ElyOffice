@@ -24,7 +24,7 @@ need() { # path, what to run
     exit 1
   }
 }
-build() { cargo build --manifest-path "$root/Cargo.toml" --release "$@"; }
+build() { "$root/scripts/release-build.sh" "$@"; }
 release=${CARGO_TARGET_DIR:-$root/target}/release
 
 rm -rf "$out"
@@ -93,4 +93,9 @@ if uses ely-lok; then
   "$root/scripts/kernel-id.sh" "$out/libreoffice" "$out/libreoffice/program/ely-kernel-id"
 fi
 "$root/packaging/licenses.sh" "$slug" "$out/licenses"
+# Ely's own programs; the engines come later (R31.22).
+own=("$out/$slug$exe")
+[ -z "$exe" ] || own+=("$out/$slug-start.exe")
+! uses ely-lok || own+=("$out/ely-lok-worker$exe")
+python3 "$root/scripts/no-home.py" "${own[@]}" >&2
 echo "$out"

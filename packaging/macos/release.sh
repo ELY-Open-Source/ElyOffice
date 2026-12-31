@@ -59,7 +59,7 @@ pkgbuild --quiet --root "$dist/Kernel" --scripts "$work/scripts" --install-locat
   --identifier "$prefix.kernel" --version "$version" "$work/pkgs/kernel.pkg"
 # Login starts the engines; so does the install's end.
 build=${CARGO_TARGET_DIR:-$root/target}/release
-cargo build --manifest-path "$root/Cargo.toml" --release -p ely-login
+"$root/scripts/release-build.sh" -p ely-login
 mkdir -p "$work/login/Library/LaunchAgents" "$work/login/Library/Application Support/Ely Office"
 cp "$build/ely-login" "$work/login$login"
 if [ -n "${ELY_SIGN_IDENTITY:-}" ]; then

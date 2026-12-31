@@ -62,9 +62,7 @@ pub fn install_dir() -> io::Result<PathBuf> {
     {
         return Ok(installed);
     }
-    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../engines/lo-src")
-        .join(BUILT);
+    let dev = ely_ipc::checkout()?.join("engines/lo-src").join(BUILT);
     if dev.join(library).try_exists()? {
         return Ok(dev);
     }

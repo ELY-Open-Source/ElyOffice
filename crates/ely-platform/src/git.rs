@@ -120,9 +120,7 @@ fn own(exe: &Path) -> io::Result<PathBuf> {
     let trees = crate::apps::beside(exe, AppId::Tree)
         .into_iter()
         .chain(crate::apps::registered(AppId::Tree));
-    let built = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../engines/git")
-        .join(GIT);
+    let built = ely_ipc::checkout()?.join("engines/git").join(GIT);
     find(exe, trees, built)
 }
 

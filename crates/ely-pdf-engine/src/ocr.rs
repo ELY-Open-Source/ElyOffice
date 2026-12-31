@@ -19,11 +19,14 @@ pub struct OcrLine {
 }
 
 /// Beside the app, in its macOS bundle, or this build's.
-fn beside(dir: &Path) -> PathBuf {
-    [dir.join("tessdata"), dir.join("../Resources/tessdata")]
+fn beside(dir: &Path) -> io::Result<PathBuf> {
+    let found = [dir.join("tessdata"), dir.join("../Resources/tessdata")]
         .into_iter()
-        .find(|found| found.is_dir())
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engines/tessdata"))
+        .find(|found| found.is_dir());
+    match found {
+        Some(found) => Ok(found),
+        None => Ok(ely_ipc::checkout()?.join("engines/tessdata")),
+    }
 }
 
 /// The language data: `ELY_TESSDATA`, the app's, or this build's.
@@ -32,7 +35,7 @@ pub fn tessdata() -> io::Result<PathBuf> {
         Some(dir) => PathBuf::from(dir),
         None => {
             let exe = std::env::current_exe()?;
-            beside(exe.parent().unwrap_or(Path::new(".")))
+            beside(exe.parent().unwrap_or(Path::new(".")))?
         }
     };
     match found.join("eng.traineddata").is_file() {
@@ -122,10 +125,17 @@ mod tests {
             app.path().join("Contents/Resources/tessdata"),
         );
         std::fs::create_dir_all(&exe).expect("MacOS");
-        assert!(beside(&exe).ends_with("engines/tessdata"));
+        assert!(
+            beside(&exe)
+                .expect("a folder")
+                .ends_with("engines/tessdata")
+        );
         std::fs::create_dir_all(&data).expect("tessdata");
-        assert_eq!(beside(&exe), exe.join("../Resources/tessdata"));
+        assert_eq!(
+            beside(&exe).expect("a folder"),
+            exe.join("../Resources/tessdata")
+        );
         std::fs::create_dir(exe.join("tessdata")).expect("beside");
-        assert_eq!(beside(&exe), exe.join("tessdata"));
+        assert_eq!(beside(&exe).expect("a folder"), exe.join("tessdata"));
     }
 }

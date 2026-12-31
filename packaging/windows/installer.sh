@@ -47,7 +47,7 @@ done
 echo '!macroend' >>"$apps"
 # Beside the kernel: idle engines at login.
 if [ -d "$kernel" ]; then
-  cargo build --manifest-path "$root/Cargo.toml" --release -p ely-login
+  "$root/scripts/release-build.sh" -p ely-login
   cp "${CARGO_TARGET_DIR:-$root/target}/release/ely-login.exe" "$kernel/"
   "$root/scripts/kernel-id.sh" "$kernel" "$kernel/program/ely-kernel-id"
 fi
