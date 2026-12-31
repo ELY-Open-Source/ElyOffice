@@ -5112,6 +5112,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - `ely-arm`（内核 8ea5ab4a，share-check 过，2026-12-30）：`ely-lok` 932、ElyDoc 365、ElyShow 314、ElyTable 209、`ely-ui` 186、`ely-platform` 158、`ely-office` 100 过，0 败；公式那条与 R31.83 的两条都在内
   - 两种 Mac 内核已编（arm64 5b8d35a0、Intel 5929cdff，share-check 过），整套在跑。`ely-windows` 的内核编后补丁又改过一行注释，核对不过，已换成现在的补丁重编，整套随后跑：内核重编过（2026-12-31T00:04:20Z，c7c810a5，share-check 过），整套在跑
     - 第一遍 ElyDoc 361 过 2 败：`a_point_owed_a_minute_no_longer_gives_way`、`a_snapshot_stopped_by_input_stays_owed_and_unshown`，都是等满 60 秒；日志里 400 页文档存一次恢复点花了 101 秒与 91 秒（处理器时间 67、61 秒），内容无误。当时同一宿主上的 `ely-linux` 也在跑整套，推断是抢处理器。同一次的第二遍 363 过 0 败。待机器空闲时重跑 ElyDoc 整套，过了才算
+    - `ely-windows` 达标（1cfec0e9，2026-12-31T01:47:03Z）：第二遍跑完全部测试包，0 败，`ely-lok` 937、ElyShow 313、ElyTable 206 过，公式那条（旧补丁上必败）与两条插图都在内；机器空闲时 ElyDoc 整套连跑两遍，都是 363 过 0 败（02:18:34Z），那两条超时确是抢处理器。整套脚本首遍败后没走到 vendor 的测试，另补
   - `ely-linux` 同样换过（内核 9bd95c91，share-check 过）：整份 `scripts/release-tests.sh` 退出 0（e31c2611），`ely-lok` 933、ElyDoc 365 过，0 败，三条都在内
   - Mac arm64（内核 5b8d35a0，4e6224a2，2026-12-31T00:33:07Z）：整份 `scripts/release-tests.sh` 退出 0，5196 过 0 败 10 忽略，三条都在内；Intel 那套接着在跑
   - 完成标准：`ely-windows`、`ely-linux`、`ely-arm` 与两种 Mac 的新内核上，`ely-lok` 整套 0 败，含上面那条与 R31.83 的两条；过审
