@@ -539,6 +539,7 @@ fn stopped_mid_layout(format: &str) {
         modified(now) && now.cursor.is_some() && now.cursor != still.cursor
     });
     assert!(modified(&seen), "the edit marks it modified");
+    assert!(seen.cursor.is_some(), "the cursor shows");
     assert_ne!(seen.cursor, still.cursor, "the cursor follows the text");
     doc.snapshot(&mut worker, &url, format)
         .expect("the next snapshot");
