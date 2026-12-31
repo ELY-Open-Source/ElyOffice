@@ -165,7 +165,7 @@ class Ready(unittest.TestCase):
         self.assertGreater(self.ready(b"ready ElyDoc\n"), 0)
 
     def test_a_run_within_one_tick_of_a_coarse_clock_is_timed(self):
-        """Before Python 3.13 Windows ticks each 15.6 ms (R31.99)."""
+        """Before Python 3.13 Windows ticks each 10-16 ms (R31.99)."""
         with unittest.mock.patch.object(run.time, "monotonic", return_value=5.0):
             self.assertGreater(self.ready(b"ready ElyDoc\n"), 0)
 
