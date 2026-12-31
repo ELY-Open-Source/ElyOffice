@@ -374,3 +374,54 @@ fn text_alone_pastes_in_the_carets_format() {
     let refused = refused.expect_err("no text is an error");
     assert!(refused.to_string().contains("no text"), "{refused}");
 }
+
+/// #310: another file's cell lands in the open one.
+#[test]
+fn a_copied_cell_pastes_into_an_open_cell_without_a_break() {
+    use super::super::clip::{copy_out, paste_clip};
+    let Some(install) = crate::client::tests::install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let mut load = |name: &str| {
+        let path = dir.path().join(name);
+        std::fs::write(&path, BOOK).expect("the book writes");
+        worker
+            .load(&crate::file_url(&path))
+            .expect("the book loads")
+    };
+    let (from, to) = (load("from.fods"), load("to.fods"));
+    let mut copied = None;
+    worker.run(&from, "cell.goto", &["B1"]).expect("the cell");
+    copy_out(&mut worker, &from, false, |clip| {
+        copied = Some(clip.clone());
+        Ok(())
+    })
+    .expect("the cell copies");
+    let clip = copied.expect("a clip");
+    assert!(matches!(clip, Clip::Html { .. } | Clip::Pictured { .. }));
+    for (cell, clip, want) in [
+        ("C1", clip.clone(), "x6"),
+        ("C2", Clip::Text("plain".into()), "xplain"),
+    ] {
+        worker.run(&to, "cell.goto", &[cell]).expect("the cell");
+        worker.post_key(&to, 'x' as u32, 535).expect("x types");
+        paste_clip(&mut worker, &to, clip).expect("it pastes in the edit");
+        worker.post_key(&to, 0, 1280).expect("Enter enters");
+        assert_eq!(text_at(&mut worker, &to, cell), want, "{cell}");
+    }
+    // Outside an edit the cell comes with its format.
+    worker.run(&to, "cell.goto", &["D1"]).expect("the cell");
+    paste_clip(&mut worker, &to, clip).expect("it pastes");
+    assert_eq!(text_at(&mut worker, &to, "D1"), "6");
+}
+
+/// `cell`'s text on the book's sheet.
+fn text_at(worker: &mut Worker, doc: &Doc, cell: &str) -> String {
+    let read = worker
+        .values(doc, &crate::sheet::cell_at_query(&format!("S!{cell}")))
+        .expect("the cell reads");
+    crate::sheet::cell_at(&read).expect("a cell").text
+}

@@ -136,8 +136,29 @@ pub(super) fn paste(worker: &mut Worker, doc: &Doc) -> io::Result<()> {
     else {
         return Ok(());
     };
+    paste_clip(worker, doc, clip)
+}
+
+/// Pastes `clip`; an open cell takes its text alone.
+pub(super) fn paste_clip(worker: &mut Worker, doc: &Doc, clip: Clip) -> io::Result<()> {
+    let clip = match clip {
+        Clip::Html { text, .. } | Clip::Pictured { text, .. }
+            if !text.is_empty() && in_cell(worker, doc)? =>
+        {
+            Clip::Text(text)
+        }
+        clip => clip,
+    };
     let (mime, data) = flavor_of(clip);
     worker.paste(doc, mime, &data)
+}
+
+/// Served only by Calc's cell edit shell, never disabled.
+const IN_CELL: &str = ".uno:InsertFieldSheet";
+
+/// Whether a cell of `doc` is being typed in.
+fn in_cell(worker: &mut Worker, doc: &Doc) -> io::Result<bool> {
+    Ok(doc.is_sheet() && crate::menu::runs(worker, doc, &[IN_CELL])?.allows(IN_CELL))
 }
 
 /// Pastes the clipboard's plain text; the caret's format holds.
