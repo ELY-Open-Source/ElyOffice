@@ -41,7 +41,8 @@ test("the lamp turns the page dark in a wave", async ({ page }) => {
     const fill = (g: SVGGElement) => getComputedStyle(g.querySelector(".face.top")!).fill;
     // Set between the near landing and the far start.
     const gap = (wave(near) + 0.2 + wave(far)) / 2;
-    for (const a of document.getAnimations()) a.currentTime = gap * 1000;
+    const fades = document.getAnimations().filter((a) => a instanceof CSSTransition && a.transitionProperty === "fill");
+    for (const a of fades) a.currentTime = gap * 1000;
     return {
       steps: [wave(near), wave(far)],
       near: [fill(near), near.style.getPropertyValue("--tone-dark")],
