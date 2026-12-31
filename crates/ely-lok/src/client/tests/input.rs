@@ -132,6 +132,7 @@ fn the_kernels_close_and_crash_keys_are_refused() {
         return;
     }
     let (dir, mut worker, doc) = open(FODT);
+    let at = worker.now(&doc).expect("the revision").rev;
     // Mod1+W, Mod1+F4, Mod1+Q close the frame or quit.
     for key in [534, 771, 528] {
         let refused = worker.post_key(&doc, 0, MOD1 | key).expect_err("refused");
@@ -150,6 +151,11 @@ fn the_kernels_close_and_crash_keys_are_refused() {
         let turned = worker.turn(&doc, 1, Some((0, key)));
         assert!(turned.is_err(), "nor as a page turn");
     }
+    let now = worker.now(&doc).expect("the revision").rev;
+    assert_eq!(now, at, "a refused key is no change");
+    worker.post_key(&doc, 0, 1027).expect("right posts");
+    let now = worker.now(&doc).expect("the revision").rev;
+    assert_eq!(now, at + 1, "a key taken is one");
     // A close the kernel took would land by now.
     std::thread::sleep(std::time::Duration::from_millis(500));
     let text = paragraphs(&saved(&dir, &mut worker, &doc, "out.fodt"));

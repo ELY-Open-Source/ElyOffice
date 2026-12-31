@@ -5888,6 +5888,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 实测（2026-12-31，`ely-arm`，0295 内核）：文字、表格、演示的 486 个默认快捷键各在新打开的文件里按一次，只有这两个段错误：前者只在文字文档，后者三种都崩。0.1.23 没有实跑；没有核应用界面会不会先截住这两个键
   - 改法：worker 与关闭框的键一样拒收，报错不崩；测试 `the_kernels_close_and_crash_keys_are_refused`
   - 第 1 轮（d562156b2）没过：Windows 上用 AltGr+E 打 € 会被当成 `Ctrl+Alt+E` 截住（原先就有）；`Worker::turn` 也能带键进内核，没守住。改：AltGr 打出的字符一律当文字放行（文档里与载入中都是），两条路共用一道拒收，提示改为“不支持这个快捷键”
+  - 第 2 轮（2753be10a）没过：拒收没有算作“未改动”，没改过的文件按了这些键会显示未保存。问过 advisor：拒收要顺着走完送来的和据结果改状态的各处。改：`is_unchanged` 认这种拒收（提示照发）；worker 不为被拒的键推进修订号。测试 `altgr_types_and_a_shortcut_kept_out_leaves_the_file_saved` 去掉改法即败（本机 Windows，真引擎）
+  - 已知边界：按了被拒的键后，保存仍可能按“给键入让路”多等一次，至多 2 秒
   - 完成标准：测试改前败、改后过；486 个快捷键重跑一遍不崩；过审
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下

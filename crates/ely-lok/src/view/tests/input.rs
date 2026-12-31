@@ -385,34 +385,71 @@ fn a_left_press_marks_a_drag_until_its_release_and_each_notifies() {
     window.simulate_mouse_up(at, gpui::MouseButton::Right, keys);
 }
 
-/// The E key with Ctrl and Alt; AltGr's gives `key_char`.
-fn altgr(key_char: Option<&str>) -> gpui::KeyDownEvent {
-    let mut keystroke = gpui::Keystroke::parse("ctrl-alt-e").expect("a key");
+/// A key press; `preferred` marks AltGr's characters.
+fn press(keys: &'static str, key_char: Option<&str>, preferred: bool) -> gpui::KeyDownEvent {
+    let mut keystroke = gpui::Keystroke::parse(keys).expect("a key");
     keystroke.key_char = key_char.map(Into::into);
     gpui::KeyDownEvent {
         keystroke,
         is_held: false,
-        prefer_character_input: key_char.is_some(),
+        prefer_character_input: preferred,
     }
 }
 
 #[test]
-fn a_character_typed_with_altgr_is_no_shortcut() {
+fn altgr_types_and_a_shortcut_kept_out_leaves_the_file_saved() {
     let Some(install) = crate::client::tests::install() else {
         eprintln!("SKIP: no pinned LOK build");
         return;
     };
     let mut cx = TestAppContext::single();
     let (view, _) = cx.update(|app| live_view(app, &install));
+    let said = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let heard = said.clone();
+    cx.update(|app| {
+        app.subscribe(&view, move |_, error: &crate::LokError, _| {
+            heard.borrow_mut().push(error.0.clone())
+        })
+        .detach()
+    });
     let (_, cx) = cx.add_window_view(|_, _| gpui::Empty);
-    for (key_char, sent) in [(Some("€"), 0), (None, 1)] {
-        let event = altgr(key_char);
-        cx.update(|window, app| {
+    // The kernel's Mod1 is Cmd on macOS.
+    let [extensions, edit_mode, close] = if cfg!(target_os = "macos") {
+        ["cmd-alt-e", "cmd-shift-m", "cmd-w"]
+    } else {
+        ["ctrl-alt-e", "ctrl-shift-m", "ctrl-w"]
+    };
+    for (keys, key_char, preferred, sent) in [
+        ("ctrl-alt-e", Some("€"), true, 0),
+        (extensions, Some("e"), false, 1),
+        (extensions, None, false, 1),
+        (edit_mode, None, false, 1),
+        (close, None, false, 1),
+    ] {
+        let event = press(keys, key_char, preferred);
+        let edited = cx.update(|window, app| {
             view.update(app, |view, cx| {
                 let before = view.sent;
                 view.on_key_down(&event, window, cx);
-                assert_eq!(view.sent - before, sent, "{key_char:?}");
+                assert_eq!(view.sent - before, sent, "{keys} {key_char:?}");
+                view.edited
             })
         });
+        let landed = super::commands::settle(cx, |app| {
+            let view = view.read(app);
+            view.reported(view.sent)
+        });
+        assert!(landed, "{keys} {key_char:?} lands");
+        cx.update(|_, app| {
+            let view = view.read(app);
+            assert_eq!(view.edited, edited, "{keys} {key_char:?} is no edit");
+            assert!(
+                !view.unconfirmed(),
+                "{keys} {key_char:?} leaves the file saved"
+            );
+        });
     }
+    let said = said.borrow();
+    assert_eq!(said.len(), 4, "each says so: {said:?}");
+    assert!(said.iter().all(|why| why.starts_with(crate::NO_KEY)));
 }

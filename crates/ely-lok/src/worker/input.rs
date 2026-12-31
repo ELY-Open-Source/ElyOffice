@@ -105,7 +105,7 @@ const CLOSING: [i64; 3] = [534, 771, 528];
 const CRASHING: [i64; 2] = [0x320c, 0x6204];
 
 /// Refuses the keys that end the frame or the kernel.
-fn allowed(key_code: i64) -> io::Result<()> {
+pub(super) fn allowed(key_code: i64) -> io::Result<()> {
     // Mod1 with W, F4 or Q closes our document.
     let why = if key_code & 0x2000 != 0 && CLOSING.contains(&(key_code & 0x0fff)) {
         "closes the kernel's frame"

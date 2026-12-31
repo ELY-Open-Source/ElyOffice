@@ -111,7 +111,12 @@ pub fn is_nothing(error: &io::Error) -> bool {
 
 /// Whether `error` came with the document surely as before.
 pub fn is_unchanged(error: &io::Error) -> bool {
-    is_nothing(error) || is_stale(error) || error.to_string().starts_with(ipc::UNTOUCHED)
+    let said = error.to_string();
+    // A shortcut kept out never reached the kernel.
+    is_nothing(error)
+        || is_stale(error)
+        || said.starts_with(ipc::UNTOUCHED)
+        || said.starts_with(ipc::NO_KEY)
 }
 
 /// Whether the kernel ran the command but changed nothing.

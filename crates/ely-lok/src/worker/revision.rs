@@ -171,6 +171,9 @@ pub fn bump(request: u8, payload: &[u8]) -> Option<u64> {
     if !changes || request == tag::POST_MOUSE && hover(&mut unpack) {
         return None;
     }
+    if kept_out(request, &mut unpack) {
+        return None;
+    }
     // The colour scheme touches neither the document nor the selection.
     if request == tag::POST_UNO
         && unpack
@@ -188,6 +191,19 @@ pub(super) fn changed(id: u64) {
     if let Some(revision) = state().revisions.get_mut(&id) {
         *revision += 1;
     }
+}
+
+/// A key refused before the kernel changes nothing.
+fn kept_out(request: u8, unpack: &mut Unpack) -> bool {
+    let before = match request {
+        tag::POST_KEY => 1,
+        tag::TURN => 2,
+        _ => return false,
+    };
+    // Its character, after a turn's step, then the key.
+    let read = (0..before).try_for_each(|_| unpack.i64().map(drop));
+    read.and_then(|()| unpack.i64())
+        .is_ok_and(|key| super::input::allowed(key).is_err())
 }
 
 /// A move with no button held changes nothing.
