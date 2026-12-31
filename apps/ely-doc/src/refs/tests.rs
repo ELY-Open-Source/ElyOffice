@@ -404,7 +404,11 @@ fn a_formula_too_deep_to_lay_out_comes_back_in_its_box() {
     assert!(open(&mut cx).0, "the formula edits");
     write_formula(&mut cx, &docs, false, &deep);
     assert_eq!(refused(&mut cx).1, deep);
-    with_window(&mut cx, &docs, |docs, _, _| docs.dialog = None);
+    // As a closed box does; unsaid, it voids the next.
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.dialog = None;
+        cx.notify();
+    });
     let (edits, field) = open(&mut cx);
     assert!(edits, "still selected");
     let kept = cx.update(|app| field.read(app).text().to_string());

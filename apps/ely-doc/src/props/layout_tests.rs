@@ -423,13 +423,9 @@ fn page_numbers_margin_presets_and_small_caps_land_in_docx() {
     settle(&cx, |app| margins(app) == narrow);
     settled(&cx, &docs);
     run(&mut cx, "edit.undo");
-    settle(&cx, |app| margins(app) != narrow);
+    // One step takes back all four; they report in turn.
+    settle(&cx, |app| margins(app) == first);
     settled(&cx, &docs);
-    assert_eq!(
-        cx.update(|app| margins(app)),
-        first,
-        "one step takes back all four sides"
-    );
     run(&mut cx, "edit.redo");
     settle(&cx, |app| margins(app) == narrow);
 

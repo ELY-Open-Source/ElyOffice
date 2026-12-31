@@ -5892,6 +5892,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 3 轮（c68838333）过审，无阻断；五处整套待跑完。没有核 € 在 Windows 上最后真的进了文档
   - 已知边界：按了被拒的键后，保存仍可能按“给键入让路”多等一次，至多 2 秒
   - 完成标准：测试改前败、改后过；486 个快捷键重跑一遍不崩；过审
+- [ ] R31.104 ElyDoc 两条测试在机器忙时会败（0296 整套查出，2026-12-31）
+  - 现象：`a_formula_too_deep_to_lay_out_comes_back_in_its_box` 在 `ely-arm`（2753be10a）与 `ely-linux`（c68838333）的整套里都败，60 秒没等到公式框；`page_numbers_margin_presets_and_small_caps_land_in_docx` 在 `ely-linux` 败，撤销后只有左右边距还原。前一条在 `ely-linux` 上单跑 22 次全过
+  - 原因一：测试直接清掉对话框，不发通知；机器忙时别的通知晚到，`watch_dialogs` 这才看见框已关，把刚发出的读取作废（日志 `a dialog read for tab 0 lapsed`）。产品里关框即通知，不受影响。改：测试关框时也通知。反证：打开公式框后立刻补一次通知，改前必败，改后过（本机 Windows）
+  - 原因二（由数值与代码推断，没有单独重现）：左右、上下两组边距分两次报到，测试只等第一次有变化。改：等四个值都还原，等不到仍会败
+  - 完成标准：过审；五处整套里两条都过
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：照 `docs/standing.md` 发布条前置核本节的冻结清单。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.24 的两份
