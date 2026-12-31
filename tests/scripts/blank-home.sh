@@ -59,10 +59,14 @@ try:
     # Any other end, case or encoding is told and left.
     lives("/home/ada")
     elf = b"\x7fELF\0"
-    odd = [b"/home/ada" + end for end in (b"\0", b" lab/x", b",inc/x", b"'s/x", b'"', b".b/x", "流/x".encode(), b"")]
+    odd = [b"/home/ada" + end for end in (b"\0", b" lab/x", b",inc/x", b"'s/x", b'"', b".", "流/x".encode(), b"")]
     odd += [b"/Home/Ada/x\0", "/home/ada/x".encode("utf-16-le"), b"\\home\\ada\\x\0"]
     for number, name in enumerate(odd):
         refused(f"odd{number}/a", elf + b"/home/ada/x\0" + name, "in another way")
+    # A longer name is another's folder, and stays.
+    near = write("near/a", elf + b"/home/ada/x\0/home/ada.b/y\0/home/adam/z\0")
+    if run(near) or read(near) != elf + b"/home/xxx/x\0/home/ada.b/y\0/home/adam/z\0":
+        fail(f"beside a neighbour the file reads {read(near)!r}")
     head = b"!<arch>\n" + f"{'settings.txt/':<16}{0:<12}{0:<6}{0:<6}{'100644':<8}{12:<10}`\n".encode()
     for name, data in (("a.ini", b"path=/home/ada/engines\n"), ("a.deb", head + b"/home/ada/x\n"), ("liba.a", head + b"/home/ada/x\n"), ("A.class", b"\xca\xfe\xba\xbe/home/ada/A\0")):
         refused(f"not-{name}/{name}", data, "no program")

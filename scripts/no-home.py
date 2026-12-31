@@ -68,14 +68,19 @@ def plain(data):
 
 
 def needles():
-    """Each folder in UTF-8 and UTF-16."""
-    # "/root" alone may be any word.
-    named = [folder + "/" if folder == "/root" else folder for folder in folders()]
-    return {plain(folder.encode(codec)) for folder in named for codec in ("utf-8", "utf-16-le")}
+    """Finds each folder, in UTF-8 and UTF-16, not longer names."""
+    found = []
+    for folder in folders():
+        # "/root" alone may be any word.
+        rest = "" if folder == "/root" else r"(?![a-z0-9_-]|\.[a-z0-9])"
+        wide = "" if folder == "/root" else r"(?![a-z0-9_-]\0|\.\0[a-z0-9]\0)"
+        name = folder + "/" if folder == "/root" else folder
+        found += [re.escape(plain(name.encode("utf-8"))) + rest.encode(), re.escape(plain(name.encode("utf-16-le"))) + wide.encode()]
+    return re.compile(b"|".join(found), re.S)
 
 
 def naming(paths, wanted):
-    """The files under `paths` that hold one of `wanted`."""
+    """The files under `paths` where `wanted` is found."""
     for path in under(paths):
         if os.path.islink(path):
             data = os.fsencode(os.readlink(path))
@@ -83,7 +88,7 @@ def naming(paths, wanted):
             with open(path, "rb") as f:
                 data = f.read()
         data = plain(data)
-        if any(needle in data for needle in wanted):
+        if wanted.search(data):
             yield path
 
 
@@ -113,7 +118,7 @@ def blank(paths):
             top, name = home.rsplit("/", 1)
             data = data.replace(f"{home}/".encode(), f"{top}/".encode() + b"x" * len(name.encode()) + b"/")
         whole = plain(data)
-        named = any(needle in whole for needle in wanted)
+        named = wanted.search(whole)
         if data == before and not named:
             continue
         kept = os.stat(path)

@@ -82,6 +82,12 @@ try:
         case(top + name, (top + name).replace("/", "\\") + "/x.rs", False)
         case(top + name, "cargo/registry/lib.rs ely/crates/one", True)
     case(top + "/home/ely", top + "/HOME/ELY/x.rs", False)
+    # A longer name is another's folder, as GitHub's runneradmin.
+    for other in ("ely2/x", "elyadmin/x", "ely-a/x", "ely_a/x", "ely.a/x"):
+        case(top + "/home/ely", top + "/home/" + other, True)
+        case(top + "/home/ely", top + "/home/" + other + " " + top + "/home/ely/x", False)
+    for end in ("", ".", " a/x", "\u00e9/x", ";", "'s"):
+        case(top + "/home/ely", top + "/home/ely" + end, False)
     case(top + "/home/ely", top + "/srv/cargo:/x.rs" if not windows else "C:/srv/cargo/x.rs", False, cargo=top + ("/srv/cargo" if windows else "/srv/cargo:"))
     case(top + "/home/ely", os.path.join(root, "crates"), False)
     if not windows:
