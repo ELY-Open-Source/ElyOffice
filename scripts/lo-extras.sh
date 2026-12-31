@@ -2,6 +2,10 @@
 # Usage: lo-extras.sh <kernel> — lists bundled extras the build prunes.
 set -euo pipefail
 kernel=${1:?the kernel folder, such as engines/lo-src/instdir}
+# For gdb alone, and they name the build machine's folders.
+for helper in "$kernel"/program/*-gdb.py; do
+  [ ! -e "$helper" ] || echo "$helper"
+done
 # share/ on Linux and Windows, Resources/ in a macOS bundle.
 for extensions in "$kernel"/share/extensions "$kernel"/Resources/extensions; do
   [ -d "$extensions" ] || continue

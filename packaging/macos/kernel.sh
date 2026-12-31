@@ -35,6 +35,7 @@ for binary in ${code[@]+"${code[@]}"}; do
     codesign --force --options runtime --timestamp --sign "$identity" "$binary"
   fi
 done
+python3 "$root/scripts/no-home.py" "$out" >&2
 # Signed files are the ones hashed.
 "$root/scripts/kernel-id.sh" "$out" "$out/Resources/ely-kernel-id"
 echo "$out"

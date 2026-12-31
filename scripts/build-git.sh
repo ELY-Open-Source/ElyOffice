@@ -41,10 +41,15 @@ flags="prefix=$out RUNTIME_PREFIX=YesPlease INSTALL_SYMLINKS=YesPlease NO_GETTEX
 compiler=()
 [ "$(uname)" != Darwin ] || compiler=("CC=cc -arch $(uname -m)")
 record="$flags${compiler[@]+ ${compiler[*]}}"
-if [ "$(cat "$out/.flags" 2>/dev/null)" != "$record" ]; then
+if [ "$(cat "$out.flags" 2>/dev/null)" != "$record" ]; then
   rm -rf "$out"
 fi
 # shellcheck disable=SC2086
 env -u CARGO_TARGET_DIR make -C "$src" $flags ${compiler[@]+"${compiler[@]}"} -j"$jobs" install # Git's Rust uses its target/
-echo "$record" >"$out/.flags"
+# Without gettext nothing reads it; still it names the build.
+helper=$out/libexec/git-core/git-sh-i18n
+sed "s|TEXTDOMAINDIR=\"$out/share/locale\"|TEXTDOMAINDIR=|" "$helper" >"$helper.new"
+cat "$helper.new" >"$helper" && rm "$helper.new"
+python3 "$root/scripts/blank-home.py" "$out"
+echo "$record" >"$out.flags"
 "$out/bin/git" --version

@@ -93,9 +93,5 @@ if uses ely-lok; then
   "$root/scripts/kernel-id.sh" "$out/libreoffice" "$out/libreoffice/program/ely-kernel-id"
 fi
 "$root/packaging/licenses.sh" "$slug" "$out/licenses"
-# Ely's own programs; the engines come later (R31.22).
-own=("$out/$slug$exe")
-[ -z "$exe" ] || own+=("$out/$slug-start.exe")
-! uses ely-lok || own+=("$out/ely-lok-worker$exe")
-python3 "$root/scripts/no-home.py" "${own[@]}" >&2
+python3 "$root/scripts/no-home.py" "$out" >&2
 echo "$out"

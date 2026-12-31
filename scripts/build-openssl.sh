@@ -34,6 +34,7 @@ cd "$work/openssl-$version"
 make -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 rm -rf "$out"
 make install_sw
+python3 "$root/scripts/blank-home.py" "$out"/lib/*.a
 # Packaging ships the licence from this prefix.
 cp LICENSE.txt "$out/"
 # ci.sh compares it with the container's glibc.
