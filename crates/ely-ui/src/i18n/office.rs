@@ -40,6 +40,10 @@ pub(super) const EN: &[(&str, &str)] = &[
         "office.error.changed",
         "The document changed meanwhile; try again",
     ),
+    (
+        "office.error.shortcut",
+        "Ely does not support this shortcut; nothing changed",
+    ),
     ("office.print.failed", "Printing failed: {error}"),
     ("office.print.preview", "Print Preview"),
     ("office.print.printer", "Printer"),
@@ -378,6 +382,7 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("office.error.conflict", "{name} 已在磁盘上改动，保存已停止"),
     ("office.error.convert", "格式转换要写成新文件，请换个名字"),
     ("office.error.changed", "文档在此间已改动，请重试"),
+    ("office.error.shortcut", "Ely 不支持这个快捷键，文档未改动"),
     ("office.print.failed", "打印失败：{error}"),
     ("office.print.preview", "打印预览"),
     ("office.print.printer", "打印机"),

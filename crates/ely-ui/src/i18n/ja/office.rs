@@ -43,6 +43,10 @@ pub(super) const JA: &[(&str, &str)] = &[
         "office.error.changed",
         "その間にドキュメントが変更されました。もう一度お試しください",
     ),
+    (
+        "office.error.shortcut",
+        "Ely はこのショートカットに対応していません。ドキュメントは変更されていません",
+    ),
     ("office.print.failed", "印刷に失敗しました: {error}"),
     ("office.print.preview", "印刷プレビュー"),
     ("office.print.printer", "プリンター"),

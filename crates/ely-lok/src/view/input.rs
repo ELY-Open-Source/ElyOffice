@@ -17,6 +17,15 @@ actions!(
     [Copy, Cut, Paste, PasteText, NextField, PreviousField]
 );
 
+/// AltGr's characters are text, though Ctrl and Alt show.
+pub fn types(event: &KeyDownEvent) -> bool {
+    let keys = &event.keystroke;
+    event.prefer_character_input
+        && keys.key_char.is_some()
+        && keys.modifiers.control
+        && keys.modifiers.alt
+}
+
 /// The key context of every LokView.
 pub const CONTEXT: &str = "LokView";
 
@@ -446,6 +455,9 @@ impl LokView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if types(event) {
+            return;
+        }
         if let Some(action) = clip::chord(&event.keystroke) {
             log::info!("lok: clipboard key {} as its action", event.keystroke.key);
             window.dispatch_action(action, cx);

@@ -86,7 +86,7 @@ impl Hold {
         let typed = key.key_char.is_some()
             && !matches!(key.key.as_str(), "enter" | "tab")
             && !(m.control || m.platform || m.alt || m.function);
-        if self.tab.is_none() || typed {
+        if self.tab.is_none() || typed || ely_lok::types(event) {
             return;
         }
         self.keep(key.clone());
@@ -248,4 +248,31 @@ pub(crate) fn hand_over<H: Host>(id: u64, window: &mut Window, cx: &mut Context<
             log::info!("office: tab {id} landed after its window");
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{AppContext as _, KeyDownEvent, Keystroke, TestAppContext};
+
+    #[test]
+    fn a_character_typed_with_altgr_waits_for_its_text() {
+        let cx = TestAppContext::single();
+        let hold = cx.update(|app| app.new(super::Hold::new));
+        for (key_char, kept) in [(Some("€"), 0), (None, 1)] {
+            let mut keystroke = Keystroke::parse("ctrl-alt-e").expect("a key");
+            keystroke.key_char = key_char.map(Into::into);
+            let event = KeyDownEvent {
+                keystroke,
+                is_held: false,
+                prefer_character_input: key_char.is_some(),
+            };
+            cx.update(|app| {
+                hold.update(app, |hold, cx| {
+                    hold.tab = Some(1);
+                    hold.key_down(&event, cx);
+                    assert_eq!(hold.take(1).len(), kept, "{key_char:?}");
+                })
+            });
+        }
+    }
 }

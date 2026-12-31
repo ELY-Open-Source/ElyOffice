@@ -384,3 +384,35 @@ fn a_left_press_marks_a_drag_until_its_release_and_each_notifies() {
     );
     window.simulate_mouse_up(at, gpui::MouseButton::Right, keys);
 }
+
+/// The E key with Ctrl and Alt; AltGr's gives `key_char`.
+fn altgr(key_char: Option<&str>) -> gpui::KeyDownEvent {
+    let mut keystroke = gpui::Keystroke::parse("ctrl-alt-e").expect("a key");
+    keystroke.key_char = key_char.map(Into::into);
+    gpui::KeyDownEvent {
+        keystroke,
+        is_held: false,
+        prefer_character_input: key_char.is_some(),
+    }
+}
+
+#[test]
+fn a_character_typed_with_altgr_is_no_shortcut() {
+    let Some(install) = crate::client::tests::install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let mut cx = TestAppContext::single();
+    let (view, _) = cx.update(|app| live_view(app, &install));
+    let (_, cx) = cx.add_window_view(|_, _| gpui::Empty);
+    for (key_char, sent) in [(Some("€"), 0), (None, 1)] {
+        let event = altgr(key_char);
+        cx.update(|window, app| {
+            view.update(app, |view, cx| {
+                let before = view.sent;
+                view.on_key_down(&event, window, cx);
+                assert_eq!(view.sent - before, sent, "{key_char:?}");
+            })
+        });
+    }
+}

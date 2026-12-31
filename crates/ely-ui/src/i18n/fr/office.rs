@@ -43,6 +43,10 @@ pub(super) const FR: &[(&str, &str)] = &[
         "office.error.changed",
         "Le document a changé entre-temps ; réessayez",
     ),
+    (
+        "office.error.shortcut",
+        "Ely ne prend pas en charge ce raccourci ; rien n’a changé",
+    ),
     ("office.print.failed", "L’impression a échoué : {error}"),
     ("office.print.preview", "Aperçu avant impression"),
     ("office.print.printer", "Imprimante"),

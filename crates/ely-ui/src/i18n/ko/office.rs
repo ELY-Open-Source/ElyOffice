@@ -43,6 +43,10 @@ pub(super) const KO: &[(&str, &str)] = &[
         "office.error.changed",
         "그사이 문서가 바뀌었습니다. 다시 시도하십시오",
     ),
+    (
+        "office.error.shortcut",
+        "Ely는 이 단축키를 지원하지 않습니다. 문서는 바뀌지 않았습니다",
+    ),
     ("office.print.failed", "인쇄하지 못했습니다: {error}"),
     ("office.print.preview", "인쇄 미리 보기"),
     ("office.print.printer", "프린터"),

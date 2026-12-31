@@ -147,6 +147,8 @@ fn the_kernels_close_and_crash_keys_are_refused() {
             refused.to_string().contains("would crash the kernel"),
             "{refused}"
         );
+        let turned = worker.turn(&doc, 1, Some((0, key)));
+        assert!(turned.is_err(), "nor as a page turn");
     }
     // A close the kernel took would land by now.
     std::thread::sleep(std::time::Duration::from_millis(500));

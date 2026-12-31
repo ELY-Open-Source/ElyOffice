@@ -40,6 +40,10 @@ pub(super) const VI: &[(&str, &str)] = &[
         "office.error.changed",
         "Tài liệu đã thay đổi trong lúc đó; hãy thử lại",
     ),
+    (
+        "office.error.shortcut",
+        "Ely không hỗ trợ phím tắt này; tài liệu không thay đổi",
+    ),
     ("office.print.failed", "In thất bại: {error}"),
     ("office.print.preview", "Xem trước khi in"),
     ("office.print.printer", "Máy in"),

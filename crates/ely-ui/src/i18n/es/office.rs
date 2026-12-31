@@ -40,6 +40,10 @@ pub(super) const ES: &[(&str, &str)] = &[
         "office.error.changed",
         "El documento cambió mientras tanto; inténtelo de nuevo",
     ),
+    (
+        "office.error.shortcut",
+        "Ely no admite este atajo; el documento no cambió",
+    ),
     ("office.print.failed", "Error al imprimir: {error}"),
     ("office.print.preview", "Vista previa de impresión"),
     ("office.print.printer", "Impresora"),

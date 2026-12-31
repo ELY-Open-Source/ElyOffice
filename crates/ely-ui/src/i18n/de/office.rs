@@ -46,6 +46,10 @@ pub(super) const DE: &[(&str, &str)] = &[
         "office.error.changed",
         "Das Dokument hat sich inzwischen geändert; versuchen Sie es erneut",
     ),
+    (
+        "office.error.shortcut",
+        "Ely unterstützt dieses Tastenkürzel nicht; am Dokument wurde nichts geändert",
+    ),
     ("office.print.failed", "Drucken fehlgeschlagen: {error}"),
     ("office.print.preview", "Druckvorschau"),
     ("office.print.printer", "Drucker"),

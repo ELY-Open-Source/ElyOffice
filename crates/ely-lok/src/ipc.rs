@@ -134,6 +134,8 @@ pub mod tag {
 pub const STALE: &str = "stale: ";
 /// How a refusal for a paste without the copy begins.
 pub const NOT_COPIED: &str = "not copied: ";
+/// How a refusal for a shortcut Ely keeps out begins.
+pub const NO_KEY: &str = "no such shortcut: ";
 /// How a refusal for an empty undo or redo begins.
 pub const NOTHING: &str = "nothing: ";
 

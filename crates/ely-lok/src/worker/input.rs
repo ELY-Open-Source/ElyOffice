@@ -104,20 +104,26 @@ const CLOSING: [i64; 3] = [534, 771, 528];
 /// Edit Mode and the Extension Manager crash the kernel here.
 const CRASHING: [i64; 2] = [0x320c, 0x6204];
 
+/// Refuses the keys that end the frame or the kernel.
+fn allowed(key_code: i64) -> io::Result<()> {
+    // Mod1 with W, F4 or Q closes our document.
+    let why = if key_code & 0x2000 != 0 && CLOSING.contains(&(key_code & 0x0fff)) {
+        "closes the kernel's frame"
+    } else if CRASHING.contains(&key_code) {
+        "would crash the kernel"
+    } else {
+        return Ok(());
+    };
+    Err(io::Error::other(format!(
+        "{}key {key_code} {why}",
+        ipc::NO_KEY
+    )))
+}
+
 /// A key press and release (LOK-06).
 pub(super) fn key(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, char_code, key_code) = (unpack.u64()?, unpack.i64()?, unpack.i64()?);
-    // Mod1 with W, F4 or Q closes our document.
-    if key_code & 0x2000 != 0 && CLOSING.contains(&(key_code & 0x0fff)) {
-        return Err(io::Error::other(format!(
-            "key {key_code} closes the kernel's frame"
-        )));
-    }
-    if CRASHING.contains(&key_code) {
-        return Err(io::Error::other(format!(
-            "key {key_code} would crash the kernel"
-        )));
-    }
+    allowed(key_code)?;
     // Return opens a selected formula in the app (#270).
     if key_code == RETURN && crate::events::open_formula(id) {
         return Ok(Vec::new());
@@ -136,6 +142,7 @@ const RETURN: i64 = 1280;
 pub(super) fn turn(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, step, char_code, key_code) =
         (unpack.u64()?, unpack.i64()?, unpack.i64()?, unpack.i64()?);
+    allowed(key_code)?;
     // Earlier input's callbacks already landed here.
     if key_code != 0 && crate::events::picked(id) {
         with_doc(id, |doc| {

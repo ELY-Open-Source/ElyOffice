@@ -263,6 +263,7 @@ impl Engine for Lok {
                 let known = [
                     (ely_lok::STALE, "office.error.changed"),
                     (ely_lok::NOT_COPIED, "table.data.paste_foreign"),
+                    (ely_lok::NO_KEY, "office.error.shortcut"),
                 ]
                 .into_iter()
                 .find(|(start, _)| error.0.starts_with(start));

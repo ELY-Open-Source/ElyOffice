@@ -36,7 +36,7 @@ pub use ipc::nothing;
 pub use view::{
     CONTEXT, ChartOpened, Closed, Copy, Cut, Drawn, Dropped, FormulaOpened, Geom, Layout, Linked,
     LokError, LokView, Paste, PasteText, Reported, SCHEME, Slide, ViewPlace, ZOOM_STEPS, Zoomed,
-    behind, bound_keys, init, layout, notch, paper, read_off,
+    behind, bound_keys, init, layout, notch, paper, read_off, types,
 };
 #[cfg(feature = "view")]
 mod view;
@@ -49,5 +49,5 @@ pub use endpoint::{Start, drain_log, take_app as worker_endpoint};
 pub use handshake::{UNREGISTERED, Unregistered, exit_code};
 pub use ipc::file_url_of as file_url;
 pub use ipc::path_of_file_url as file_path;
-pub use ipc::{NOT_COPIED, STALE};
+pub use ipc::{NO_KEY, NOT_COPIED, STALE};
 pub use worker::run as worker_run;

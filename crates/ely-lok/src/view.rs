@@ -51,7 +51,7 @@ mod snap;
 mod states;
 mod text;
 mod tips;
-pub use input::{CONTEXT, Copy, Cut, Paste, PasteText, init};
+pub use input::{CONTEXT, Copy, Cut, Paste, PasteText, init, types};
 pub use off::{behind, read_off};
 pub use render::{Drawn, READING, SCHEME, paper};
 mod turn;
