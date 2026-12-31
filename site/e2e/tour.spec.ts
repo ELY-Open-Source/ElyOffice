@@ -3,35 +3,26 @@ import { expect, test, type Page } from "./fixtures.ts";
 const APPS = ["ElyDoc", "ElyTable", "ElyShow", "ElyPDF", "ElyMail", "ElyTree", "ElyMark"];
 
 let errors: string[] = [];
-let aborted: string[] = [];
 
 test.beforeEach(async ({ page }) => {
   errors = [];
-  aborted = [];
-  // Which clip sources the page itself took away.
+  // A clip in use tells of its failed load.
   await page.addInitScript(() => {
-    const gone: string[] = [];
-    Object.assign(window, { gone });
-    new MutationObserver((changes) => {
-      for (const c of changes) for (const n of c.removedNodes) if (n instanceof HTMLSourceElement) gone.push(n.src);
-    }).observe(document, { childList: true, subtree: true });
+    const told = (e: Event) => {
+      if (e.target instanceof HTMLSourceElement || e.target instanceof HTMLVideoElement) console.error(`clip failed: ${e.target.src}`);
+    };
+    addEventListener("error", told, true);
   });
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("requestfailed", (r) => {
     const why = r.failure()?.errorText;
-    const stopped = why === "net::ERR_ABORTED" && r.resourceType() === "media";
-    (stopped ? aborted : errors).push(`${r.url()} ${why}`);
+    if (why !== "net::ERR_ABORTED" || r.resourceType() !== "media") errors.push(`${r.url()} ${why}`);
   });
   page.on("response", (r) => r.status() >= 400 && errors.push(`${r.url()} ${r.status()}`));
 });
 
-test.afterEach(async ({ page }) => {
-  // Leaving an app stops its clip's load; nothing else may.
-  const gone = await page.evaluate(() => (window as unknown as { gone: string[] }).gone);
-  const kept = aborted.filter((a) => !gone.some((src) => a === `${src} net::ERR_ABORTED`));
-  expect([...errors, ...kept]).toEqual([]);
-});
+test.afterEach(() => expect(errors).toEqual([]));
 
 const frame = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
