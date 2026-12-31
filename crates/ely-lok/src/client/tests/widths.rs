@@ -4,7 +4,8 @@ use super::*;
 
 const WIDTHS: [&str; 6] = ["20.14", "52.89", "55.13", "9.42", "90.05", "10.33"];
 
-fn workbook() -> Vec<u8> {
+/// A workbook; `sharing` goes in before its sheets.
+pub(super) fn workbook(sharing: &str) -> Vec<u8> {
     let head = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
     let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     let rels = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -38,7 +39,7 @@ fn workbook() -> Vec<u8> {
         (
             "xl/workbook.xml",
             format!(
-                r#"{head}<workbook xmlns="{main}" xmlns:r="{doc}"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+                r#"{head}<workbook xmlns="{main}" xmlns:r="{doc}">{sharing}<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>"#
             ),
         ),
         (
@@ -112,7 +113,7 @@ fn xlsx_column_widths_survive_two_saves_in_a_warm_worker() {
         .load("private:factory/scalc")
         .expect("a blank workbook");
     let source = dir.path().join("source.xlsx");
-    std::fs::write(&source, workbook()).expect("writes the workbook");
+    std::fs::write(&source, workbook("")).expect("writes the workbook");
     let mut from = source;
     for round in 1..=2 {
         let doc = worker.load(&crate::file_url(&from)).expect("loads");
