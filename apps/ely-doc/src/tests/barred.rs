@@ -47,7 +47,10 @@ fn a_file_whose_font_bars_editing_saves_only_as_a_copy() {
             docs.write_as(id, copy.clone(), None, window, cx)
         });
         written(&cx, &copy, None);
-        assert!(copy.exists(), "{name}: the copy writes");
+        assert!(
+            text_of(&mut cx, &docs, &copy).contains("xHello"),
+            "{name}: the copy holds the edit"
+        );
         assert!(
             std::fs::read(&source).expect("the source") == bytes,
             "{name}: the source stays"

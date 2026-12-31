@@ -61,7 +61,7 @@ class App:
                    ELY_LOG="debug,zbus=warn,naga=warn", ELY_STALLS="1")
         if frames:
             env["ELY_FRAMES"] = "1"
-        self.env, self.start = env, time.monotonic()
+        self.env, self.start = env, time.perf_counter()
         self.process = subprocess.Popen([HOST.exe(slug, frames), *args], env=env,
                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
@@ -84,7 +84,7 @@ class App:
                 at = next((i for i, line in enumerate(lines) if re.search(after, line)), None)
                 lines = [] if at is None else lines[at + 1:]
             if any(re.search(pattern, line) for line in lines):
-                return (time.monotonic() - self.start) * 1000
+                return (time.perf_counter() - self.start) * 1000
             time.sleep(0.01)
         raise self.failed(pattern, timeout)
 
@@ -124,7 +124,7 @@ class App:
             self.stop()
             raise RuntimeError(f"{self.slug} drew no first frame in {timeout} s") from None
         out = child.decoded(self.process.args, raw)
-        took = (time.monotonic() - self.start) * 1000
+        took = (time.perf_counter() - self.start) * 1000
         if f"ready {APPS[self.slug]}" not in out:
             raise RuntimeError(f"{self.slug} did not report ready: {out!r}")
         # Its engine may still be starting; the next run waits.

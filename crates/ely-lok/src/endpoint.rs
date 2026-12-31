@@ -442,7 +442,7 @@ mod tests {
         let ours = identity(&install).expect("the identity");
         let wire = format!("+wire{}", ipc::WIRE);
         assert!(ours.0.ends_with(&wire), "{}", ours.0);
-        // wire10 lacks the asking sheet's number, wire18 dropped fonts.
+        // wire10 lacks the asking sheet, wire18 the dropped-font flag.
         let older = |wire_then| ours.0.replace(&wire, wire_then);
         for (at, version, welcome) in [
             (0, ours.0.clone(), true),

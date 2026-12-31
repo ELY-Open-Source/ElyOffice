@@ -5842,6 +5842,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.98 新议题 #312（zrmin，2026-12-30T14:47Z，功能请求）：ElyPDF 加护眼底色
   - 尚未接受的提议，不挡 0.1.24；ElyDoc 已有阅读底色（#189），ElyPDF 的页面现定为照文件原色，要做须改常设决定
 - [ ] R31.99 `tests/perf/test_child.py` 的 `test_a_ready_line_in_bytes_is_read` 在托管 Windows 上败过一次（9726e486，运行 52914561654 第 1 次）：量得的时间不大于 0；该提交没动这部分，已重跑。同一次的 macOS 任务 0 步骤，是没分到机器
+  - 原因：量得的正好是 0.0。`run.App` 用 `time.monotonic()` 计时，Python 3.13 之前它在 Windows 上约 15.6 毫秒才跳一次，子进程在同一跳里结束就量得 0；启动用时的基准也因此只准到一跳（托管机的 Python 版本没有在日志里查到，由数值推断）
+  - 改法：从启动起算的三处（`run.py` 两处、`load.py` 一处）与起点改用 `time.perf_counter()`
+  - 测试：时钟停在一跳里也要量得大于 0，改前败（0.0），改后 `tests/perf/test_*.py` 十份全过
 - [!] R31.100 打开标了“建议只读”或设了修改密码的 xlsx，引擎永久卡住，同一引擎里别的文档也跟着停（查 R31.97 时发现，挡 0.1.24）
   - 实测（2026-12-31，`ely-arm`，真内核）：`xl/workbook.xml` 里有 `<fileSharing readOnlyRecommended="1"/>` 即停在载入，处理器占用 0，八分钟不返回；`fileSharing` 带修改密码散列的同样。只锁结构的、文件属性只读的、工作表保护的都能打开
   - 原因（读源码）：`sfx2` 载入完发 `LoadReadOnlyRequest` 问是否只读打开，`LOKInteractionHandler` 把它转给桌面版的对话框，Ely 没有人能答

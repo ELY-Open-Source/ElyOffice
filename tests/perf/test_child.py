@@ -164,6 +164,11 @@ class Ready(unittest.TestCase):
     def test_a_ready_line_in_bytes_is_read(self):
         self.assertGreater(self.ready(b"ready ElyDoc\n"), 0)
 
+    def test_a_run_within_one_tick_of_a_coarse_clock_is_timed(self):
+        """Before Python 3.13 Windows ticks each 15.6 ms (R31.99)."""
+        with unittest.mock.patch.object(run.time, "monotonic", return_value=5.0):
+            self.assertGreater(self.ready(b"ready ElyDoc\n"), 0)
+
     def test_no_ready_line_fails_saying_what_came(self):
         with self.assertRaises(RuntimeError) as said:
             self.ready(b"nothing\n")

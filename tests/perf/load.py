@@ -193,7 +193,7 @@ def wait_opened(app, count, timeout, since=0, last=None):
         if failed:
             raise RuntimeError(f"{app.slug}: {failed[0][-160:]}")
         if any(int(m.group(1)) + int(m.group(2) or 0) >= count for line in lines if (m := pattern.search(line))):
-            return (time.monotonic() - app.start) * 1000
+            return (time.perf_counter() - app.start) * 1000
         if app.process.poll() is not None:
             raise app.failed(pattern.pattern, timeout)
         free_gb()
