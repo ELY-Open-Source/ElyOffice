@@ -5896,6 +5896,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 现象：`a_formula_too_deep_to_lay_out_comes_back_in_its_box` 在 `ely-arm`（2753be10a）与 `ely-linux`（c68838333）的整套里都败，60 秒没等到公式框；`page_numbers_margin_presets_and_small_caps_land_in_docx` 在 `ely-linux` 败，撤销后只有左右边距还原。前一条在 `ely-linux` 上单跑 22 次全过
   - 原因一：测试直接清掉对话框，不发通知；机器忙时别的通知晚到，`watch_dialogs` 这才看见框已关，把刚发出的读取作废（日志 `a dialog read for tab 0 lapsed`）。产品里关框即通知，不受影响。改：测试关框时也通知。反证：打开公式框后立刻补一次通知，改前必败，改后过（本机 Windows）
   - 原因二（由数值与代码推断，没有单独重现）：左右、上下两组边距分两次报到，测试只等第一次有变化。改：等四个值都还原，等不到仍会败
+  - 第 1 轮（eb638ebb2）过审，无阻断；撤销是一步改一次页描述，另有存盘后核四边的测试，不会盖住只还原一半的缺陷
+  - 旁见，未复现，不挡 0.1.24，下一批再看：选模板时先清框（`actions.rs:339`），若随后写文件失败就没有通知，紧接着点公式或书签可能没反应
   - 完成标准：过审；五处整套里两条都过
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
