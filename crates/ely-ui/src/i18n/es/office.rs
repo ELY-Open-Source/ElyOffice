@@ -267,10 +267,15 @@ pub(super) const ES: &[(&str, &str)] = &[
         "{name} vincula objetos que Ely solo puede conservar como imágenes. Guardar como crea una copia {formats} con imágenes en su lugar; el original conserva sus vínculos.",
     ),
     ("office.state.unkept", "Sección vinculada no conservada"),
+    ("office.state.font", "Fuente incrustada no conservada"),
     ("office.state.unchecked", "Archivo sin comprobar"),
     (
         "office.unkept",
         "{name} tiene una sección vinculada en el borde de una celda de tabla, que un archivo de Word solo puede conservar como texto. Guardar como crea una copia {formats}; el original conserva su vínculo.",
+    ),
+    (
+        "office.font_unkept",
+        "{name} incrusta fuentes restringidas a vista previa e impresión, que Ely no usa ni guarda. Guardar como crea una copia {formats} sin ellas; el original conserva sus fuentes.",
     ),
     (
         "office.unchecked",

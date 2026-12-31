@@ -135,6 +135,7 @@ fn bare() -> (crate::Feed, Doc, AtomicBool) {
         rev: 0,
         page: None,
         kind: 0,
+        barred: false,
     };
     (feed, doc, AtomicBool::new(false))
 }

@@ -258,10 +258,15 @@ pub(super) const EN: &[(&str, &str)] = &[
         "{name} links objects Ely can keep only as pictures. Save As writes a {formats} copy with pictures in their place; the original keeps its links.",
     ),
     ("office.state.unkept", "Linked section not kept"),
+    ("office.state.font", "Embedded font not kept"),
     ("office.state.unchecked", "File unchecked"),
     (
         "office.unkept",
         "{name} has a linked section at the edge of a table cell, which a Word file can keep only as its text. Save As writes a {formats} copy; the original keeps its link.",
+    ),
+    (
+        "office.font_unkept",
+        "{name} embeds one or more fonts restricted to preview and printing, which Ely does not use or save. Save As writes a {formats} copy without them; the original keeps its fonts.",
     ),
     (
         "office.unchecked",
@@ -555,10 +560,15 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
         "{name} 链接了 Ely 只能存成图片的对象。“另存为”写出以图片代替它们的 {formats} 副本；原文件的链接照旧。",
     ),
     ("office.state.unkept", "链接节不保留"),
+    ("office.state.font", "嵌入字体不保留"),
     ("office.state.unchecked", "文件未查"),
     (
         "office.unkept",
         "{name} 的表格单元格边上有链接节，Word 文件只能存下它的文字。“另存为”写出 {formats} 副本；原文件的链接照旧。",
+    ),
+    (
+        "office.font_unkept",
+        "{name} 嵌入了仅限预览和打印的字体，Ely 既不使用也不保存。“另存为”写出不含这些字体的 {formats} 副本；原文件的字体照旧。",
     ),
     (
         "office.unchecked",

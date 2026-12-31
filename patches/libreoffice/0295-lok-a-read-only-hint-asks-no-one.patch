@@ -5,9 +5,13 @@ When sfx2 asks whether to open an Excel workbook read-only
 font allows no editing (FontsDisallowEditingRequest), the kit's handler
 passed that on to the desktop's own dialog, which no one in Ely can answer,
 so the load never returned and the whole engine stood still (Ely R31.100).
-It now answers no to both: a recommendation leaves the file open to edit,
-and the font is dropped, its text shown in another. A password to modify
-still makes it read-only, as SetReadOnly runs before the question.
+It now answers no to both. A recommendation leaves the file open to edit. A
+password to modify still makes it read-only, as SetReadOnly runs before the
+question.
+
+The font is dropped and its text shown in another; as a save cannot write
+such a font back, the handler also reports a "restrictedfonts" warning, and
+Ely then saves a copy and never over the file.
 
 --- a/desktop/source/lib/lokinteractionhandler.cxx
 +++ b/desktop/source/lib/lokinteractionhandler.cxx
@@ -26,18 +30,22 @@ still makes it read-only, as SetReadOnly runs before the question.
      return false;
  }
  
-@@ -421,6 +413,17 @@
+@@ -421,6 +413,21 @@
          }
      }
  
-+    // Ely: no one answers a dialog; both open to edit.
-+    beans::NamedValue aHint;
-+    document::FontsDisallowEditingRequest aFonts;
-+    if (((request >>= aHint) && aHint.Name == "LoadReadOnlyRequest") || (request >>= aFonts))
++    // Ely: no one answers a dialog; it opens to edit.
++    if (beans::NamedValue aHint; (request >>= aHint) && aHint.Name == "LoadReadOnlyRequest")
 +    {
-+        for (auto const & rContinuation : aContinuations)
-+            if (uno::Reference<task::XInteractionDisapprove> xNo(rContinuation, uno::UNO_QUERY); xNo.is())
-+                xNo->select();
++        selectRefused(aContinuations);
++        return true;
++    }
++
++    // The fonts go; Ely then saves only a copy.
++    if (document::FontsDisallowEditingRequest aFonts; request >>= aFonts)
++    {
++        postError(task::InteractionClassification_WARNING, "restrictedfonts", ERRCODE_NONE, u""_ustr);
++        selectRefused(aContinuations);
 +        return true;
 +    }
 +

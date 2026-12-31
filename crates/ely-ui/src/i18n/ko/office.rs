@@ -267,10 +267,15 @@ pub(super) const KO: &[(&str, &str)] = &[
         "{name}에 Ely가 그림으로만 유지할 수 있는 연결된 개체가 있습니다. 다른 이름으로 저장하면 그 자리에 그림을 넣은 {formats} 사본을 씁니다. 원본의 연결은 그대로입니다.",
     ),
     ("office.state.unkept", "연결된 구역 유지 안 됨"),
+    ("office.state.font", "포함된 글꼴 유지 안 됨"),
     ("office.state.unchecked", "파일 확인 안 됨"),
     (
         "office.unkept",
         "{name}에 표 셀 가장자리에 연결된 구역이 있어 Word 파일에는 그 텍스트만 유지됩니다. 다른 이름으로 저장하면 {formats} 사본을 씁니다. 원본의 연결은 그대로입니다.",
+    ),
+    (
+        "office.font_unkept",
+        "{name}에 미리 보기와 인쇄만 허용된 글꼴이 포함되어 있어 Ely는 이를 사용하거나 저장하지 않습니다. 다른 이름으로 저장하면 해당 글꼴을 제외한 {formats} 사본을 씁니다. 원본의 글꼴은 그대로입니다.",
     ),
     (
         "office.unchecked",

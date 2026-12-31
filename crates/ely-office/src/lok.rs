@@ -125,9 +125,13 @@ impl Engine for Lok {
     }
 
     fn risk(loaded: &Loaded) -> Option<crate::Risk> {
-        loaded.pictured.then(|| {
+        if loaded.pictured {
             log::warn!("office: a Word link stays only a picture");
-            crate::Risk::Links
+            return Some(crate::Risk::Links);
+        }
+        loaded.doc.dropped_font().then(|| {
+            log::warn!("office: an embedded font bars editing; a save drops it");
+            crate::Risk::Font
         })
     }
 

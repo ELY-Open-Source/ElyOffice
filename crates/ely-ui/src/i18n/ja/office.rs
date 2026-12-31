@@ -282,10 +282,15 @@ pub(super) const JA: &[(&str, &str)] = &[
         "office.state.unkept",
         "リンクされたセクションを保持しません",
     ),
+    ("office.state.font", "埋め込みフォントを保持しません"),
     ("office.state.unchecked", "ファイル未確認"),
     (
         "office.unkept",
         "{name} には表のセルの端にリンクされたセクションがあり、Word ファイルではその文字列しか保持できません。名前を付けて保存では {formats} のコピーを書き出します。元のファイルのリンクはそのままです。",
+    ),
+    (
+        "office.font_unkept",
+        "{name} にはプレビューと印刷のみ許可されたフォントが埋め込まれており、Ely では使用も保存もできません。名前を付けて保存ではそれらを除いた {formats} のコピーを書き出します。元のファイルのフォントはそのままです。",
     ),
     (
         "office.unchecked",

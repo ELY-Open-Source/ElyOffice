@@ -255,10 +255,15 @@ pub(super) const VI: &[(&str, &str)] = &[
         "{name} liên kết tới các đối tượng mà Ely chỉ giữ được dưới dạng hình. Lưu thành sẽ ghi ra một bản sao {formats} có hình thay cho chúng; tệp gốc giữ nguyên liên kết.",
     ),
     ("office.state.unkept", "Không giữ phần liên kết"),
+    ("office.state.font", "Không giữ phông chữ nhúng"),
     ("office.state.unchecked", "Chưa kiểm tra tệp"),
     (
         "office.unkept",
         "{name} có một phần liên kết ở mép ô bảng, mà tệp Word chỉ giữ được dưới dạng chữ. Lưu thành sẽ ghi ra một bản sao {formats}; tệp gốc giữ nguyên liên kết.",
+    ),
+    (
+        "office.font_unkept",
+        "{name} có nhúng phông chữ chỉ cho phép xem trước và in, nên Ely không dùng và không lưu được. Lưu thành sẽ ghi ra một bản sao {formats} không có các phông chữ đó; tệp gốc giữ nguyên phông chữ.",
     ),
     (
         "office.unchecked",

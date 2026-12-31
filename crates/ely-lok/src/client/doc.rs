@@ -16,6 +16,8 @@ pub struct Doc {
     pub(crate) page: Option<(u64, u64)>,
     /// LOK_DOCTYPE: 0 text, 1 spreadsheet, 2 presentation.
     pub(super) kind: u64,
+    /// The load dropped a font that bars editing (0295).
+    pub(super) barred: bool,
 }
 
 // The shown page is the view's, not the document's state.
@@ -35,6 +37,11 @@ impl Doc {
     /// Whether this is a presentation.
     pub fn is_deck(&self) -> bool {
         self.kind == 2
+    }
+
+    /// Whether the load dropped an embedded font that bars editing.
+    pub fn dropped_font(&self) -> bool {
+        self.barred
     }
 
     /// Whether this handle saw a later state than `other`.

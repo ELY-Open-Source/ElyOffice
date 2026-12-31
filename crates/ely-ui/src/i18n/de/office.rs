@@ -285,10 +285,15 @@ pub(super) const DE: &[(&str, &str)] = &[
         "{name} verknüpft Objekte, die Ely nur als Bilder erhalten kann. Speichern unter schreibt eine {formats}-Kopie mit Bildern an ihrer Stelle; das Original behält seine Verknüpfungen.",
     ),
     ("office.state.unkept", "Verknüpfter Bereich nicht erhalten"),
+    ("office.state.font", "Eingebettete Schrift nicht erhalten"),
     ("office.state.unchecked", "Datei ungeprüft"),
     (
         "office.unkept",
         "{name} hat am Rand einer Tabellenzelle einen verknüpften Bereich, den eine Word-Datei nur als Text erhalten kann. Speichern unter schreibt eine {formats}-Kopie; das Original behält seine Verknüpfung.",
+    ),
+    (
+        "office.font_unkept",
+        "{name} bettet Schriften ein, die nur für Vorschau und Druck erlaubt sind; Ely verwendet und speichert sie nicht. Speichern unter schreibt eine {formats}-Kopie ohne diese Schriften; das Original behält seine Schriften.",
     ),
     (
         "office.unchecked",

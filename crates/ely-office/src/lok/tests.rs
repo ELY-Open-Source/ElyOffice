@@ -5,7 +5,8 @@ use std::{
 
 use gpui::TestAppContext;
 
-use super::{Kept, follow_kept, test_worker};
+use super::{Kept, Lok, follow_kept, test_worker};
+use crate::engine::{Engine as _, Load};
 
 #[test]
 fn a_saved_font_pick_reaches_the_running_engine() {
@@ -36,5 +37,26 @@ fn a_saved_font_pick_reaches_the_running_engine() {
             assert!(Instant::now() < deadline, "{family:?} never reached it");
             cx.executor().advance_clock(Duration::from_millis(20));
         }
+    }
+}
+
+#[test]
+fn a_file_whose_font_bars_editing_is_not_saved_over() {
+    ely_platform::test_root();
+    let Some(install) = ely_lok::test_install() else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (worker, _stop) = test_worker(&install);
+    let mut worker = worker.lock().expect("the worker lock");
+    let office =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office");
+    for (name, risk) in [
+        ("font-restricted.odt", Some(crate::Risk::Font)),
+        ("font-free.odt", None),
+    ] {
+        let loaded = Lok::load(&mut worker, Load::File(&office.join(name), "")).expect(name);
+        assert_eq!(Lok::risk(&loaded), risk, "{name}");
+        Lok::discard(&mut worker, loaded).expect("closes");
     }
 }

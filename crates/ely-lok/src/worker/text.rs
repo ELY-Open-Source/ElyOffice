@@ -7,7 +7,7 @@ use crate::ffi::Lok;
 use crate::ipc::Unpack;
 
 /// Loads a text file from typed CSV options.
-pub(super) fn import(lok: &Lok, unpack: &mut Unpack) -> io::Result<u64> {
+pub(super) fn import(lok: &Lok, unpack: &mut Unpack) -> io::Result<(u64, bool)> {
     use crate::sheet::csv::{COLUMNS, ENCODINGS, Import};
     let bad = |what: &str| io::Error::new(io::ErrorKind::InvalidInput, format!("a bad {what}"));
     let url = unpack.str()?;
@@ -34,7 +34,7 @@ pub(super) fn import(lok: &Lok, unpack: &mut Unpack) -> io::Result<u64> {
         font: unpack.str()?,
     };
     let filter = format!("FilterName=Text - txt - csv (StarCalc),{}", how.filter());
-    let id = load(lok, &url, String::new(), &filter)?;
+    let (id, barred) = load(lok, &url, String::new(), &filter)?;
     // A .txt name must not land in Writer.
     let kind = with_doc(id, |doc| doc.kind())?;
     if kind != 1 {
@@ -43,7 +43,7 @@ pub(super) fn import(lok: &Lok, unpack: &mut Unpack) -> io::Result<u64> {
             "the text loaded as kind {kind}, not a sheet"
         )));
     }
-    Ok(id)
+    Ok((id, barred))
 }
 
 /// Hands the kernel what draws each missing font.

@@ -85,40 +85,13 @@ fn a_workbook_with_a_password_to_modify_opens_read_only() {
     assert!(!text.contains("typed"), "nothing changed");
 }
 
-/// A text whose embedded font allows no editing.
-fn restricted() -> Vec<u8> {
-    let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/fixtures/office/alias.ttf");
-    let mut font = std::fs::read(font).expect("the font");
-    let table = font
-        .windows(4)
-        .position(|tag| tag == b"OS/2")
-        .expect("an OS/2 table");
-    let at = font[table + 8..table + 12].try_into().expect("four bytes");
-    let rights = u32::from_be_bytes(at) as usize + 8;
-    // Preview and print alone.
-    font[rights..rights + 2].copy_from_slice(&4u16.to_be_bytes());
-    let names = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" office:version="1.3""#;
-    let odt = "application/vnd.oasis.opendocument.text";
-    let content = format!(
-        r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {names}><office:font-face-decls><style:font-face style:name="F" svg:font-family="'Ely Alias Sans'"><svg:font-face-src><svg:font-face-uri xlink:href="Fonts/f.ttf" xlink:type="simple"><svg:font-face-format svg:string="truetype"/></svg:font-face-uri></svg:font-face-src></style:font-face></office:font-face-decls><office:automatic-styles><style:style style:name="P" style:family="paragraph"><style:text-properties style:font-name="F"/></style:style></office:automatic-styles><office:body><office:text><text:p text:style-name="P">Hello</text:p></office:text></office:body></office:document-content>"#
-    );
-    let manifest = format!(
-        r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="{odt}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="Fonts/f.ttf" manifest:media-type="application/x-font-ttf"/></manifest:manifest>"#
-    );
-    super::zip::stored(&[
-        ("mimetype".into(), odt.into()),
-        ("content.xml".into(), content.into_bytes()),
-        ("Fonts/f.ttf".into(), font),
-        ("META-INF/manifest.xml".into(), manifest.into_bytes()),
-    ])
-}
-
-#[test]
-fn a_font_that_allows_no_editing_leaves_its_text_to_edit() {
-    let Some((dir, mut worker, doc)) = loaded("font.odt", &restricted()) else {
-        return;
-    };
+/// Opens a text embedding a font, types, and saves it.
+fn typed(name: &str) -> Option<bool> {
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/office")
+        .join(name);
+    let bytes = std::fs::read(fixture).expect("the fixture");
+    let (dir, mut worker, doc) = loaded(name, &bytes)?;
     click(&mut worker, &doc, 150, 150);
     worker.post_key(&doc, 'b' as u32, 512).expect("b posts");
     let text = paragraphs(&saved(&dir, &mut worker, &doc, "out.fodt"));
@@ -126,4 +99,14 @@ fn a_font_that_allows_no_editing_leaves_its_text_to_edit() {
         text[0].contains('b') && text[0].len() == 6,
         "typing lands: {text:?}"
     );
+    Some(doc.dropped_font())
+}
+
+#[test]
+fn a_font_that_bars_editing_is_dropped_and_told() {
+    let Some(dropped) = typed("font-restricted.odt") else {
+        return;
+    };
+    assert!(dropped, "the load tells of the font it dropped");
+    assert_eq!(typed("font-free.odt"), Some(false), "a free font stays");
 }

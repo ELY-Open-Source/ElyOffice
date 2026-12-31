@@ -60,10 +60,10 @@ impl Worker {
         self.opened(&payload)
     }
 
-    /// A load's reply: the document's number and kind.
+    /// A load's reply: number, kind, a font dropped.
     fn opened(&mut self, payload: &[u8]) -> io::Result<Doc> {
         let mut reply = Unpack::new(payload);
-        let (id, kind) = (reply.u64()?, reply.u64()?);
+        let (id, kind, barred) = (reply.u64()?, reply.u64()?, reply.u64()? != 0);
         self.feed.opened(id);
         Ok(Doc {
             worker: self.session,
@@ -71,6 +71,7 @@ impl Worker {
             rev: 0,
             page: None,
             kind,
+            barred,
         })
     }
 }

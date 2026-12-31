@@ -233,6 +233,7 @@ mod tests {
                     rev: 0,
                     page: None,
                     kind: 0,
+                    barred: false,
                 },
                 0,
                 0,
@@ -251,6 +252,7 @@ mod tests {
                     rev: 0,
                     page: None,
                     kind: 0,
+                    barred: false,
                 },
                 2,
                 0,
@@ -265,7 +267,8 @@ mod tests {
                     id: 1,
                     rev: 0,
                     page: None,
-                    kind: 0
+                    kind: 0,
+                    barred: false,
                 },
                 2,
                 0

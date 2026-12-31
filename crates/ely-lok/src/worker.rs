@@ -373,7 +373,7 @@ fn dev_mode() -> bool {
 }
 
 /// Loads a document with macros disabled (LOK-11).
-fn load(lok: &Lok, url: &str, password: String, filter: &str) -> io::Result<u64> {
+fn load(lok: &Lok, url: &str, password: String, filter: &str) -> io::Result<(u64, bool)> {
     if password.contains('\0') {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -392,6 +392,7 @@ fn load(lok: &Lok, url: &str, password: String, filter: &str) -> io::Result<u64>
     let began = stages::Mark::now();
     let loaded = lok.load(url, &options);
     let (refused, damaged) = (asked::refused(), asked::damaged());
+    let barred = asked::barred();
     asked::arm(None);
     let doc = match loaded {
         Err(_) if refused => return Err(io::Error::other(ipc::LOCKED)),
@@ -430,13 +431,17 @@ fn load(lok: &Lok, url: &str, password: String, filter: &str) -> io::Result<u64>
     log::info!("lok-worker: {} documents open", docs.len());
     drop(docs);
     log::info!("lok-worker: loaded {url}, filter options {filter:?}");
-    Ok(id)
+    Ok((id, barred))
 }
 
-/// The reply to a load: the number and LOK_DOCTYPE.
-fn loaded(id: u64) -> io::Result<Vec<u8>> {
+/// A load's reply: number, LOK_DOCTYPE, a font dropped.
+fn loaded((id, barred): (u64, bool)) -> io::Result<Vec<u8>> {
     let kind = with_doc(id, |doc| doc.kind())?;
-    Ok(Pack::new().u64(id).u64(kind as u64).bytes())
+    Ok(Pack::new()
+        .u64(id)
+        .u64(kind as u64)
+        .u64(u64::from(barred))
+        .bytes())
 }
 
 /// Stops watching and frees document `id`.
