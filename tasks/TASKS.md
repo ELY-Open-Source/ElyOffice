@@ -5871,6 +5871,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 0295 重编（2026-12-31）：`ely-arm`、`ely-linux`、`ely-windows`、两种 Mac 都编成；整套只有 `ely-arm` 有结果，其余见 `.upkeep/RESUME.md`
   - 已测：文件带只读属性时内核照样发问、照样报告（`ely-arm`，2026-12-31，一次性测试）
   - 完成标准：上述测试全过；五处重编 0295 后整套过，随后 R31.100 的完成标准一并核对
+- [ ] R31.102 Mac 上按下快捷键后马上来的命令，会抢在快捷键前面执行；ElyDoc 里按 Escape 放开图片后立刻插图，新图会替换掉旧图（0295 整套在 Mac arm64 上查出，挡 0.1.24）
+  - 现象（2026-12-31，Mac arm64，995d19012，真内核）：`escape_from_a_picture_after_a_save_lets_the_next_in` 单独跑 24 次全败，四个一起跑 24 次败 14；两台 Linux 各 12 次全过。0294 那次整套在满载下过了
+  - 根因（内核里临时加日志核出）：丢图的那次，日志里先是 `insert sel=20 curshell=SwGrfShell`，后才是 `escape`。收键当场处理，但 Writer 的 Escape 等命令标着 `Asynchron`，`AcceleratorExecute` 派发时没要求同步，又排成用户事件；Mac 上下一条请求经 GCD 进来，可能先跑。旧图还选中，插入便走替换，撤销里仍记作插入
+  - 0.1.23 有没有：读代码应当也有，没有在它上面跑
+  - 改法：内核补丁 0296，快捷键派发时带 `SynchronMode`，按键返回时命令已做完
+  - 完成标准：上述测试在 Mac 上单独与并行各连跑 40 次全过；五处重编 0296 后整套过；过审
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：照 `docs/standing.md` 发布条前置核本节的冻结清单。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.24 的两份
