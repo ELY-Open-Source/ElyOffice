@@ -225,7 +225,8 @@ ElyShow 开着、文件已打开时，别的程序可经命令行读改幻灯片
 - 物理内存 8 GB 起每个应用一个；4 至 8 GB 只给最近用过的那一个；不到 4 GB 不留，打开照常，只是慢一点。没有开关。
 - `ely-doc engine`（`ely-table`、`ely-show` 同）起一个空闲引擎，等它就绪后退出；已有一个在等时什么也不做。`ely-doc engine stop` 让它退出。结果写进该应用的日志，失败时退出码为 1。
 - 空闲引擎不在时（比如它崩了），应用自己起一个，只是慢回原来的速度。
-- Linux 上它们是 systemd 用户服务 `ely-engine@ely-doc`、`ely-engine@ely-table`、`ely-engine@ely-show`，用 `systemctl --user status 'ely-engine@*'` 查看。AppImage 第一次运行时写进 `~/.config/systemd/user`，下次登录起效；AppImage 的叫 `ely-engine-image@…`，装了 `ely-office` 包时它不起，起包的。
+- 除 Nix 包外，Linux 上它们是 systemd 用户服务 `ely-engine@ely-doc`、`ely-engine@ely-table`、`ely-engine@ely-show`，用 `systemctl --user status 'ely-engine@*'` 查看。AppImage 第一次运行时写进 `~/.config/systemd/user`，下次登录起效；AppImage 的叫 `ely-engine-image@…`，装了 `ely-office` 包时它不起，起包的。
+- Nix 包用 bubblewrap 包装，启动时会把当时已挂载的顶层目录绑进各自的挂载命名空间，各次独立启动的包装（含至多三个空闲引擎）都可能留着该挂载。卸载数据盘前建议先完全退出所有 Ely 应用，由同一用户、用同一套 Nix 包依次运行 `ely-doc engine stop`、`ely-table engine stop`、`ely-show engine stop`（无空闲引擎可停时也会返回成功），等几秒后运行 `pgrep -u "$(id -u)" -af '(^|/)ely-lok-worker([[:space:]]|$)'` 核对；没有输出仅表示本用户已无运行中的文档引擎（不代表整台机器无其他占用），若有残留先看清进程并等启动中的命令结束后再停一次。桌面会话启用了 Nix 包的 XDG 自启动项时，下次登录会按内存条件预热，也可手动运行 `ely-doc engine`、`ely-table engine`、`ely-show engine`；不恢复时打开应用也会自己起引擎，只是慢一点。
 
 ## ElyPDF 的页面
 
