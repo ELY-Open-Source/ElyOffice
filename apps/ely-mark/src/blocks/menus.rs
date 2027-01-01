@@ -134,3 +134,28 @@ fn the_copy_button_comes_with_a_document(cx: &mut TestAppContext) {
     crate::desk::tests::open(&desk, &path, cx);
     assert_eq!(copy_all(cx).as_deref(), Some("alpha\n"));
 }
+
+#[gpui::test]
+fn finding_covers_no_row_above_the_text(cx: &mut TestAppContext) {
+    let (desk, cx, files) = opened("alpha\n", cx);
+    for name in ["one.md", "two.md", "three.md", "four.md"] {
+        let path = files[1].path().join(name);
+        std::fs::write(&path, "alpha\n").expect("a file");
+        crate::desk::tests::open(&desk, &path, cx);
+    }
+    press("secondary-f", cx);
+    for width in [1400.0, 480.0] {
+        cx.simulate_resize(gpui::size(px(width), px(700.)));
+        for _ in 0..4 {
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+        }
+        let find = cx.debug_bounds("mark-find-box").expect("the find box");
+        let text = cx.debug_bounds("shell-body").expect("the text");
+        assert!(
+            find.top() >= text.top(),
+            "at {width}: {find:?} over {text:?}"
+        );
+        assert_eq!(copy_all(cx).as_deref(), Some("alpha\n"), "at {width}");
+    }
+}

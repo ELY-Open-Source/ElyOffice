@@ -456,6 +456,12 @@ impl Render for Desk {
                 EmptyState::new("mark-empty", IconName::File, none).into_any_element()
             }),
         };
+        // Over the text alone: every row above stays in reach.
+        let body = div()
+            .relative()
+            .size_full()
+            .child(body)
+            .children(self.find_box(cx));
         // Focus mode folds tabs, side and status away.
         let shell = match self.look.focus {
             true => Shell::new(title, &self.core.focus),
@@ -483,7 +489,6 @@ impl Render for Desk {
             .children(self.compare_dialog(cx))
             .children(self.clash_dialog(cx))
             .children(self.font_dialog(cx))
-            .children(self.find_box(cx))
             .children(self.export_dialog(cx))
             .children(self.tab_menu(cx));
         let root = Self::mode_actions(Self::look_actions(root, cx), cx);

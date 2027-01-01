@@ -6,7 +6,6 @@ use ely_gpui_component::{
     editor::{FindOptions, FindWidget, find_all},
     forms::{InputEvent, TextInput},
     primitives::{Severity, raise},
-    theme::ActiveTheme as _,
 };
 use ely_office::prelude::*;
 use ely_ui::i18n::text;
@@ -235,9 +234,9 @@ impl Desk {
         }
         let place = div()
             .absolute()
-            // Below the title bar: its buttons stay in reach.
-            .top(cx.theme().titlebar_height() + gpui::rems(0.5))
+            .top_2()
             .right_4()
+            .debug_selector(|| "mark-find-box".into())
             .block_mouse_except_scroll()
             .child(widget);
         Some(raise("mark-find-layer", place).into_any_element())
