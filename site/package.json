@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "node changelog/page.ts && tsc && vite build",
     "preview": "vite preview",
-    "deploy": "pnpm build && wrangler deploy",
+    "deploy": "pnpm test && pnpm build && wrangler deploy",
     "test": "node --test test/*.test.ts",
     "e2e": "playwright test"
   },
