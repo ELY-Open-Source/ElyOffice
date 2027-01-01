@@ -6205,6 +6205,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 会碰到的人：上面两个系统（更旧的没测）、X11 会话、只有软件 Vulkan 的机器，如没有显卡直通的虚拟机。有显卡驱动的没测。没有人报过。0.1.24 与 ELYTerminal 用同一个界面库，照理一样，没有逐个试
     - 修法（建议，没做）：改在 `ely-gpui-pre` 选显卡处，X11 上若选中的是软件 Vulkan 而 OpenGL 也能用，就用 OpenGL；没有 OpenGL 仍用 Vulkan。三个项目一起换 rev。临时办法：启动前设 `VK_DRIVER_FILES=/dev/null`，或用 Wayland 会话
     - 已定进 0.1.24，由 R31.116 办
+- [ ] R32.5 ElyTree 在 Windows 上停 Git：子进程恰好正在退出时，系统答“拒绝访问”，`running/win.rs` 的 `stop` 当场返回错误，剩下的进程不再收 Ctrl+C，十秒后的强制结束也不起
+  - 2027-01-01：7c0ba5817 的 `pr` 53204999288 在 windows-2025 上败一条 `a_helper_that_outlives_git_is_ended_too`（`stop.now()` 得 os error 5），其余 1973 过；那次推送没动 `apps`、`crates`。是哪一步得的错误（打开进程或建线程）日志分不出，是读代码得的推断
+  - 完成标准：先有会败的测试（进程在查过之后退出）；一个进程正在退出不算失败，别的照停；真停不了的照旧报错；过审
 - [ ] R32.90 冻结后修完即发（版本待定）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：照 `docs/standing.md` 的续做协议，五端都已成，签名、版本与资产摘要核过
 - [ ] R32.91 验收：核对表写进 `docs/acceptance.md`
