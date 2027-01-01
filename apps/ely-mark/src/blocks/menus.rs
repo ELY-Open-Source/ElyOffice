@@ -88,7 +88,7 @@ fn delete_table_in_an_open_block_keeps_keyboard_undo(cx: &mut TestAppContext) {
     assert_eq!(current(&desk, cx), TABLED);
 }
 
-/// The clipboard after a press on the title bar's copy button.
+/// The clipboard after a press on the copy button.
 fn copy_all(cx: &mut VisualTestContext) -> Option<String> {
     cx.write_to_clipboard(gpui::ClipboardItem::new_string("before".into()));
     let button = cx.debug_bounds("mark-copy-all").expect("the button");
