@@ -177,6 +177,12 @@ size_t ely_held(const void *ptr)
 	return ptr ? ((const held *)ptr - 1)->size : 0;
 }
 
+/* Whether a block was taken under FreeType's lock. */
+int ely_freetype(const void *ptr)
+{
+	return ((const held *)ptr - 1)->freetype;
+}
+
 size_t ely_recordings(void)
 {
 	return recordings;
@@ -192,6 +198,12 @@ size_t ely_recorded(void)
 size_t ely_freetype_older(void)
 {
 	return ft_live - ft_epoch;
+}
+
+/* Live FreeType-lock bytes the current recording allocated. */
+size_t ely_freetype_recorded(void)
+{
+	return ft_epoch;
 }
 
 static fz_alloc_context ely_alloc = { NULL, alloc_malloc, alloc_realloc, alloc_free };
@@ -445,8 +457,8 @@ static void copy_bgra(fz_context *ctx, fz_pixmap *pix, int w, int h, unsigned ch
 }
 
 /* Records a page's list within max_bytes; NULL draws directly. */
-int ely_page_list(fz_context *ctx, fz_document *doc, int number, size_t max_bytes, fz_display_list **out,
-	float bounds[4], size_t *cost)
+int ely_page_list(fz_context *ctx, fz_document *doc, int number, size_t max_own, size_t max_bytes,
+	fz_display_list **out, float bounds[4], size_t *cost)
 {
 	*out = NULL;
 	*cost = SIZE_MAX;
@@ -464,7 +476,7 @@ int ely_page_list(fz_context *ctx, fz_document *doc, int number, size_t max_byte
 		fz_rect box = fz_bound_page(ctx, page);
 		list = fz_new_display_list(ctx, box);
 		size_t pinned = SIZE_MAX;
-		int whole = ely_record(ctx, page, list, max_bytes, &pinned);
+		int whole = ely_record(ctx, page, list, max_own, max_bytes, &pinned);
 		fz_drop_page(ctx, page);
 		page = NULL;
 		*cost = pinned > SIZE_MAX - epoch_live ? SIZE_MAX : pinned + epoch_live;

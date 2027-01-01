@@ -5,7 +5,7 @@ use std::{collections::HashMap, path::Path};
 use ely_pdf_engine::sample;
 
 use crate::{
-    Doc, MAX_LIST_BYTES, Worker,
+    Doc, LIST_BUDGET, MAX_LIST_BYTES, Worker,
     ffi::{Context, Mupdf, PageList},
 };
 
@@ -187,7 +187,7 @@ fn a_list_is_charged_for_a_decoded_image_it_keeps_alive() {
         .mupdf
         .render(open, 0, (0.25, 0), [0, 0, 64, 64])
         .expect("draws");
-    let list = list_of(worker.mupdf.page_list(open, 0, usize::MAX)).expect("a list");
+    let list = list_of(worker.mupdf.page_list(open, 0, (usize::MAX, usize::MAX))).expect("a list");
     let cost = list.cost;
     worker.mupdf.drop_list(list);
     assert!(
@@ -202,7 +202,7 @@ fn a_list_is_charged_at_least_what_dropping_it_frees() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let worker = worker(dir.path(), &forms(200, 100));
     let open = &worker.docs[&1].open;
-    let list = list_of(worker.mupdf.page_list(open, 0, usize::MAX)).expect("a list");
+    let list = list_of(worker.mupdf.page_list(open, 0, (usize::MAX, usize::MAX))).expect("a list");
     let (cost, held) = (list.cost, heap()[0]);
     worker.mupdf.drop_list(list);
     let freed = held - heap()[0];
@@ -253,7 +253,7 @@ fn a_list_keeping_an_older_icc_profile_is_never_cached() {
         .mupdf
         .render(open, 0, (0.25, 0), [0, 0, 64, 64])
         .expect("draws");
-    let list = list_of(worker.mupdf.page_list(open, 0, usize::MAX)).expect("a list");
+    let list = list_of(worker.mupdf.page_list(open, 0, (usize::MAX, usize::MAX))).expect("a list");
     let cost = list.cost;
     worker.mupdf.drop_list(list);
     assert_eq!(cost, usize::MAX, "an older profile cannot be measured");
@@ -285,7 +285,7 @@ fn a_list_keeping_a_soft_mask_transfer_function_is_never_cached() {
         .mupdf
         .render(open, 0, (0.25, 0), [0, 0, 64, 64])
         .expect("draws");
-    let list = list_of(worker.mupdf.page_list(open, 0, usize::MAX)).expect("a list");
+    let list = list_of(worker.mupdf.page_list(open, 0, (usize::MAX, usize::MAX))).expect("a list");
     let cost = list.cost;
     worker.mupdf.drop_list(list);
     assert_eq!(cost, usize::MAX, "a transfer function cannot be measured");
@@ -294,12 +294,25 @@ fn a_list_keeping_a_soft_mask_transfer_function_is_never_cached() {
 
 /// A page drawing a form `calls` times; resources packed.
 fn packed(padding: usize, flate: bool, calls: usize) -> Vec<u8> {
-    let (square, content) = ("0 0 300 300 re f", "/F Do\n".repeat(calls));
+    let first = "<< /XObject << /F 5 0 R >> >>";
+    packed_with("7 0 R", &"/F Do\n".repeat(calls), first, padding, flate)
+}
+
+/// A page of `content`; object 7 is `first`, packed.
+fn packed_with(
+    resources: &str,
+    content: &str,
+    first: &str,
+    padding: usize,
+    flate: bool,
+) -> Vec<u8> {
+    let square = "0 0 300 300 re f";
     let plain = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources 7 0 R >>"
-            .to_string(),
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources {resources} >>"
+        ),
         format!(
             "<< /Length {} >>\nstream\n{content}\nendstream",
             content.len()
@@ -309,7 +322,7 @@ fn packed(padding: usize, flate: bool, calls: usize) -> Vec<u8> {
             square.len()
         ),
     ];
-    let packed: Vec<String> = std::iter::once("<< /XObject << /F 5 0 R >> >>".to_string())
+    let packed: Vec<String> = std::iter::once(first.to_string())
         .chain((0..padding).map(|n| format!("<< /K {n} >>")))
         .collect();
     let (mut head, mut body) = (String::new(), String::new());
@@ -386,14 +399,19 @@ fn stays_readable(bytes: &[u8], budget: usize) {
     close(fresh);
     let worker = worker(two.path(), bytes);
     let open = &worker.docs[&1].open;
-    let listed = list_of(worker.mupdf.page_list(open, 0, budget));
+    let listed = list_of(worker.mupdf.page_list(open, 0, (budget, LIST_BUDGET)));
     assert!(listed.is_none(), "the page passes its budget");
     let drawn = worker
         .mupdf
         .render(open, 0, (0.25, 0), tile)
         .expect("draws after recording");
     assert!(drawn == expected, "the document reads as before");
-    let list = list_of(worker.mupdf.page_list(open, 0, MAX_LIST_BYTES)).expect("a list");
+    let list = list_of(
+        worker
+            .mupdf
+            .page_list(open, 0, (MAX_LIST_BYTES, LIST_BUDGET)),
+    )
+    .expect("a list");
     worker.mupdf.drop_list(list);
     close(worker);
 }
@@ -401,6 +419,19 @@ fn stays_readable(bytes: &[u8], budget: usize) {
 #[test]
 fn a_huge_object_stream_read_while_recording_stays_readable() {
     stays_readable(&packed(50_000, false, 4000), 256 * 1024);
+}
+
+#[test]
+fn what_a_page_reads_after_its_last_drawing_counts() {
+    // The font is chosen last and draws no letter.
+    let bytes = packed_with(
+        "<< /XObject << /F 5 0 R >> /Font << /F0 7 0 R >> >>",
+        "/F Do\nBT /F0 12 Tf ET",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        50_000,
+        false,
+    );
+    stays_readable(&bytes, 256 * 1024);
 }
 
 #[test]
@@ -412,11 +443,11 @@ fn a_flate_object_stream_read_while_recording_stays_readable() {
 fn resources_in_a_small_object_stream_still_record() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let worker = worker(dir.path(), &packed(10, false, 1));
-    let list = list_of(
-        worker
-            .mupdf
-            .page_list(&worker.docs[&1].open, 0, MAX_LIST_BYTES),
-    );
+    let list = list_of(worker.mupdf.page_list(
+        &worker.docs[&1].open,
+        0,
+        (MAX_LIST_BYTES, LIST_BUDGET),
+    ));
     assert!(list.is_some(), "a modern small file still records");
     if let Some(list) = list {
         worker.mupdf.drop_list(list);
@@ -441,7 +472,11 @@ fn a_pattern_past_the_budget_records_no_further() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = worker(dir.path(), &bytes);
     let start = heap();
-    let listed = list_of(worker.mupdf.page_list(&worker.docs[&1].open, 0, MIB));
+    let listed = list_of(
+        worker
+            .mupdf
+            .page_list(&worker.docs[&1].open, 0, (MIB, LIST_BUDGET)),
+    );
     let grew = heap()[1] - start[0];
     assert!(listed.is_none(), "the page passes its budget");
     assert!(
@@ -476,7 +511,7 @@ fn a_new_separation_keeping_an_older_tint_function_is_never_cached() {
         .mupdf
         .render(open, 0, (0.25, 0), [0, 0, 64, 64])
         .expect("draws");
-    let list = list_of(worker.mupdf.page_list(open, 1, usize::MAX)).expect("a list");
+    let list = list_of(worker.mupdf.page_list(open, 1, (usize::MAX, usize::MAX))).expect("a list");
     let cost = list.cost;
     worker.mupdf.drop_list(list);
     assert_eq!(cost, usize::MAX, "a tint colorspace cannot be measured");
@@ -512,7 +547,7 @@ fn a_list_is_charged_for_a_warm_font_s_width_table() {
         .mupdf
         .render(open, 0, (0.25, 0), [0, 0, 64, 64])
         .expect("draws");
-    let list = list_of(worker.mupdf.page_list(open, 0, usize::MAX)).expect("a list");
+    let list = list_of(worker.mupdf.page_list(open, 0, (usize::MAX, usize::MAX))).expect("a list");
     let cost = list.cost;
     worker.mupdf.drop_list(list);
     let table = (glyphs + 1) * 2;
@@ -555,28 +590,106 @@ fn type1(subrs: usize, len: usize) -> Vec<u8> {
     font
 }
 
+/// Pages of `contents`; /F0 is `font`, /X draws squares.
+fn lettered(font: &[u8], contents: &[&str]) -> Vec<u8> {
+    let squares = "0 0 4 4 re f\n".repeat(100);
+    let mut stream = format!("<< /Length {} >>\nstream\n", font.len()).into_bytes();
+    stream.extend_from_slice(font);
+    stream.extend_from_slice(b"\nendstream");
+    let kids: String = (0..contents.len())
+        .map(|n| format!("{} 0 R ", 7 + n * 2))
+        .collect();
+    let mut objects = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        format!("<< /Type /Pages /Kids [{kids}] /Count {} >>", contents.len()).into_bytes(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Big /FirstChar 65 /LastChar 65 /Widths [500] /FontDescriptor 4 0 R >>".to_vec(),
+        b"<< /Type /FontDescriptor /FontName /Big /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile 5 0 R >>".to_vec(),
+        stream,
+        format!(
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Length {} >>\nstream\n{squares}\nendstream",
+            squares.len()
+        )
+        .into_bytes(),
+    ];
+    for (n, content) in contents.iter().enumerate() {
+        objects.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {} 0 R /Resources << /Font << /F0 3 0 R >> /XObject << /X 6 0 R >> >> >>",
+                8 + n * 2
+            )
+            .into_bytes(),
+        );
+        objects.push(
+            format!(
+                "<< /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            )
+            .into_bytes(),
+        );
+    }
+    sample::file(&objects)
+}
+
+const LETTER: &str = "BT /F0 24 Tf 72 700 Td (A) Tj ET";
+
+/// Draws each page; those that went without a list.
+fn listless(bytes: &[u8], pages: usize) -> Vec<usize> {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = worker(dir.path(), bytes);
+    let tile = [0, 0, 153, 198];
+    for page in 0..pages {
+        draw(&mut worker, page, 0.25, tile).expect("draws");
+        let doc = &worker.docs[&1];
+        let kept: usize = doc.lists.iter().map(|(_, list)| list.cost).sum();
+        assert!(kept <= LIST_BUDGET, "lists keep {} MiB", kept / MIB);
+    }
+    let direct = &worker.docs[&1].direct;
+    let out = (0..pages).filter(|page| direct.contains(page)).collect();
+    close(worker);
+    out
+}
+
+#[test]
+fn a_big_font_every_page_shares_leaves_their_lists() {
+    // About 20 MiB: the font file, and FreeType's copy.
+    let bytes = lettered(&type1(4096, 2305), &[LETTER; 4]);
+    assert_eq!(listless(&bytes, 4), [0usize; 0], "text pages draw directly");
+}
+
+#[test]
+fn a_font_past_the_whole_budget_still_draws_directly() {
+    let bytes = lettered(&type1(8192, 2305), &[LETTER; 2]);
+    assert_eq!(listless(&bytes, 2), [0, 1]);
+}
+
+#[test]
+fn a_big_font_hides_no_heavy_page() {
+    let heavy = format!("{LETTER}\n{}", "/X Do\n".repeat(4000));
+    let bytes = lettered(&type1(512, 2305), &[LETTER, &heavy, LETTER]);
+    assert_eq!(listless(&bytes, 3), [1]);
+    // One page, both budgets: too big without fonts, or not.
+    let drawn = format!("{LETTER}\n{}", "/X Do\n".repeat(2500));
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let worker = worker(dir.path(), &lettered(&type1(512, 2305), &[LETTER, &drawn]));
+    let open = &worker.docs[&1].open;
+    worker.mupdf.text(open, 0).expect("warms the font");
+    let list = |own| list_of(worker.mupdf.page_list(open, 1, (own, LIST_BUDGET)));
+    assert!(list(8 * MIB).is_none(), "the drawing alone is too big");
+    let whole = list(LIST_BUDGET).expect("the whole budget holds it");
+    worker.mupdf.drop_list(whole);
+    close(worker);
+}
+
 #[test]
 fn a_list_is_charged_for_a_warm_font_s_freetype_face() {
     let font = type1(2048, 2305);
-    let mut stream = format!("<< /Length {} >>\nstream\n", font.len()).into_bytes();
-    stream.extend_from_slice(&font);
-    stream.extend_from_slice(b"\nendstream");
-    let content = "BT /F0 24 Tf 72 700 Td (A) Tj ET";
-    let bytes = sample::file(&[
-        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F0 5 0 R >> >> >>".to_vec(),
-        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()).into_bytes(),
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Big /FirstChar 65 /LastChar 65 /Widths [500] /FontDescriptor 6 0 R >>".to_vec(),
-        b"<< /Type /FontDescriptor /FontName /Big /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile 7 0 R >>".to_vec(),
-        stream,
-    ]);
+    let bytes = lettered(&font, &[LETTER]);
     let dir = tempfile::tempdir().expect("a temp dir");
     let worker = worker(dir.path(), &bytes);
     let open = &worker.docs[&1].open;
     // Reading the text leaves the font and its face loaded.
     worker.mupdf.text(open, 0).expect("reads");
-    let list = list_of(worker.mupdf.page_list(open, 0, usize::MAX)).expect("a list");
+    let list = list_of(worker.mupdf.page_list(open, 0, (usize::MAX, usize::MAX))).expect("a list");
     unsafe {
         fz_empty_store(worker.mupdf.ctx);
         fz_purge_glyph_cache(worker.mupdf.ctx);

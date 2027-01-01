@@ -27,7 +27,7 @@ use ffi::{Mupdf, Open};
 const CACHED_LISTS: usize = 4;
 /// Heap bytes cached display lists may keep alive.
 const LIST_BUDGET: usize = 32 * 1024 * 1024;
-/// Pages whose list keeps more draw directly.
+/// Pages whose list keeps more, fonts aside, draw directly.
 const MAX_LIST_BYTES: usize = 16 * 1024 * 1024;
 
 /// An open document, its password and undo steps.
@@ -77,7 +77,7 @@ impl Doc {
             self.lists.push(entry);
             return self.lists.last().map(|(_, list)| list);
         }
-        let list = match mupdf.page_list(&self.open, page, MAX_LIST_BYTES) {
+        let list = match mupdf.page_list(&self.open, page, (MAX_LIST_BYTES, LIST_BUDGET)) {
             Ok(Some(list)) => list,
             Ok(None) => {
                 log::info!("pdf-worker: page {page} outgrew its list; it draws directly");

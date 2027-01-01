@@ -9,7 +9,7 @@
 typedef char every_callback_hooked[
 	offsetof(fz_device, d1_rect) - offsetof(fz_device, fill_path) == CALLBACKS * sizeof(void (*)(void)) ? 1 : -1];
 
-/* Objects a list keeps that older work allocated. */
+/* Fonts, and older objects, that a list keeps. */
 #define PINS 256
 
 /* Forwards to the list device until past the budget. */
@@ -18,17 +18,20 @@ typedef struct
 	fz_device super;
 	fz_device *list;
 	fz_cookie *cookie;
-	size_t max_bytes;
+	/* Budgets: without fonts, which pages share, and with. */
+	size_t max_own, max_bytes;
 	size_t bytes;
+	/* Fonts' share of used, and whether older faces are in. */
+	size_t fonts;
 	int faces;
 	int count;
 	const void *seen[PINS];
 } pins;
 
-/* Whether obj is older and unseen; remembers it. */
-static int fresh(pins *p, const void *obj)
+/* Whether obj is unseen; remembers it. */
+static int unseen(pins *p, const void *obj)
 {
-	if (!obj || !ely_older(obj))
+	if (!obj)
 		return 0;
 	for (int i = 0; i < p->count; i++)
 		if (p->seen[i] == obj)
@@ -40,6 +43,12 @@ static int fresh(pins *p, const void *obj)
 	}
 	p->seen[p->count++] = obj;
 	return 1;
+}
+
+/* Whether obj is older and unseen; remembers it. */
+static int fresh(pins *p, const void *obj)
+{
+	return obj && ely_older(obj) && unseen(p, obj);
 }
 
 static void charge(pins *p, size_t size)
@@ -59,6 +68,12 @@ static size_t aged(const void *ptr)
 	return ptr && ely_older(ptr) ? ely_held(ptr) : 0;
 }
 
+/* A new block's size, but FreeType's, which are told apart. */
+static size_t added(const void *ptr)
+{
+	return ptr && !ely_older(ptr) && !ely_freetype(ptr) ? ely_held(ptr) : 0;
+}
+
 /* Pinned and recorded bytes. */
 static size_t used(pins *p)
 {
@@ -68,7 +83,8 @@ static size_t used(pins *p)
 
 static void meter(pins *p)
 {
-	if (used(p) > p->max_bytes)
+	size_t all = used(p), fonts = p->fonts + ely_freetype_recorded();
+	if (all > p->max_bytes || (all > fonts ? all - fonts : 0) > p->max_own)
 		p->cookie->abort = 1;
 }
 
@@ -104,17 +120,17 @@ static void pin_image(fz_context *ctx, pins *p, fz_image *image)
 	}
 }
 
-/* Older blocks fz_drop_font frees, but FreeType's. */
-static size_t font_size(fz_font *font)
+/* Blocks fz_drop_font frees, but FreeType's. */
+static size_t font_size(fz_font *font, size_t (*size_of)(const void *))
 {
 	fz_buffer *buf = font->buffer;
-	size_t size = aged(font) + aged(buf) + (buf && !buf->shared ? aged(buf->data) : 0);
+	size_t size = size_of(font) + size_of(buf) + (buf && !buf->shared ? size_of(buf->data) : 0);
 	for (int i = 0; i < 256; i++)
-		size += aged(font->encoding_cache[i]);
-	size += aged(font->width_table) + aged(font->bbox_table) + aged(font->advance_cache);
+		size += size_of(font->encoding_cache[i]);
+	size += size_of(font->width_table) + size_of(font->bbox_table) + size_of(font->advance_cache);
 	for (int i = 0; i < (font->glyph_count + 255) / 256; i++)
-		size += (font->bbox_table ? aged(font->bbox_table[i]) : 0) +
-			(font->advance_cache ? aged(font->advance_cache[i]) : 0);
+		size += (font->bbox_table ? size_of(font->bbox_table[i]) : 0) +
+			(font->advance_cache ? size_of(font->advance_cache[i]) : 0);
 	return size;
 }
 
@@ -124,13 +140,16 @@ static void pin_text(pins *p, const fz_text *text)
 	pin(p, text, SIZE_MAX);
 	for (fz_text_span *span = text->head; span; span = span->next)
 	{
-		if (!fresh(p, span->font))
+		if (!unseen(p, span->font))
 			continue;
-		charge(p, font_size(span->font));
+		size_t older = font_size(span->font, aged);
+		p->fonts += older + font_size(span->font, added);
+		charge(p, older);
 		/* Faces are not told apart: all older FreeType bytes, once. */
 		if (span->font->ft_face && !p->faces)
 		{
 			p->faces = 1;
+			p->fonts += ely_freetype_older();
 			charge(p, ely_freetype_older());
 		}
 	}
@@ -445,12 +464,14 @@ static void pin_drop(fz_context *ctx, fz_device *dev)
 	fz_drop_device(ctx, ((pins *)dev)->list);
 }
 
-/* Records page into list; 0 if aborted past max_bytes. */
-int ely_record(fz_context *ctx, fz_page *page, fz_display_list *list, size_t max_bytes, size_t *pinned)
+/* Records page into list; 0 if aborted past a budget. */
+int ely_record(fz_context *ctx, fz_page *page, fz_display_list *list, size_t max_own, size_t max_bytes,
+	size_t *pinned)
 {
 	fz_cookie cookie = { 0 };
 	pins *dev = fz_new_derived_device(ctx, pins);
 	dev->cookie = &cookie;
+	dev->max_own = max_own;
 	dev->max_bytes = max_bytes;
 	dev->super.close_device = pin_close;
 	dev->super.drop_device = pin_drop;
@@ -487,6 +508,8 @@ int ely_record(fz_context *ctx, fz_page *page, fz_display_list *list, size_t max
 		dev->list = fz_new_list_device(ctx, list);
 		fz_run_page(ctx, page, &dev->super, fz_identity, &cookie);
 		fz_close_device(ctx, &dev->super);
+		/* What the page read after its last drawing counts too. */
+		meter(dev);
 		*pinned = dev->bytes;
 	}
 	fz_always(ctx)

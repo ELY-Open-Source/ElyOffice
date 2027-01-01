@@ -44,6 +44,7 @@ unsafe extern "C" {
         ctx: *mut Context,
         doc: *mut Document,
         page: c_int,
+        max_own: usize,
         max_bytes: usize,
         out: *mut *mut DisplayList,
         bounds: *mut f32,
@@ -250,12 +251,12 @@ impl Mupdf {
         Ok(pixels)
     }
 
-    /// A page's list; `None` past `max_bytes` draws directly.
+    /// A page's list; `None` past a budget draws directly.
     pub fn page_list(
         &self,
         doc: &Open,
         number: usize,
-        max_bytes: usize,
+        (max_own, max_bytes): (usize, usize),
     ) -> io::Result<Option<PageList>> {
         let (mut ptr, mut bounds, mut cost) = (ptr::null_mut(), [0f32; 4], usize::MAX);
         checked(unsafe {
@@ -263,6 +264,7 @@ impl Mupdf {
                 self.ctx,
                 doc.0,
                 page(number)?,
+                max_own,
                 max_bytes,
                 &mut ptr,
                 bounds.as_mut_ptr(),
