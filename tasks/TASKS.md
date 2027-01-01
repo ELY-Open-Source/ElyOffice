@@ -5913,6 +5913,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 整套（b08a016e9）：`ely-arm` 2027-01-01T01:14Z、`ely-linux` 01:28Z 都是 5274 过、0 败、13 忽略；Mac arm64 01:27Z、Mac Intel 02:20Z 都是 5213 过、0 败、10 忽略；`ely-windows` 待跑完
   - `ely-windows` 新内核上单跑 `ely-lok` 的恢复点测试：16 过、0 败，旧内核上败的六条都在内
   - 完成标准：过审；五处重编内核（到 0297）后各跑一遍整套，上面七条都过
+- [ ] R31.106 `ely-pdf-worker` 的 `a_dense_page_lists_its_blocks_in_one_pass` 在机器忙时会败（b08a016e9 在 `ely-windows` 的整套查出，2026-12-31）
+  - 现象：列 1000 个文本块限 750 毫秒，量到 773；只量一次。同一遍里该文件其余 17 条过
+  - 原因：抢处理器。本机同一程序连量十次，空闲时 151 到 184 毫秒，同轮别的测试在跑时到 462、635。这段产品代码与 MuPDF 补丁自 v0.1.23 起没有改过
+  - 改：每次重新打开文件再量，共五次，取最快的一次；上限仍是 750 毫秒，每次都核 1000 块、都可编辑。逐块重扫每次都要约 1.5 秒，五次里一次也过不了
+  - 只改测试：过审后在五处各补跑 `ely-pdf-worker` 整包，写明提交；b08a016e9 上其余各包的结果照用
+  - 完成标准：过审；五处补跑都过
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：照 `docs/standing.md` 发布条前置核本节的冻结清单。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.24 的两份
