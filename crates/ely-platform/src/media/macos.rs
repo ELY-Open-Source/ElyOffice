@@ -1,6 +1,19 @@
-use std::{path::Path, ptr::NonNull};
+use std::{
+    cell::{Cell, RefCell},
+    path::Path,
+    ptr::NonNull,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
-use objc2::{AllocAnyThread, MainThreadMarker, rc::Retained, runtime::AnyObject};
+use block2::RcBlock;
+use objc2::{
+    AllocAnyThread, MainThreadMarker,
+    rc::Retained,
+    runtime::{AnyObject, Bool},
+};
 use objc2_av_foundation::{
     AVMediaTypeAudio, AVMediaTypeVideo, AVPlayer, AVPlayerItem, AVPlayerItemOutput,
     AVPlayerItemStatus, AVPlayerItemVideoOutput,
@@ -10,7 +23,10 @@ use objc2_core_media::{CMTime, CMTimeFlags};
 use objc2_core_video::kCVPixelBufferPixelFormatTypeKey;
 use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 
-use super::State;
+use super::{
+    State,
+    seeks::{Next, Seeks},
+};
 
 /// Biplanar full-range YCbCr, as GPUI's surfaces draw.
 const PIXELS: u32 = u32::from_be_bytes(*b"420f");
@@ -19,6 +35,10 @@ pub struct Player {
     player: Retained<AVPlayer>,
     item: Retained<AVPlayerItem>,
     output: Retained<AVPlayerItemVideoOutput>,
+    seeks: RefCell<Seeks>,
+    /// Set by AVPlayer, on a thread of its own.
+    sought: Arc<AtomicBool>,
+    paused: Cell<bool>,
 }
 
 fn seconds(time: CMTime) -> Option<f64> {
@@ -51,6 +71,9 @@ impl Player {
             player,
             item,
             output,
+            seeks: RefCell::default(),
+            sought: Arc::default(),
+            paused: Cell::new(true),
         })
     }
 
@@ -95,39 +118,73 @@ impl Player {
         })
     }
 
+    /// Goes on where a seek ended.
+    fn go_on(&self) {
+        let next = {
+            let mut seeks = self.seeks.borrow_mut();
+            if self.sought.swap(false, Ordering::AcqRel) {
+                seeks.ended();
+            }
+            seeks.next()
+        };
+        match next {
+            Some(Next::Seek(to)) => self.start_seek(to),
+            Some(Next::Play) => unsafe { self.player.play() },
+            None => {}
+        }
+    }
+
+    fn start_seek(&self, to: f64) {
+        let at = |value, timescale| CMTime {
+            value,
+            timescale,
+            flags: CMTimeFlags::Valid,
+            epoch: 0,
+        };
+        let (time, exact) = (at((to * 600.0).round() as i64, 600), at(0, 1));
+        let sought = self.sought.clone();
+        let ended = RcBlock::new(move |finished: Bool| {
+            if !finished.as_bool() {
+                log::warn!("media: a seek was cut short");
+            }
+            sought.store(true, Ordering::Release);
+        });
+        unsafe {
+            self.player
+                .seekToTime_toleranceBefore_toleranceAfter_completionHandler(
+                    time, exact, exact, &ended,
+                )
+        }
+    }
+
     pub fn play(&self) {
-        unsafe { self.player.play() }
+        self.paused.set(false);
+        self.seeks.borrow_mut().play();
+        self.go_on();
     }
 
     pub fn pause(&self) {
+        self.paused.set(true);
+        self.seeks.borrow_mut().pause();
         unsafe { self.player.pause() }
     }
 
     pub fn playing(&self) -> bool {
-        (unsafe { self.player.rate() }) > 0.0
+        // Paused or not, a seek that waits goes on.
+        self.go_on();
+        // The rate falls some 60 ms after a pause.
+        !self.paused.get()
+            && (self.seeks.borrow().will_play() || (unsafe { self.player.rate() }) > 0.0)
     }
 
     pub fn position(&self) -> f64 {
+        self.go_on();
         seconds(unsafe { self.player.currentTime() }).unwrap_or(0.0)
     }
 
     pub fn seek(&self, to: f64) {
-        let time = CMTime {
-            value: (to * 600.0).round() as i64,
-            timescale: 600,
-            flags: CMTimeFlags::Valid,
-            epoch: 0,
-        };
-        let exact = CMTime {
-            value: 0,
-            timescale: 1,
-            flags: CMTimeFlags::Valid,
-            epoch: 0,
-        };
-        unsafe {
-            self.player
-                .seekToTime_toleranceBefore_toleranceAfter(time, exact, exact)
-        }
+        self.seeks.borrow_mut().seek(to);
+        self.go_on();
     }
 
     pub fn frame(&self) -> Option<super::Frame> {

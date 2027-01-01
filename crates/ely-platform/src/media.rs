@@ -12,6 +12,9 @@ mod macos;
 #[cfg(windows)]
 #[path = "media/mf.rs"]
 mod mf;
+#[cfg(any(target_os = "macos", test))]
+#[path = "media/seeks.rs"]
+mod seeks;
 
 /// macOS, Windows and Linux play; elsewhere nothing offers it.
 pub const BUILT: bool = cfg!(any(target_os = "macos", windows, target_os = "linux"));

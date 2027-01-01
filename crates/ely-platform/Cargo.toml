@@ -29,6 +29,7 @@ ureq.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 metal.workspace = true
 objc2-app-kit.workspace = true
+block2.workspace = true
 objc2-av-foundation.workspace = true
 objc2-core-foundation.workspace = true
 objc2-core-media.workspace = true

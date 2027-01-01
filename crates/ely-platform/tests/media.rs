@@ -33,23 +33,46 @@ fn main() {
     pump(&|| player.ended());
     assert_eq!(player.tick(false), Ok(false), "done, nothing to draw");
     assert_eq!(player.tick(true), Ok(true), "the loop goes on");
+    // Ticks and frames alone, as the app asks.
+    frames.set(0);
+    pump(&|| {
+        assert_eq!(player.tick(true), Ok(true), "the loop stands");
+        frames.set(frames.get() + usize::from(player.frame().is_some()));
+        frames.get() >= 3
+    });
+    let at = player.position();
+    assert!(
+        at > 0.0 && at < seconds - 0.1,
+        "the second round is at {at}"
+    );
+    // Paused as a loop restarts, then sent on twice.
+    pump(&|| player.ended());
+    assert_eq!(player.tick(true), Ok(true), "the loop goes on again");
     pump(&|| player.playing() && player.position() < seconds - 0.2);
-    // A pause near the end holds, loop or not.
     player.pause();
+    player.seek(0.2);
     player.seek(seconds - 0.02);
-    pump(&|| player.position() >= seconds - 0.05);
+    let later = Instant::now() + Duration::from_secs(1);
+    pump(&|| {
+        assert_eq!(player.tick(true), Ok(false), "paused, yet it plays");
+        Instant::now() > later
+    });
+    // A pause near the end holds, loop or not.
+    let near = seconds - 0.05..seconds - 0.01;
+    let landed = player.position();
+    assert!(
+        near.contains(&landed),
+        "sent near the end, it is at {landed}"
+    );
     assert!(!player.ended());
-    let (state, playing, at) = (player.state(), player.playing(), player.position());
-    if playing || !matches!(state, State::Ready { .. }) {
-        // Whether it plays on, or its rate was only late.
-        let later = Instant::now() + Duration::from_secs(1);
-        pump(&|| Instant::now() > later);
-        panic!(
-            "held near the end: {state:?}, playing {playing}, at {at}; a second later playing {}, at {}",
-            player.playing(),
-            player.position()
-        );
-    }
+    assert!(matches!(player.state(), State::Ready { .. }));
+    let later = Instant::now() + Duration::from_millis(300);
+    pump(&|| Instant::now() > later);
+    let at = player.position();
+    assert!(
+        (at - landed).abs() < 0.005,
+        "paused at {landed}, it moved to {at}"
+    );
     assert_eq!(
         player.tick(true),
         Ok(false),
