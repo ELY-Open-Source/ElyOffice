@@ -3,7 +3,7 @@ use gpui::{
     px,
 };
 
-use super::tests::{current, document, opened, press};
+use super::tests::{current, document, opened, press, toasted};
 use crate::{desk::Desk, view::Mode};
 
 /// Selects `alpha` in the first block, opened.
@@ -86,4 +86,51 @@ fn delete_table_in_an_open_block_keeps_keyboard_undo(cx: &mut TestAppContext) {
     assert_eq!(current(&desk, cx), "before\n\nafter\n");
     press("secondary-z", cx);
     assert_eq!(current(&desk, cx), TABLED);
+}
+
+/// The clipboard after a press on the title bar's copy button.
+fn copy_all(cx: &mut VisualTestContext) -> Option<String> {
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("before".into()));
+    let button = cx.debug_bounds("mark-copy-all").expect("the button");
+    let title = cx.debug_bounds("shell-title").expect("the title bar");
+    assert!(title.contains(&button.center()), "{button:?} in {title:?}");
+    cx.simulate_click(button.center(), Modifiers::none());
+    cx.run_until_parked();
+    cx.read_from_clipboard().and_then(|item| item.text())
+}
+
+#[gpui::test]
+fn the_title_bar_copies_the_whole_text_past_a_selection(cx: &mut TestAppContext) {
+    let (desk, cx, _files) = opened("alpha **b**\n\nlast\n", cx);
+    select_alpha(&desk, cx);
+    press("secondary-shift-c", cx);
+    let held = cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(
+        held.as_deref(),
+        Some("alpha"),
+        "the old key copies the selection"
+    );
+    assert_eq!(copy_all(cx).as_deref(), Some("alpha **b**\n\nlast\n"));
+    assert_eq!(toasted(&desk, "Content copied", cx), 1);
+    // Unsaved typing counts; a field's focus changes nothing.
+    press("end x", cx);
+    press("secondary-f", cx);
+    assert_eq!(copy_all(cx).as_deref(), Some("alpha **b**x\n\nlast\n"));
+}
+
+#[gpui::test]
+fn the_copy_button_comes_with_a_document(cx: &mut TestAppContext) {
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
+    let path = files.path().join("a.md");
+    std::fs::write(&path, "alpha\n").expect("a file");
+    let (desk, cx) = crate::desk::tests::start(cx, data.path());
+    assert!(
+        cx.debug_bounds("mark-copy-all").is_none(),
+        "nothing to copy"
+    );
+    crate::desk::tests::open(&desk, &path, cx);
+    assert_eq!(copy_all(cx).as_deref(), Some("alpha\n"));
 }

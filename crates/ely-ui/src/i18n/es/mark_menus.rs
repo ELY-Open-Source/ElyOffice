@@ -47,6 +47,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     ("mark.view.source", "Alternar modo código fuente"),
     ("mark.copy.markdown", "Copiar como Markdown"),
+    ("mark.copy.all", "Copiar todo el documento como Markdown"),
+    ("mark.copy.all.done", "Contenido copiado"),
     ("mark.paste.plain", "Pegar como texto sin formato"),
     ("mark.paste.none", "El portapapeles no contiene texto"),
     ("mark.refused.code", "Esto no funciona dentro del código"),

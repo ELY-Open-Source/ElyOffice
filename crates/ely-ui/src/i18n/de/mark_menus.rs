@@ -50,6 +50,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ),
     ("mark.view.source", "Quellcodemodus umschalten"),
     ("mark.copy.markdown", "Als Markdown kopieren"),
+    ("mark.copy.all", "Gesamtes Dokument als Markdown kopieren"),
+    ("mark.copy.all.done", "Inhalt kopiert"),
     ("mark.paste.plain", "Als unformatierten Text einfügen"),
     ("mark.paste.none", "Die Zwischenablage enthält keinen Text"),
     ("mark.refused.code", "Das geht nicht innerhalb von Code"),

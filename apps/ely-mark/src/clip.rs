@@ -1,17 +1,26 @@
 //! Typora's Copy as Markdown and Paste as Plain Text.
 
-use ely_gpui_component::primitives::Severity;
-use ely_gpui_component::secondary;
+use std::time::Duration;
+
+use ely_gpui_component::{
+    buttons::IconButton,
+    primitives::{IconName, Severity},
+    secondary,
+    theme::ControlSize,
+};
 use ely_office::prelude::*;
 use ely_ui::{commands, i18n::text};
 use gpui::{
-    App, ClipboardItem, Context, Focusable as _, InteractiveElement as _, KeyBinding, Window,
-    actions,
+    App, ClipboardItem, Context, Focusable as _, InteractiveElement as _, IntoElement, KeyBinding,
+    ParentElement as _, Window, actions, div,
 };
 
 use crate::desk::Desk;
 
 actions!(mark, [CopyMarkdown, PastePlain]);
+
+/// How long the word of a whole copy stays (#304).
+const COPIED: Duration = Duration::from_secs(2);
 
 pub fn bind(cx: &mut App) {
     let at = Some(commands::CONTEXT);
@@ -58,6 +67,33 @@ impl Desk {
         };
         log::info!("mark: {} bytes copied as Markdown", markdown.len());
         cx.write_to_clipboard(ClipboardItem::new_string(markdown));
+    }
+
+    /// Copies the whole text; none without a document.
+    pub fn copy_all_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        self.active_view()?;
+        let button = IconButton::new("mark-copy-all", IconName::Clipboard)
+            .size(ControlSize::Sm)
+            .tooltip(text(cx, "mark.copy.all", &[]))
+            .on_click(cx.listener(|desk, _, _, cx| desk.copy_all(cx)));
+        let named = || "mark-copy-all".into();
+        Some(div().debug_selector(named).child(button))
+    }
+
+    /// The whole text as written, whatever is selected or focused.
+    fn copy_all(&mut self, cx: &mut Context<Self>) {
+        let Some(view) = self.active_view() else {
+            return self.no_document(cx);
+        };
+        let markdown = view.read(cx).document().read(cx).text(cx);
+        log::info!("mark: all {} bytes copied as Markdown", markdown.len());
+        cx.write_to_clipboard(ClipboardItem::new_string(markdown));
+        let said = text(cx, "mark.copy.all.done", &[]);
+        if let Some(root) = self.core.root.upgrade() {
+            root.update(cx, |root, cx| {
+                root.toast_for(said, Severity::Success, COPIED, cx)
+            });
+        }
     }
 
     /// The clipboard's text at the caret, pictures left out.

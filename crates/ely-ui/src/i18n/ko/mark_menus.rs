@@ -44,6 +44,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ),
     ("mark.view.source", "소스 코드 모드 토글"),
     ("mark.copy.markdown", "Markdown으로 복사"),
+    ("mark.copy.all", "문서 전체를 Markdown으로 복사"),
+    ("mark.copy.all.done", "내용을 복사했습니다"),
     ("mark.paste.plain", "일반 텍스트로 붙이기"),
     ("mark.paste.none", "클립보드에 텍스트가 없습니다"),
     ("mark.refused.code", "코드 안에서는 쓸 수 없습니다"),

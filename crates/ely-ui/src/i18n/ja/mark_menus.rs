@@ -41,6 +41,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("mark.table.edge", "その方向にはもう行や列がありません"),
     ("mark.view.source", "ソースコードモード切替"),
     ("mark.copy.markdown", "Markdownとしてコピー"),
+    ("mark.copy.all", "文書全体をMarkdownとしてコピー"),
+    ("mark.copy.all.done", "内容をコピーしました"),
     ("mark.paste.plain", "テキストとして貼り付け"),
     ("mark.paste.none", "クリップボードにテキストがありません"),
     ("mark.refused.code", "コードの中では使えません"),

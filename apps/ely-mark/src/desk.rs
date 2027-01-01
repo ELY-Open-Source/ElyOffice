@@ -464,6 +464,7 @@ impl Render for Desk {
                 .left(Some(self.side.clone().into()))
                 .status(self.status(cx)),
         }
+        .action(self.copy_all_button(cx))
         .child(body);
         let root = div()
             .size_full()

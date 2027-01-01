@@ -222,6 +222,18 @@ impl Root {
         self.push(text.into(), |toast| toast.severity(severity), cx);
     }
 
+    /// A toast that goes after `stay`, not the usual time.
+    pub fn toast_for(
+        &mut self,
+        text: impl Into<SharedString>,
+        severity: Severity,
+        stay: std::time::Duration,
+        cx: &mut Context<Self>,
+    ) {
+        let dress = |toast: Toast| toast.severity(severity).stay(Some(stay));
+        self.push(text.into(), dress, cx);
+    }
+
     /// Pushes a toast titled `title`, as `dress` finishes it.
     fn push(
         &mut self,

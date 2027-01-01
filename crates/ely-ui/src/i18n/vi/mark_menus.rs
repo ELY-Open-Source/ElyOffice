@@ -44,6 +44,11 @@ pub(super) const VI: &[(&str, &str)] = &[
     ),
     ("mark.view.source", "Bật/tắt chế độ mã nguồn"),
     ("mark.copy.markdown", "Sao chép theo dạng Markdown"),
+    (
+        "mark.copy.all",
+        "Sao chép toàn bộ tài liệu theo dạng Markdown",
+    ),
+    ("mark.copy.all.done", "Đã sao chép nội dung"),
     ("mark.paste.plain", "Dán theo dạng văn bản gốc"),
     ("mark.paste.none", "Bảng nháp không có văn bản"),
     ("mark.refused.code", "Không dùng được bên trong mã"),

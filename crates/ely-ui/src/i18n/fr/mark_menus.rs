@@ -50,6 +50,11 @@ pub(super) const FR: &[(&str, &str)] = &[
     ),
     ("mark.view.source", "Montrer/cacher le code source"),
     ("mark.copy.markdown", "Copier au format Markdown"),
+    (
+        "mark.copy.all",
+        "Copier tout le document au format Markdown",
+    ),
+    ("mark.copy.all.done", "Contenu copié"),
     ("mark.paste.plain", "Coller au format texte brut"),
     (
         "mark.paste.none",

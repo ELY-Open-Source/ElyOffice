@@ -41,6 +41,7 @@ pub struct Shell {
     right: Option<AnyView>,
     status: Option<StatusBar>,
     toolbar: Option<Toolbar>,
+    action: Option<AnyElement>,
     page: Option<ElementId>,
     main: bool,
     body: Vec<AnyElement>,
@@ -57,6 +58,7 @@ impl Shell {
             right: None,
             status: None,
             toolbar: None,
+            action: None,
             page: None,
             main: true,
             body: Vec::new(),
@@ -95,6 +97,12 @@ impl Shell {
     /// Document tools beneath the tabs, above both side panels.
     pub fn toolbar(mut self, bar: Option<Toolbar>) -> Self {
         self.toolbar = bar;
+        self
+    }
+
+    /// A control at the title bar's right, before update offers.
+    pub fn action(mut self, action: Option<impl IntoElement>) -> Self {
+        self.action = action.map(IntoElement::into_any_element);
         self
     }
 
@@ -169,7 +177,19 @@ impl RenderOnce for Shell {
             .flatten()
             .map(|updates| updates.into_any_element());
         let menus = self.main.then(|| menu_bar(cx)).flatten();
-        let placed = fit::place(menus, updates, window, cx);
+        let actions = match (self.action, updates) {
+            (Some(action), Some(updates)) => Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(action)
+                    .child(updates)
+                    .into_any_element(),
+            ),
+            (action, updates) => action.or(updates),
+        };
+        let placed = fit::place(menus, actions, window, cx);
         let bar = TitleBar::new("titlebar")
             .title(self.title)
             .children(placed.title);
