@@ -243,9 +243,12 @@ fn an_autosave_keeps_the_round_going() {
     settle(&cx, |app| points(&kept) == 2 && writing(&docs, app) == 0);
 }
 
-/// A flat document of about two megabytes of text.
-fn big_fodt(cx: &mut TestAppContext, dir: &std::path::Path) -> std::path::PathBuf {
-    let rows: String = (0..20_000)
+/// Rows that make about two megabytes of text.
+const OVER_A_MEGABYTE: usize = 20_000;
+
+/// A flat document of `rows` paragraphs.
+fn big_fodt(cx: &mut TestAppContext, dir: &std::path::Path, rows: usize) -> std::path::PathBuf {
+    let rows: String = (0..rows)
         .map(|n| format!("<text:p>Row {n} holds text that makes the document large.</text:p>"))
         .collect();
     let fodt = cx.update(|app| crate::files::Template::Blank.fodt(app));
@@ -281,7 +284,7 @@ fn limits(megabytes: u64) -> serde_json::Value {
 }
 
 fn open_big(cx: &mut TestAppContext, docs: &Entity<Docs>, dir: &std::path::Path) {
-    let file = big_fodt(cx, dir);
+    let file = big_fodt(cx, dir, OVER_A_MEGABYTE);
     with_window(cx, docs, |docs, _, cx| docs.open_file(file, cx));
     settle(cx, |app| {
         docs.read(app)
@@ -495,7 +498,8 @@ fn big_docx(
     docs: &Entity<Docs>,
     dir: &std::path::Path,
 ) -> std::path::PathBuf {
-    let flat = big_fodt(cx, dir);
+    // Laid out within a snapshot: far under `settle`'s minute.
+    let flat = big_fodt(cx, dir, 4_000);
     let path = dir.join("big.docx");
     let worker = cx.update(|app| docs.read(app).core.worker.clone());
     let mut worker = worker.lock().expect("the worker");
@@ -582,10 +586,16 @@ fn a_snapshot_stopped_by_input_stays_owed_and_unshown() {
         toasts.is_empty(),
         "a stopped snapshot shows nothing: {toasts:?}"
     );
-    // No tick since: the round stayed owed.
-    beat(&mut cx, &docs);
-    beat(&mut cx, &docs);
-    settle(&cx, |app| points(&kept) == 1 && writing(&docs, app) == 0);
+    // New pages' tiles stop it too: beat like the app.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while points(&kept) == 0 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the owed point is never written"
+        );
+        beat(&mut cx, &docs);
+        settle(&cx, |app| writing(&docs, app) == 0);
+    }
     let texts = point_texts(&mut cx, &docs, &kept);
     assert!(
         texts
