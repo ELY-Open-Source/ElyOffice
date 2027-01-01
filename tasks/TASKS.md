@@ -5962,11 +5962,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试：`a_big_font_every_page_shares_leaves_their_lists` 改前败（四页都直接画），改后过；另两条守住上限。`ely-pdf-worker` 整套过，clippy 无告警
   - 审查第 1 轮 FAIL，两处都对：录制中新建的字宽缓存既算字体块又算 FreeType，被扣两次；最后一次绘制之后读入的对象只核总额。改：新块里 FreeType 的不再按字体块扣；关设备后再核一次。`what_a_page_reads_after_its_last_drawing_counts` 改前败、改后过；重复扣除由分配器的标记排除，没有行为测试
   - 第 2 轮 PASS（2027-01-01）。余下：真窗口滚动、答复、更新说明一条
-- [ ] R31.113 官网隐私政策与实际不符（2027-01-01 核 ELYTerminal 的政策时发现）：office.elygpui.com 写“不用分析工具”，线上页面却带 Cloudflare 网页分析脚本
+- [x] R31.113 官网隐私政策与实际不符（2027-01-01 核 ELYTerminal 的政策时发现）：office.elygpui.com 写“不用分析工具”，线上页面却带 Cloudflare 网页分析脚本
   - 实测（干净的浏览器，首页与 `/privacy`）：Cloudflare 在返回网页时插入 `static.cloudflareinsights.com/beacon.min.js`，它把网址、加载耗时、浏览器版本、内存用量和随机的单次加载编号发到本域的 `/cdn-cgi/rum`；没有 cookie，没有写 localStorage、sessionStorage。仓库与构建产物里没有这段
   - 改：只改 `site/public/privacy.html` 中英两处的说法与日期，文案由 writer 写；不动 Cloudflare 账号的设置
   - 完成标准：中英与实测一致；过审；部署后线上页与构建除插入的那段外逐字节一致
   - 审查两轮打回后第 3 轮 PASS；顺带补上更新失败时改经本站重试这一事实（`site/worker` 的 `/releases/`）
+  - 已办：2027-01-01，92ff67367 推上 main 并部署（版本 a9861202，退回用 653b1d7d）；线上 39 个文件与构建逐字节一致，`/privacy` 除 Cloudflare 插入的脚本外相同
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：照 `docs/standing.md` 发布条前置核本节的冻结清单。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.24 的两份
