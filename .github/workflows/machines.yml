@@ -1,0 +1,95 @@
+# pr.yml's own commands on our Linux and Windows machines, by hand.
+name: machines
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+# One run at a time: both machines stand on one host.
+concurrency:
+  group: machines
+env:
+  CARGO_TERM_COLOR: never
+  # Other projects share these toolchains; nothing here replaces them.
+  CARGO_FORK_AUTO_UPDATE: 0
+  CARGO_BUILD_JOBS: 3
+jobs:
+  linux:
+    # Only what main holds: these machines are ours.
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        job: [checks, verify]
+    runs-on: [self-hosted, ely-linux-x64]
+    timeout-minutes: 420
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: pr.yml's Ubuntu
+        run: podman build -t ely-office-pr --build-arg uid="$(id -u)" -f scripts/pr.Containerfile scripts
+      - name: pr.yml's steps
+        env:
+          # The one check that asks GitHub; verify asks nothing.
+          GH_TOKEN: ${{ matrix.job == 'checks' && github.token || '' }}
+        run: |
+          # The last merge's own change; an older one was checked then.
+          PANICS_BASE=$(git rev-parse HEAD^)
+          export PANICS_BASE
+          # A copy of the tools for this job: pr.yml adds to them, and other projects share them.
+          tools=$RUNNER_TEMP/tools
+          rm -rf "$tools"
+          mkdir -p "$tools/cargo" "$tools/npm"
+          cp -r "$HOME/.cargo/bin" "$tools/cargo/"
+          cp -r "$HOME/.rustup" "$tools/rustup"
+          node=$(dirname "$(dirname "$(command -v node)")")
+          podman run --rm --init --userns=keep-id --shm-size 1g -v "$tools:$tools" -v "$node:$node:ro" -v "$PWD:$PWD" -w "$PWD" \
+            -e CARGO_HOME="$tools/cargo" -e RUSTUP_HOME="$tools/rustup" -e NPM_CONFIG_PREFIX="$tools/npm" \
+            -e GH_TOKEN -e PANICS_BASE -e GITHUB_SHA -e GITHUB_REPOSITORY -e CARGO_TERM_COLOR -e CARGO_FORK_AUTO_UPDATE -e CARGO_BUILD_JOBS \
+            -e PATH="$tools/cargo/bin:$tools/npm/bin:$node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+            ely-office-pr bash -ec 'env -u GH_TOKEN python3 tests/scripts/pr-steps.py; python3 scripts/pr-steps.py "$1"' - "${{ matrix.job }}"
+      # Its builds too: this machine keeps 100 GB free.
+      - name: The copy goes
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/tools"
+      - name: Disk left
+        if: always()
+        run: df -h "$HOME"
+  windows:
+    # After Linux, whatever it said: one host carries both.
+    needs: linux
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: [self-hosted, ely-windows-x64]
+    timeout-minutes: 420
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: OpenSSL, as machine-windows.sh built it
+        run: mkdir -p engines/vcpkg/installed && cp -r /c/ely/ElyOffice/engines/vcpkg/installed/x64-windows-static engines/vcpkg/installed/
+      - name: pr.yml's steps
+        run: |
+          python -m venv "$RUNNER_TEMP/yaml"
+          python=$RUNNER_TEMP/yaml/Scripts/python
+          "$python" -m pip install -q pyyaml==6.0.3
+          # What pr.yml sets for everyone stays in this job.
+          export NPM_CONFIG_PREFIX=$RUNNER_TEMP/npm GIT_CONFIG_GLOBAL=$RUNNER_TEMP/gitconfig
+          mkdir -p "$NPM_CONFIG_PREFIX"
+          touch "$GIT_CONFIG_GLOBAL"
+          PATH=$(cygpath -u "$NPM_CONFIG_PREFIX"):$PATH
+          "$python" tests/scripts/pr-steps.py
+          "$python" scripts/pr-steps.py verify --given "OpenSSL, static, as the PDF worker links it"
+      - name: Disk left
+        if: always()
+        run: df -h .
