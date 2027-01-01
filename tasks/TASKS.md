@@ -5898,6 +5898,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已知边界：按了被拒的键后，保存仍可能按“给键入让路”多等一次，至多 2 秒
   - 完成标准：测试改前败、改后过；486 个快捷键重跑一遍不崩；过审
   - 勾选依据（2026-12-31）：五处内核到 0297，b08a016e9 上的整套结果记在 R31.105
+  - 486 个默认快捷键复跑：`ely-arm`，2026-12-31T22:12Z，都不崩（那台的 `~/upkeep/keys.log`，不入库）
 - [x] R31.104 ElyDoc 两条测试在机器忙时会败（0296 整套查出，2026-12-31）
   - 现象：`a_formula_too_deep_to_lay_out_comes_back_in_its_box` 在 `ely-arm`（2753be10a）与 `ely-linux`（c68838333）的整套里都败，60 秒没等到公式框；`page_numbers_margin_presets_and_small_caps_land_in_docx` 在 `ely-linux` 败，撤销后只有左右边距还原。前一条在 `ely-linux` 上单跑 22 次全过
   - 原因一：测试直接清掉对话框，不发通知；机器忙时别的通知晚到，`watch_dialogs` 这才看见框已关，把刚发出的读取作废（日志 `a dialog read for tab 0 lapsed`）。产品里关框即通知，不受影响。改：测试关框时也通知。反证：打开公式框后立刻补一次通知，改前必败，改后过（本机 Windows）
@@ -5928,6 +5929,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R31.107 RUSTSEC-2026-0752（推送前的 `scripts/deny.sh` 查出，2026-12-31）：`zbus` 5.19.3 之前，服务在应答时登记、注销或查找对象，可能与读取属性互等而死锁，不再应答；Linux 上读屏支持（`accesskit_unix`）是这样的服务
   - 改：`zbus`、`zbus_macros` 升到 5.19.3。锁文件手改，`cargo update` 还会把十几个包退回旧的 `windows-sys`；`--locked` 接受，`scripts/deny.sh` 过
   - 是否真能在本应用上触发没有核；ELYTerminal、组件库同样锁在 5.19.2，各立一条
+  - 第 1 轮（6a8120989）过审，无阻断
   - 完成标准：过审；两台 Linux 在含本条的提交上整套过（随候选那一遍）
 - [ ] R31.90 冻结后修完即发 0.1.24（最新发布 v0.1.23 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.24；五端的状态都按 `docs/standing.md` 的续做协议判为已成；五端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
