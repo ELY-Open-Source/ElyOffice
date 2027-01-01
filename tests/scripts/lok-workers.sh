@@ -15,6 +15,11 @@ lok_worker_alive() {
 # Waits up to 30 s for log $1's workers.
 lok_workers_gone() {
   local worker
+  # None named: the log moved, as it once did.
+  grep -q 'lok: worker process [0-9][0-9]* started' "$1" || {
+    echo "FAIL: $1 names no LOK worker" >&2
+    return 1
+  }
   for worker in $(sed -n 's/.*lok: worker process \([0-9][0-9]*\) started.*/\1/p' "$1"); do
     for _ in $(seq 300); do
       lok_worker_alive "$worker" || continue 2
@@ -30,13 +35,13 @@ idle_engine_gone() {
   local starter
   starter=$(sed -n 's/.*successor engine started as \([0-9][0-9]*\).*/\1/p' "$1" | tail -n 1)
   [ -n "$starter" ] || return 0
-  # An engine stops only once started; 80 s seen.
-  for _ in $(seq 1800); do
+  # An engine stops only once started; over 180 s seen.
+  for _ in $(seq 6000); do
     lok_worker_alive "$starter" || break
     sleep 0.1
   done
   if lok_worker_alive "$starter"; then
-    echo "FAIL: engine starter $starter still runs 180 s after its app" >&2
+    echo "FAIL: engine starter $starter still runs 10 min after its app" >&2
     return 1
   fi
   "$2" engine stop

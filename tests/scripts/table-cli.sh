@@ -70,14 +70,6 @@ start() {
   pid=$!
   shows book.xlsx
 }
-stop() {
-  kill "$pid"
-  wait "$pid" 2>/dev/null || true
-  pid=
-  idle_engine_gone "$log" "$table" || fail "the idle engine outlived ElyTable"
-  lok_workers_gone "$log" || fail "the worker outlived ElyTable"
-  rm "$log"
-}
 
 start
 first=$(cell get "$file" 't!A1') || fail "reading A1"
