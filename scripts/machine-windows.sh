@@ -25,8 +25,7 @@ W='C:\ely'
 pins=$root/packaging/windows/machine
 logs=$T/logs
 vs="/c/Program Files/Microsoft Visual Studio/2022/Community"
-rev=$(sed -nE 's/.*--rev ([0-9a-f]{40}) cargo.*/\1/p' packaging/linux/Dockerfile)
-[[ $rev =~ ^[0-9a-f]{40}$ ]] || fail "no cargo revision in the Dockerfile"
+. scripts/cargo-fork.sh
 channel=$(awk -F'"' '$1 ~ /^channel/ { print $2 }' rust-toolchain.toml)
 mkdir -p "$logs" "$T/bin" "$T/git-tools" "$T/inputs"
 # Git Bash has no flock.
@@ -101,10 +100,13 @@ cygwin_tools() { cyg 'for tool in autoconf automake bison curl flex gawk git gpe
 # Inside, so another's Cygwin never carries it.
 mine=/c/cygwin64/.ely-packages
 ok_cygwin() { [ -f "$mine" ] && [ "$(cat "$mine")" = "$packages" ] && cygwin_tools; }
+ours() { [ ! -e /c/cygwin64 ] || [ -f "$mine" ] || fail "C:\\cygwin64 is not from this script; remove it first"; }
 cygwin() {
-  [ ! -e /c/cygwin64 ] || [ -f "$mine" ] || fail "C:\\cygwin64 is not from this script; remove it first"
+  ours
   # Its own downloads gave up there; setup checks this mirror.
   online "$pins/cygwin.py" "$W\\cygwin-mirror" "$packages"
+  # Another may have come while this downloaded.
+  ours
   # Setup never restores a lost file; start anew.
   rm -rf /c/cygwin64
   mkdir /c/cygwin64
@@ -114,6 +116,13 @@ cygwin() {
   echo "$packages" >"$mine"
 }
 
+# The folder is another's: a python3 there is never replaced.
+python3_beside() {
+  local new=$1/python3.ely-$$.exe
+  [ -e "$1/python3.exe" ] || { cp "$1/python.exe" "$new" && mv -n "$new" "$1/python3.exe" && rm -f "$new"; }
+  "$1/python3.exe" -c 'import sys; sys.exit(sys.version_info < (3, 12))' ||
+    fail "$1/python3.exe does not run Python 3.12 or newer; repair or remove it"
+}
 tools() {
   local lo=/c/cygwin64/opt/lo python
   mkdir -p "$lo/bin"
@@ -132,7 +141,7 @@ tools() {
   printf '#!/bin/bash\nexec /c/cygwin64/bin/perl.exe C:/cygwin64/bin/shasum "$@"\n' >"$T/git-tools/shasum"
   # Rust's tests start python3, which must be a program.
   python=$(dirname "$(command -v python)")
-  [ -e "$python/python3.exe" ] || cp "$python/python.exe" "$python/python3.exe"
+  python3_beside "$python"
   python3 --version
   MSYS2_ARG_CONV_EXCL='*' "$T/inputs/nsis.exe" /S
   "/c/Program Files (x86)/NSIS/makensis.exe" -VERSION
@@ -140,15 +149,26 @@ tools() {
   pnpm --version
 }
 
-ok_rust() { [[ $(rustc --version) == "rustc $channel "* && $(cargo --version) == *"(${rev:0:7}"*huacnlee/cargo* ]] && rustfmt --version && clippy-driver --version; }
+# This machine's own programs, never others on PATH.
+forked() { [ -e "$T/cargo/bin/cargo.exe" ] && fork_fits "$("$T/cargo/bin/cargo.exe" --version)"; }
+ok_rust() { rustup_whole "$T/cargo/bin" .exe && [[ $("$T/cargo/bin/rustc.exe" --version) == "rustc $channel "* ]] && forked && "$T/cargo/bin/rustfmt.exe" --version && "$T/cargo/bin/clippy-driver.exe" --version; }
 rust() {
-  "$T/inputs/rustup-init.exe" -y --no-modify-path --profile minimal --default-toolchain "$channel" -c rustfmt,clippy
-  python -I -m zipfile -e "$W\\inputs\\cargo.zip" "$W\\inputs\\cargo"
-  rustup set auto-self-update disable
-  # Moved, not written over: it is a link to rustup.
-  mv "$T/cargo/bin/cargo.exe" "$T/cargo/bin/cargo.rustup.exe"
-  cp "$T/inputs/cargo/cargo.exe" "$T/cargo/bin/cargo.exe"
-  cargo --version
+  local bin=$T/cargo/bin
+  # rustup-init may have been cut short.
+  if rustup_whole "$bin" .exe; then
+    "$bin/rustup.exe" toolchain install "$channel" --profile minimal -c rustfmt,clippy --no-self-update
+    "$bin/rustup.exe" default "$channel"
+  else
+    "$T/inputs/rustup-init.exe" -y --no-modify-path --profile minimal --default-toolchain "$channel" -c rustfmt,clippy
+  fi
+  "$bin/rustup.exe" set auto-self-update disable
+  if ! forked; then
+    python -I -m zipfile -e "$W\\inputs\\cargo.zip" "$W\\inputs\\cargo"
+    # Renamed in, so a cut leaves one or other.
+    cp "$T/inputs/cargo/cargo.exe" "$bin/cargo.new.exe"
+    mv -f "$bin/cargo.new.exe" "$bin/cargo.exe"
+  fi
+  "$bin/cargo.exe" --version
   ok_rust
 }
 

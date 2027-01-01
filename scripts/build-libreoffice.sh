@@ -111,23 +111,48 @@ whole() {
   gone=$(cd "$src" && git --git-dir=.git --work-tree=. ls-files --deleted -- . ':!dictionaries') && [ -z "$gone" ]
 }
 # Not -C: around a broken .git it finds Ely's own.
-if [ ! -d "$src/.git" ] || ! git --git-dir="$src/.git" rev-parse -q --verify HEAD >/dev/null || ! whole; then
-  [ ! -f "$src/config_host.mk" ] || {
+[ ! -e "$src/.git" ] || [ -d "$src/.git" ] || {
+  echo "build-libreoffice.sh: $src/.git is not a folder; this builds only in a clone of its own" >&2
+  exit 1
+}
+at=
+[ ! -d "$src/.git" ] || at=$(git --git-dir="$src/.git" rev-parse -q --verify HEAD) || at=
+# Refused before anything in it changes.
+[ -z "$at" ] || [ "$at" = "$pin" ] || {
+  echo "build-libreoffice.sh: $src is not at $pin" >&2
+  exit 1
+}
+[ ! -e "$src/.git/index.lock" ] || {
+  echo "build-libreoffice.sh: $src/.git/index.lock is there; if no Git runs in that tree, delete it and run again" >&2
+  exit 1
+}
+if [ -f "$src/config_host.mk" ]; then
+  [ -n "$at" ] && whole || {
     echo "build-libreoffice.sh: $src was built but lacks its commit or some of its files; repair it, or delete the tree to build anew" >&2
     exit 1
   }
-  rm -rf "$src/.git"
-  git init -q "$src"
-  # Cygwin's git sets modes and links Git for Windows flags.
-  case $(uname) in
-    CYGWIN*)
-      git -C "$src" config core.filemode false
-      git -C "$src" config core.symlinks false
-      ;;
-  esac
-  git -C "$src" config remote.origin.url https://github.com/LibreOffice/core.git
-  git -C "$src" fetch -q --depth 1 origin "$pin"
-  git -C "$src" checkout -q -f FETCH_HEAD
+else
+  if [ -z "$at" ]; then
+    rm -rf "$src/.git"
+    git init -q "$src"
+    # Cygwin's git sets modes and links Git for Windows flags.
+    case $(uname) in
+      CYGWIN*)
+        git -C "$src" config core.filemode false
+        git -C "$src" config core.symlinks false
+        ;;
+    esac
+    git -C "$src" config remote.origin.url https://github.com/LibreOffice/core.git
+    git -C "$src" fetch -q --depth 1 origin "$pin"
+    git -C "$src" checkout -q -f FETCH_HEAD
+  else
+    # A run cut short leaves half files: all anew.
+    rm -f "$src/.git/index"
+    git -C "$src" reset -q --hard
+  fi
+  # Files the patches add are not the commit's.
+  awk '/^--- \/dev\/null/ { new = 1; next } new && /^\+\+\+ b\// { sub(/\t.*/, ""); print substr($0, 7) } { new = 0 }' \
+    "$root"/patches/libreoffice/*.patch | while IFS= read -r added; do rm -f "$src/$added"; done
 fi
 # The bundled spelling dictionaries (DOC-12).
 git -C "$src" config submodule.dictionaries.url https://github.com/LibreOffice/dictionaries.git

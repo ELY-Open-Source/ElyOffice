@@ -66,8 +66,9 @@ xdg-user-dirs-update
 at rust
 export PATH=$HOME/.cargo/bin:$PATH
 dockerfile=packaging/linux/Dockerfile
+. scripts/cargo-fork.sh
 # The fork replaces this cargo, never a system one.
-if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
+if ! rustup_whole "$HOME/.cargo/bin" ''; then
   sum=$(sed -nE "s/^ *$arch\) sum=([0-9a-f]{64}) .*/\1/p" "$dockerfile")
   url=$(grep -oE 'https://static\.rust-lang\.org/rustup/archive/[0-9.]+' "$dockerfile")
   curl -fsSL --retry 3 -o target/rustup-init "$url/$arch-unknown-linux-gnu/rustup-init"
@@ -77,16 +78,16 @@ if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
 fi
 channel=$(awk -F'"' '$1 ~ /^channel/ { print $2 }' rust-toolchain.toml)
 rustup toolchain install "$channel" --profile minimal -c rustfmt,clippy --no-self-update
-rev=$(sed -nE 's/.*--rev ([0-9a-f]{40}) cargo.*/\1/p' "$dockerfile")
-forked() { [[ $(cargo --version) == *"(${rev:0:7}"*huacnlee/cargo* ]]; }
-if ! forked; then
+if ! fork_fits "$(cargo --version)"; then
   rustup toolchain install 1.100.0 --profile minimal --no-self-update
   # rustup run: cargo may already be the fork.
   rustup run 1.100.0 cargo install --force --locked --features all-static --root "$root/target/fork" \
-    --git https://github.com/huacnlee/cargo --rev "$rev" cargo
-  mv "$root/target/fork/bin/cargo" "$HOME/.cargo/bin/cargo"
+    --git https://github.com/huacnlee/cargo --rev "$fork_rev" cargo
+  # Renamed in, so a cut leaves one or other.
+  cp "$root/target/fork/bin/cargo" "$HOME/.cargo/bin/cargo.new"
+  mv -f "$HOME/.cargo/bin/cargo.new" "$HOME/.cargo/bin/cargo"
 fi
-forked || { echo "machine-debian.sh: $(cargo --version) is not huacnlee/cargo $rev" >&2; exit 1; }
+fork_fits "$(cargo --version)" || { echo "machine-debian.sh: $(cargo --version) is not huacnlee/cargo $fork_rev" >&2; exit 1; }
 
 at docker
 if ! docker info >/dev/null 2>&1; then

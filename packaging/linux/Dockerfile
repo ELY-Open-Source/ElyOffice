@@ -25,11 +25,11 @@ RUN case $(uname -m) in \
   && CARGO_HOME=/opt/cargo /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.100.1 -c rustfmt,clippy \
   && rm /tmp/rustup-init \
   && chmod -R a+rX /opt/rustup /opt/cargo
-# huacnlee/cargo 0.103.0-5; its release binary needs glibc 2.34.
+# huacnlee/cargo 0.103.0-6 of 2026-12-25; its release binary needs glibc 2.34.
 ENV CARGO_FORK_AUTO_UPDATE=0
 RUN CARGO_HOME=/opt/cargo rustup toolchain install 1.100.0 --profile minimal \
   && CARGO_HOME=/tmp/fork-home cargo +1.100.0 install --locked --features all-static --root /tmp/fork \
-    --git https://github.com/huacnlee/cargo --rev 15a936eac8345888d0b3c1ef3081a19fb04616ef cargo \
+    --git https://github.com/huacnlee/cargo --rev 50f80389b0479e134d39be6d42eb1a939731124b cargo \
   && mv /opt/cargo/bin/cargo /opt/cargo/bin/cargo.rustup \
   && mv /tmp/fork/bin/cargo /opt/cargo/bin/cargo \
   && rustup toolchain uninstall 1.100.0 \

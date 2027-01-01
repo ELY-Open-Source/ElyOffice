@@ -11,8 +11,7 @@ rev=$(git -C "$here" rev-parse HEAD)
 dirty=$(git -C "$here" status --porcelain)
 [[ -z $dirty ]] || { printf 'machine-linux.sh: %s is not clean:\n%s\n' "$here" "$dirty" >&2; exit 1; }
 pins=$here/packaging/linux/machine
-fork_rev=$(sed -nE 's/.*--rev ([0-9a-f]{40}) cargo.*/\1/p' "$here/packaging/linux/Dockerfile")
-[[ $fork_rev =~ ^[0-9a-f]{40}$ ]] || { echo "machine-linux.sh: no cargo revision in the Dockerfile" >&2; exit 1; }
+. "$here/scripts/cargo-fork.sh"
 D=/workspace/ely-logs
 W=/workspace/ely2
 mkdir -p "$D"
@@ -181,27 +180,35 @@ ROOT
 }
 ok_rust(){ [[ -f alma/.rust ]] && ./enter rustc -V | grep -F 'rustc 1.100.1'; }
 rust(){
-  ./enter root bash -euo pipefail <<'ROOT'
+  # The system inside sees no file of this checkout.
+  { declare -f rustup_whole; cat <<'ROOT'; } | ./enter root bash -euo pipefail
 export CARGO_HOME=/opt/cargo
-curl -fsSL --retry 3 -o /tmp/rustup-init https://static.rust-lang.org/rustup/archive/1.29.2/x86_64-unknown-linux-gnu/rustup-init
-echo "5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4  /tmp/rustup-init" | sha256sum -c -
-chmod +x /tmp/rustup-init
-/tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.100.1 -c rustfmt,clippy
+# rustup-init would write over a fork already there.
+if ! rustup_whole /opt/cargo/bin ''; then
+  curl -fsSL --retry 3 -o /tmp/rustup-init https://static.rust-lang.org/rustup/archive/1.29.2/x86_64-unknown-linux-gnu/rustup-init
+  echo "5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4  /tmp/rustup-init" | sha256sum -c -
+  chmod +x /tmp/rustup-init
+  /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain none
+fi
+rustup toolchain install 1.100.1 --profile minimal -c rustfmt,clippy --no-self-update
+rustup default 1.100.1
 rustup set auto-self-update disable
 rustup toolchain install 1.100.0 --profile minimal --no-self-update
+rustup_whole /opt/cargo/bin ''
 chmod -R a+rX /opt/rustup /opt/cargo
 touch /.rust
 ROOT
 }
-ok_fork(){ ./enter cargo --version | grep -F huacnlee/cargo | grep -F "(${fork_rev:0:7}"; }
+ok_fork(){ fork_fits "$(./enter cargo --version)"; }
 fork(){
   ./enter env CARGO_BUILD_JOBS=8 FORK_REV="$fork_rev" bash -euo pipefail <<'FORK'
 cd /tmp
 # rustup run: cargo may already be the fork.
 CARGO_HOME=/tmp/fork-home rustup run 1.100.0 cargo install --force --locked --features all-static --root /tmp/fork --git https://github.com/huacnlee/cargo --rev "$FORK_REV" cargo
 /tmp/fork/bin/cargo --version | grep -F huacnlee/cargo
-[[ -e /opt/cargo/bin/cargo.rustup ]] || mv /opt/cargo/bin/cargo /opt/cargo/bin/cargo.rustup
-mv /tmp/fork/bin/cargo /opt/cargo/bin/cargo
+# Renamed in, so a cut leaves one or other.
+cp /tmp/fork/bin/cargo /opt/cargo/bin/cargo.new
+mv -f /opt/cargo/bin/cargo.new /opt/cargo/bin/cargo
 FORK
   ok_fork
 }
