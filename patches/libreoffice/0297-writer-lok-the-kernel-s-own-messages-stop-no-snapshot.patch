@@ -1,0 +1,23 @@
+Writer, LOK: the kernel's own messages stop no snapshot
+
+0294 lets the layout a recovery snapshot begins with stop for input, asking
+as the idle layout does: Application::AnyInput, then the client. On Windows
+Application::AnyInput is GetQueueStatus, which counts every message in the
+kernel's queue, those it posts itself included. So a snapshot nobody waited
+behind stopped too, again and again, until the minute after which it no
+longer gives way (Ely R31.105). The idle layout only tries again; for it
+nothing changes. While a snapshot runs only the client is asked, as at the
+snapshot's other checks. Linux and macOS ask only the client already.
+
+--- a/sw/source/core/layout/layact.cxx
++++ b/sw/source/core/layout/layact.cxx
+@@ -105,7 +105,8 @@
+ inline void SwLayAction::CheckIdleEnd()
+ {
+     const bool bGoesOn = !IsInterrupt();
+-    if (!IsInterrupt())
++    // Ely: the kernel's own messages stop no snapshot.
++    if (!IsInterrupt() && !comphelper::LibreOfficeKit::isSnapshot())
+         m_bInterrupt = bool(GetInputType()) && Application::AnyInput(GetInputType());
+ 
+     if (comphelper::LibreOfficeKit::isActive() && !IsInterrupt() && bool(GetInputType()))

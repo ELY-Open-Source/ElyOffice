@@ -243,7 +243,7 @@ fn an_autosave_keeps_the_round_going() {
     settle(&cx, |app| points(&kept) == 2 && writing(&docs, app) == 0);
 }
 
-/// Rows that make about two megabytes of text.
+/// Rows that make over one megabyte of text.
 const OVER_A_MEGABYTE: usize = 20_000;
 
 /// A flat document of `rows` paragraphs.
@@ -586,16 +586,10 @@ fn a_snapshot_stopped_by_input_stays_owed_and_unshown() {
         toasts.is_empty(),
         "a stopped snapshot shows nothing: {toasts:?}"
     );
-    // New pages' tiles stop it too: beat like the app.
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
-    while points(&kept) == 0 {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the owed point is never written"
-        );
-        beat(&mut cx, &docs);
-        settle(&cx, |app| writing(&docs, app) == 0);
-    }
+    // No tick since: the round stayed owed.
+    beat(&mut cx, &docs);
+    beat(&mut cx, &docs);
+    settle(&cx, |app| points(&kept) == 1 && writing(&docs, app) == 0);
     let texts = point_texts(&mut cx, &docs, &kept);
     assert!(
         texts
