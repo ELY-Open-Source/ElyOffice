@@ -6,12 +6,14 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 # Its real path: macOS links /var to /private/var.
 work=$(cd "$(mktemp -d)" && pwd -P)
 pid=
+# Redirected, an app logs to this file alone.
+log=$work/data/ely-table/ely.log
 . "$root/tests/scripts/lok-workers.sh"
 cleanup() {
   [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
   [ -z "$pid" ] || wait "$pid" 2>/dev/null || true
-  # Its worker writes into the folder until it ends.
-  if [ -f "$work/out" ] && ! lok_workers_gone "$work/out"; then
+  # Its workers write into the folder until they end.
+  if [ -f "$log" ] && ! { idle_engine_gone "$log" "$table" && lok_workers_gone "$log"; }; then
     rm -rf "$work" || true
     exit 1
   fi
@@ -20,7 +22,8 @@ cleanup() {
 trap cleanup EXIT
 fail() {
   echo "FAIL: $*" >&2
-  [ ! -f "$work/out" ] || tail -n 20 "$work/out" >&2
+  [ ! -f "$work/out" ] || cat "$work/out" >&2
+  [ ! -f "$log" ] || tail -n 20 "$log" >&2
   exit 1
 }
 native() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
@@ -71,7 +74,9 @@ stop() {
   kill "$pid"
   wait "$pid" 2>/dev/null || true
   pid=
-  lok_workers_gone "$work/out" || fail "the worker outlived ElyTable"
+  idle_engine_gone "$log" "$table" || fail "the idle engine outlived ElyTable"
+  lok_workers_gone "$log" || fail "the worker outlived ElyTable"
+  rm "$log"
 }
 
 start
@@ -151,7 +156,7 @@ python -c "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);x=z.read('xl/worksh
 "$table" "$big" || fail "handing the big workbook over"
 shows big.xlsx
 # The write and the second save arrive during the first.
-mark=$(wc -l < "$work/out")
+mark=$(wc -l < "$log")
 cell save "$big" >/dev/null &
 first_save=$!
 sleep 0.05
@@ -163,7 +168,7 @@ python -c "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);sys.exit(0 if any(b
 wait "$first_save" || fail "the first save"
 wait "$setting" || fail "writing B2 during a save"
 # Both saves were asked before the first one landed.
-tail -n +"$((mark + 1))" "$work/out" | awk '/another program asks save/ { asks++ }
+tail -n +"$((mark + 1))" "$log" | awk '/another program asks save/ { asks++ }
   /files: saved revision .*big\.xlsx/ { landed = 1; exit }
   END { exit !(landed && asks >= 2) }' || fail "the saves did not overlap"
 echo "ok: ElyTable answered cell docs, get, set, range set and get, sheet and rows changes, formats, and save from another process; each save answered once its own write was on disk"

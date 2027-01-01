@@ -6,12 +6,14 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 # Its real path: macOS links /var to /private/var.
 work=$(cd "$(mktemp -d)" && pwd -P)
 pid=
+# Redirected, an app logs to this file alone.
+log=$work/data/ely-doc/ely.log
 . "$root/tests/scripts/lok-workers.sh"
 cleanup() {
   [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
   [ -z "$pid" ] || wait "$pid" 2>/dev/null || true
-  # Its worker writes into the folder until it ends.
-  if [ -f "$work/out" ] && ! lok_workers_gone "$work/out"; then
+  # Its workers write into the folder until they end.
+  if [ -f "$log" ] && ! { idle_engine_gone "$log" "$doc" && lok_workers_gone "$log"; }; then
     rm -rf "$work" || true
     exit 1
   fi
@@ -20,7 +22,8 @@ cleanup() {
 trap cleanup EXIT
 fail() {
   echo "FAIL: $*" >&2
-  [ ! -f "$work/out" ] || tail -n 20 "$work/out" >&2
+  [ ! -f "$work/out" ] || cat "$work/out" >&2
+  [ ! -f "$log" ] || tail -n 20 "$log" >&2
   exit 1
 }
 native() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi; }

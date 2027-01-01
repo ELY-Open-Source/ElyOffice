@@ -19,6 +19,8 @@ fail() {
 }
 native() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
+# macOS has python3 alone.
+command -v python >/dev/null || python() { python3 "$@"; }
 cargo build -q -p ely-mark --manifest-path "$root/Cargo.toml"
 mark=${CARGO_TARGET_DIR:-$root/target}/debug/ely-mark
 export ELY_DATA_ROOT ELY_LOCALE=en ELY_NO_DIALOG=1 ELY_LOG=info
