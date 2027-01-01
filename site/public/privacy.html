@@ -12,17 +12,18 @@
       <nav><a href="/">Ely Office</a><a href="#zh" lang="zh-CN">中文</a></nav>
       <article>
         <h1>Privacy Policy</h1>
-        <p class="date">Effective 20 October 2026</p>
+        <p class="date">Effective 1 January 2027</p>
 
         <p>
           Ely Office is a set of desktop apps (ElyDoc, ElyTable, ElyShow, ElyPDF, ElyTree, ElyMark, ElyMail and
           ElyAgent) made by Yang Zhang (“we”). The apps work on your computer. We do not run servers that receive
-          your files, mail or account data, and we do not collect analytics or telemetry.
+          your files, mail or account data, and the apps do not collect analytics or telemetry
+          (see the website section below for website statistics).
         </p>
 
         <h2>What stays on your computer</h2>
         <ul>
-          <li>Your documents stay where you save them. The apps never upload them.</li>
+          <li>Your documents stay where you save them. The apps do not upload them on their own.</li>
           <li>
             Settings, recent files, recovery copies, logs and the mail database are kept in the app's data folder on
             your computer. You can clear them in Settings › Storage, or delete the folder.
@@ -35,11 +36,19 @@
         </ul>
 
         <h2>When the apps use the network</h2>
-        <p>Only for things you ask for, and only directly between your computer and the service involved:</p>
+        <p>
+          Only for things you ask for, and directly between your computer and the service involved (except the
+          fallback update path noted below):
+        </p>
         <ul>
           <li>
-            <strong>Update checks.</strong> Off by default. When you turn them on or choose “Check for Updates…”, the
-            app asks GitHub for the latest release. GitHub sees your IP address.
+            <strong>Update checks.</strong> Off by default. When turned on or when you choose “Check for Updates…”,
+            the app checks GitHub first, and downloads installers from GitHub first. GitHub sees your IP address. If
+            a check or a download fails (including connection errors, missing files, or failed verification), the
+            app may retry that request independently through <code>office.elygpui.com/releases</code>, which proxies
+            it from GitHub. When that fallback is used, Cloudflare processes your IP address and the requested file
+            name (which includes your platform). This is separate from the website analytics script, which the app
+            does not run.
           </li>
           <li>
             <strong>ElyMail.</strong> Connects to the mail servers of the accounts you add (IMAP, POP3, SMTP) to fetch,
@@ -75,10 +84,11 @@
         </p>
         <h3>Sharing</h3>
         <p>
-          ElyMail talks only to Google's servers, directly from your computer. We have no server, and we never receive,
-          see or store your Google data or tokens. Your Google data is not sold, not shared with anyone, not used for
-          advertising, not used to train AI or machine-learning models, and not sent to ElyAgent or any AI service. No
-          person other than you can read it through Ely Office.
+          When accessing Google account data, ElyMail connects directly from your computer to Google's servers
+          without going through our servers. We never receive, see, or store your Google data or tokens. Your Google
+          data is not sold, not shared with anyone, not used for advertising, not used to train AI or
+          machine-learning models, and not sent to ElyAgent or any AI service. No person other than you can read it
+          through Ely Office.
         </p>
         <h3>Storage and protection</h3>
         <p>
@@ -101,13 +111,47 @@
 
         <h2>This website</h2>
         <p>
-          office.elygpui.com is hosted on Cloudflare, which processes requests (such as your IP address) to serve the
-          site. The site sets no cookies and uses no analytics. It remembers your light or dark choice in your
-          browser's local storage. Downloads are served by GitHub.
+          office.elygpui.com is hosted on Cloudflare, which processes requests (such as your IP address) to serve
+          the site. The site remembers your light or dark choice in your browser's local storage, and its own code
+          sets no cookies. The site uses Cloudflare Web Analytics: when serving pages, Cloudflare injects a script
+          from <code>static.cloudflareinsights.com</code>, and we can view aggregated statistics in the Cloudflare
+          dashboard. Download links on the website point to GitHub.
+        </p>
+
+        <p>
+          The analytics script typically reports to <code>/cdn-cgi/rum</code> on this domain when a page finishes
+          loading and when you leave or switch away from the page. What is sent depends on your browser and your
+          actions, and may include:
+        </p>
+
+        <ul>
+          <li>Page URL and referring page (referrer), plus browser and operating system versions.</li>
+          <li>Performance metrics such as load timing, transfer size, and JavaScript memory usage.</li>
+          <li>
+            An identifier for this site (identifying the site, not the visitor) and a random ID used only for that
+            page load.
+          </li>
+          <li>
+            CSS selectors of related elements, and if you interact with the page (clicking or pressing keys), the
+            interaction type and response timing.
+          </li>
+        </ul>
+
+        <p>
+          The script sets no cookies and writes nothing to <code>localStorage</code> or <code>sessionStorage</code>.
+          According to <a href="https://developers.cloudflare.com/speed/observatory/rum-beacon/">Cloudflare's
+          documentation</a>, it does not store data in the browser or access data stored in the browser (such as
+          cookies or <code>localStorage</code>), and the IP address arriving with its request is discarded at the
+          nearest data center rather than stored in core databases or logs. According to <a
+          href="https://developers.cloudflare.com/web-analytics/faq/">Cloudflare's FAQ</a>, unsampled reports are
+          kept for 7 days and then aggregated and sampled down to about 10%.
         </p>
 
         <h2>Children</h2>
-        <p>Ely Office is not directed at children and we do not knowingly collect anyone's data.</p>
+        <p>
+          Ely Office is not directed at children. The desktop apps do not collect analytics or telemetry. We can
+          view aggregated website visit statistics through Cloudflare Web Analytics.
+        </p>
 
         <h2>Changes</h2>
         <p>We will post any change on this page and update the date above.</p>
@@ -121,25 +165,27 @@
 
       <article id="zh" lang="zh-CN">
         <h1>隐私政策</h1>
-        <p class="date">2026 年 10 月 20 日起生效</p>
+        <p class="date">2027 年 1 月 1 日起生效</p>
 
         <p>
           Ely Office 是 Yang Zhang（“我们”）制作的一组桌面应用（ElyDoc、ElyTable、ElyShow、ElyPDF、ElyTree、ElyMark、ElyMail
-          与 ElyAgent），在你的电脑上运行。我们没有接收你的文件、邮件或账号数据的服务器，也不收集分析或遥测数据。
+          与 ElyAgent），在你的电脑上运行。我们没有接收你的文件、邮件或账号数据的服务器，应用本身也不收集分析或遥测数据（网站访问统计见下文网站一节）。
         </p>
 
         <h2>留在你电脑上的</h2>
         <ul>
-          <li>文档留在你保存的位置，应用从不上传。</li>
+          <li>文档留在你保存的位置，应用不会自行上传。</li>
           <li>设置、最近文件、恢复副本、日志与邮件数据库存在本机的应用数据文件夹里，可在“设置›存储”清除，或直接删除该文件夹。</li>
           <li>密码、OAuth 令牌与恢复密钥存在系统凭据库（钥匙串、Windows 凭据管理器或 Secret Service）。</li>
           <li>诊断只在你要求时导出为文件，应用从不发送。</li>
         </ul>
 
         <h2>应用何时联网</h2>
-        <p>只在你要求时，且只在你的电脑与相应服务之间直接进行：</p>
+        <p>只在你要求时进行，除下文说明的更新备用路径外，均在你的电脑与相应服务之间直接通信：</p>
         <ul>
-          <li><strong>检查更新。</strong>默认关闭。打开后或选“检查更新…”时，应用向 GitHub 询问最新版本，GitHub 会看到你的 IP 地址。</li>
+          <li>
+            <strong>检查更新。</strong>默认关闭。打开后或选“检查更新…”时，应用先向 GitHub 检查更新，下载安装包时也先从 GitHub 下载，GitHub 会看到你的 IP 地址。检查或下载失败时（不限于连不上，也包括文件缺失或内容无法核对），应用可能改经 <code>office.elygpui.com/releases</code> 单独重试该次请求（由本站从 GitHub 转发，检查与下载各自重试，互不绑定）。走本站时，Cloudflare 会处理你的 IP 地址和所请求的文件名（含系统平台）。这与网页上的统计脚本无关，应用不运行该脚本。
+          </li>
           <li>
             <strong>ElyMail。</strong>连接你添加的邮箱的服务器（IMAP、POP3、SMTP）收取、整理与发送邮件。邮件里的远程图片默认不载入；你选择载入时，发件方的服务器会看到你的
             IP 地址。
@@ -165,7 +211,7 @@
         </p>
         <h3>共享</h3>
         <p>
-          ElyMail 只从你的电脑直接连接 Google 的服务器。我们没有服务器，从不接收、查看或存储你的 Google 数据与令牌。你的 Google
+          访问 Google 账号数据时，ElyMail 从你的电脑直接连接 Google 的服务器，不经过我们的服务器。我们从不接收、查看或存储你的 Google 数据与令牌。你的 Google
           数据不出售，不与任何人共享，不用于广告，不用于训练 AI 或机器学习模型，也不发给 ElyAgent 或任何 AI 服务。除你之外，没有人能经 Ely Office 读到它。
         </p>
         <h3>存储与保护</h3>
@@ -184,12 +230,26 @@
 
         <h2>本网站</h2>
         <p>
-          office.elygpui.com 托管在 Cloudflare，为提供网站会处理请求（如你的 IP 地址）。网站不设 Cookie，不用分析工具，只在浏览器本地存储里记住你选的深浅色。下载由
-          GitHub 提供。
+          office.elygpui.com 托管在 Cloudflare，为提供网站会处理请求（如你的 IP 地址）。网站只在浏览器本地存储里记住你选的深浅色，本站自身代码不设 Cookie。网站使用 Cloudflare Web Analytics 统计访问情况：Cloudflare 在返回网页时自动插入来自 <code>static.cloudflareinsights.com</code> 的脚本，我们可在 Cloudflare 后台查看汇总统计。网页上的下载链接指向 GitHub。
+        </p>
+
+        <p>
+          该脚本通常在网页加载完成后、以及你离开或切走网页时，向本站域名下的 <code>/cdn-cgi/rum</code> 上报数据。具体内容取决于浏览器和你的操作，可能包括：
+        </p>
+
+        <ul>
+          <li>网页地址与来源网页（referrer），以及浏览器和操作系统版本。</li>
+          <li>加载耗时、传输大小、JavaScript 内存用量等性能数据。</li>
+          <li>标识本站的编号（标识站点，不标识访客）以及只用于本次加载的随机编号。</li>
+          <li>相关元素的 CSS 选择器；如果你与网页交互（点按或按键），还可能包括交互类型和响应耗时。</li>
+        </ul>
+
+        <p>
+          该脚本不设 Cookie，也不向 <code>localStorage</code> 或 <code>sessionStorage</code> 写入数据。据 <a href="https://developers.cloudflare.com/speed/observatory/rum-beacon/">Cloudflare 说明</a>，该分析脚本不在浏览器里存数据，也不访问浏览器里存的数据（如 Cookie、<code>localStorage</code>），随其请求到达的 IP 地址会在最近的数据中心丢弃，不存入核心数据库或日志。据 <a href="https://developers.cloudflare.com/web-analytics/faq/">Cloudflare 常见问题说明</a>，未抽样的上报保留 7 天，之后汇总并缩减到约 10%。
         </p>
 
         <h2>儿童</h2>
-        <p>Ely Office 不面向儿童，我们不会有意收集任何人的数据。</p>
+        <p>Ely Office 不面向儿童。桌面应用不收集分析或遥测数据。我们可通过 Cloudflare Web Analytics 查看网站访问的汇总统计。</p>
 
         <h2>变更</h2>
         <p>任何变更都会发布在本页并更新上方日期。</p>
