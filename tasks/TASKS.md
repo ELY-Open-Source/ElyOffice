@@ -5037,7 +5037,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测试：加“缺最后一个程序”的起点、只有 `rustup` 一个、能用而内容不同的 `python3.exe`、坏的 `python3.exe`；假的 `rustc` 改成没有工具链也答得出版本，与真的一样
   - 第 1 轮 FAIL：单独装的 `rustfmt`、`cargo-fmt` 与 rustup 的不同，`rustup-init` 又从不替换这两个，脚本就每次重跑都重装，还换掉较新的分支。改为能跑就留着，不能跑就报出路径停下；两种都有测试
   - 第 2 轮 PASS（2027-01-01）。可推迟：既缺程序又有坏的独立 rustfmt 时仍会先重装；测试只用 `rustfmt`，没用 `cargo-fmt`；`machine-linux.sh` 已有完成标记的机器只核 `rustc`
-  - 余：Ely-GPUI-Components 与 ELY-NSH-Components 的装机脚本同改到 -6，并看有没有同样的毛病；实机验证等机器空，之前不勾
+  - 另两库：ELY-NSH-Components T78 过审；Ely-GPUI-Components T168 第 1 轮打回一处，arm64 脚本没顾到自定义的 `CARGO_HOME`。`machine-debian.sh` 有同样的毛病，一起改：只认一个目录，`rustup` 在别处就报出来停下。两处都过审（2027-01-01）
+  - 余：实机验证等机器空，之前不勾
 - [x] R31.16 基准：0.1.23 沿用 0.1.22 的记录，机器已全换，arm64 从没量过，`ely-linux` 是软件渲染。定下在哪台量、何时量，不然 0.1.24 的门仍不比较
   - 核（2027-01-01）：`scripts/ci.sh` 的门（`tests/perf/baseline.py --check`）对 0.1.24 没有豁免，Linux、Windows、macOS 各要一份 0.1.24 的基准与一份首次打开的记录，缺一份该系统就不出包；豁免以往都由用户定，这次不加。门只拿同一台机器的前一份来比，新机器的第一份没有可比
   - 定：Windows 在 `ely-windows`、Linux x86_64 在 `ely-linux` 量，两台都先量 0.1.23、再量 0.1.24，中间不改机器，第一次就有同机对比。两台是虚拟机、软件渲染，与以前 i5-13500H 实机的数字不能比，记录里写明。macOS 仍在 Mac16,10，与它的 0.1.22 比

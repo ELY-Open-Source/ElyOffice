@@ -15,7 +15,7 @@ if [ -z "$arch" ] || ! command -v apt-get >/dev/null || ! sudo -n true; then
 fi
 # A shell's Git settings would answer for ElyTree's tests.
 for name in $(compgen -e | grep '^GIT_' || true); do unset "$name"; done
-export LANG=C.UTF-8 CARGO_FORK_AUTO_UPDATE=0
+export LANG=C.UTF-8 CARGO_FORK_AUTO_UPDATE=0 CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}
 # One job per 4 GB; links take 3.
 memory=$(awk '$1 == "MemTotal:" { print int($2 / 4000000) }' /proc/meminfo)
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-$((memory > 0 ? memory : 1))}
@@ -64,11 +64,16 @@ command -v pnpm >/dev/null || sudo npm install -g pnpm@12.30.1
 xdg-user-dirs-update
 
 at rust
-export PATH=$HOME/.cargo/bin:$PATH
+export PATH=$CARGO_HOME/bin:$PATH
+other=$(command -v rustup || true)
+if [ -n "$other" ] && [ "$other" != "$CARGO_HOME/bin/rustup" ]; then
+  echo "machine-debian.sh: $other is not in $CARGO_HOME/bin; set CARGO_HOME to its folder's parent, or remove it" >&2
+  exit 1
+fi
 dockerfile=packaging/linux/Dockerfile
 . scripts/cargo-fork.sh
 # The fork replaces this cargo, never a system one.
-if ! rustup_whole "$HOME/.cargo/bin" ''; then
+if ! rustup_whole "$CARGO_HOME/bin" ''; then
   sum=$(sed -nE "s/^ *$arch\) sum=([0-9a-f]{64}) .*/\1/p" "$dockerfile")
   url=$(grep -oE 'https://static\.rust-lang\.org/rustup/archive/[0-9.]+' "$dockerfile")
   curl -fsSL --retry 3 -o target/rustup-init "$url/$arch-unknown-linux-gnu/rustup-init"
@@ -84,8 +89,8 @@ if ! fork_fits "$(cargo --version)"; then
   rustup run 1.100.0 cargo install --force --locked --features all-static --root "$root/target/fork" \
     --git https://github.com/huacnlee/cargo --rev "$fork_rev" cargo
   # Renamed in, so a cut leaves one or other.
-  cp "$root/target/fork/bin/cargo" "$HOME/.cargo/bin/cargo.new"
-  mv -f "$HOME/.cargo/bin/cargo.new" "$HOME/.cargo/bin/cargo"
+  cp "$root/target/fork/bin/cargo" "$CARGO_HOME/bin/cargo.new"
+  mv -f "$CARGO_HOME/bin/cargo.new" "$CARGO_HOME/bin/cargo"
 fi
 fork_fits "$(cargo --version)" || { echo "machine-debian.sh: $(cargo --version) is not huacnlee/cargo $fork_rev" >&2; exit 1; }
 
