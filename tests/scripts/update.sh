@@ -47,13 +47,19 @@ start() {
   PATH="$work/bin:$PATH" HOME="$work/home" ELY_LOG=info ELY_LOCALE=en ELY_NO_DIALOG=1 ELY_UPDATE_MANIFEST="http://127.0.0.1:$port/ely-mark.json" \
     ELY_UPDATE_PUBLIC_KEY=LWfbar3eMGzvVABTvGC618oPPHvgHL/Cu30umm2w1Xg= "$work/Applications/ElyMark.app/Contents/MacOS/ely-mark" >"$work/out" 2>&1 &
   pid=$!
+  # Nothing is sent to an app without a window.
+  for _ in $(seq 60); do
+    ! grep -qs "ElyMark window open" "$log" || return 0
+    kill -0 "$pid" 2>/dev/null || fail "ElyMark exited: $(tail -n 3 "$work/out")"
+    sleep 0.5
+  done
+  fail "ElyMark showed no window in 30 s: $(tail -n 3 "$log")"
 }
 start
 [ "$("$work/ax-press" "$pid" none)" != untrusted ] || fail "needs Accessibility permission"
 # Off by default: nothing is asked at launch.
 for _ in $(seq 60); do grep -qs "no check at launch" "$log" && break; sleep 0.5; done
 grep -q "no check at launch" "$log" || fail "the launch check ran: $(grep update "$log" | tail -3)"
-for _ in $(seq 60); do grep -qs 'mark: shown as' "$log" && break; sleep 0.5; done
 # A new untitled page: it takes keys, autosave skips it.
 osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" -e 'delay 1' \
   -e 'tell application "System Events" to keystroke "n" using command down' -e 'delay 2' \
@@ -107,7 +113,6 @@ sleep 8
 ! pgrep -f "$(basename "$work")/Applications/ElyMark.app/Contents/MacOS/ely-mark" >/dev/null || fail "a plain quit reopened the app"
 # Relaunched: check, download again, and Restart opens the Installer.
 start
-for _ in $(seq 60); do grep -qs 'mark: shown as' "$log" && break; sleep 0.5; done
 press "Check for Updates…"
 offer
 for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
@@ -123,7 +128,6 @@ binary="$(basename "$work")/Applications/ElyMark.app/Contents/MacOS/ely-mark"
 touch "$work/refuse"
 rm -f "$work/opened"
 start
-for _ in $(seq 60); do grep -qs 'mark: shown as' "$log" && break; sleep 0.5; done
 press "Check for Updates…"
 offer
 note="$work/home/Library/Application Support/ElyOffice/ely-mark/updates/failed.txt"
