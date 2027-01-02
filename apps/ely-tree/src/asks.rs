@@ -115,6 +115,8 @@ pub enum Ask {
         repo: u64,
         write: Write,
         detail: SharedString,
+        /// This repository's own index lock, if it is that.
+        index: Option<std::path::PathBuf>,
     },
 }
 

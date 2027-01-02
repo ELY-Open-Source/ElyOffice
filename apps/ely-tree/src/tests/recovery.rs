@@ -145,6 +145,12 @@ fn a_held_lock_waits_for_a_retry_and_stays() {
         matches!(tree.read(app).ask, Some(Ask::Locked { .. }))
     });
     assert!(lock.exists(), "Ely deletes no lock");
+    cx.update(|_, app| {
+        let Some(Ask::Locked { index, .. }) = &tree.read(app).ask else {
+            panic!("locked");
+        };
+        assert!(index.is_some(), "its own index lock is named");
+    });
     std::fs::remove_file(&lock).expect("the other Git ends");
     cx.update(|_, app| {
         tree.update(app, |tree, cx| {

@@ -1,4 +1,4 @@
-//! What a stop says, when it stops all and when not (R32.6).
+//! What a stop says, and what leaving waits for (R32.6).
 
 use std::net::{TcpListener, TcpStream};
 
@@ -21,11 +21,11 @@ use crate::{
 #[cfg(unix)]
 fn unstoppable() -> Stop {
     // Outside its own session, where a group stop finds none.
-    let child = std::process::Command::new(&super::git().path)
-        .args(["cat-file", "--batch"])
-        .stdin(std::process::Stdio::piped())
-        .spawn();
-    Stop::over(child.expect("Git starts"))
+    Stop::over(
+        std::process::Command::new(&super::git().path)
+            .args(["cat-file", "--batch"])
+            .stdin(std::process::Stdio::piped()),
+    )
 }
 
 /// A process no stop of ours reaches.
@@ -33,12 +33,11 @@ fn unstoppable() -> Stop {
 fn unstoppable() -> Stop {
     // A 32-bit process takes no Ctrl+C of ours.
     let windows = std::env::var_os("SystemRoot").expect("Windows");
-    let child =
+    Stop::over(
         std::process::Command::new(std::path::Path::new(&windows).join("SysWOW64/ping.exe"))
             .args(["-n", "60", "127.0.0.1"])
-            .stdout(std::process::Stdio::null())
-            .spawn();
-    Stop::over(child.expect("ping starts"))
+            .stdout(std::process::Stdio::null()),
+    )
 }
 
 type Toasts = Box<dyn Fn(&mut VisualTestContext) -> Vec<SharedString>>;
@@ -66,6 +65,7 @@ fn stuck(cx: &mut TestAppContext) -> Stuck<'_> {
         let app_id = ely_platform::AppId::Tree;
         let shell = ely_ui::tool_root(app_id, tree.clone().into(), Vec::new(), window, app);
         tree.update(app, |tree, _| tree.root = shell.downgrade());
+        crate::leaving::guard(&tree, window, app);
         shell
     });
     cx.update(|_, app| tree.update(app, |tree, cx| tree.open_path(root.clone(), cx)));
@@ -122,6 +122,31 @@ impl Stuck<'_> {
         })
     }
 
+    /// The button and the sentence beside it.
+    fn shown(&mut self) -> (SharedString, SharedString) {
+        let id = self.id;
+        self.update(|tree, cx| {
+            let net = tree.opened(id).and_then(|one| one.net.as_ref());
+            let (key, _, said) = net.expect("a run").shown(cx);
+            (i18n::text(cx, key, &[]), said)
+        })
+    }
+
+    /// Makes a stop leave an index lock in place.
+    fn locks(&mut self) -> std::path::PathBuf {
+        let id = self.id;
+        let lock = self.update(|tree, _| {
+            let repo = &tree.opened(id).expect("open").repo;
+            repo.git_dir.join("index.lock")
+        });
+        std::fs::write(&lock, "").expect("writes");
+        lock
+    }
+
+    fn words(&mut self, key: &str, args: &[(&str, &str)]) -> SharedString {
+        self.cx.update(|_, app| i18n::text(app, key, args))
+    }
+
     fn ends(&mut self) {
         let (tree, id) = (self.tree.clone(), self.id);
         settle_within(self.cx, GRACE, |app| {
@@ -146,6 +171,9 @@ fn a_stop_that_fails_is_shown_in_place_and_never_claimed_later() {
     let real = at.swap(unstoppable());
     at.update(|tree, cx| tree.stop_remote(id, cx));
     assert_eq!(at.asked(), Asked::Unsure);
+    let (button, said) = at.shown();
+    assert_eq!(button, "Stop Again");
+    assert_eq!(said, "Some Git processes may still be running");
     assert!((at.toasts)(at.cx).is_empty(), "the alert says it");
     assert!(at.update(|tree, _| tree.ask.is_none()), "no dialog either");
     // Again, and this time all of Git hears it.
@@ -160,20 +188,67 @@ fn a_stop_that_fails_is_shown_in_place_and_never_claimed_later() {
 }
 
 #[test]
-fn a_window_stays_once_to_show_that_git_may_run_on() {
+fn closing_stays_once_to_show_that_git_may_run_on() {
     let mut cx = TestAppContext::single();
     let mut at = stuck(&mut cx);
     let id = at.id;
     let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
     let real = at.swap(unstoppable());
     at.update(|tree, cx| tree.activate(None, cx));
-    assert!(!at.update(|tree, cx| tree.leave(cx)), "it stays");
+    assert!(!at.cx.simulate_close(), "it stays");
     assert_eq!(
         at.update(|tree, _| tree.active),
         Some(id),
         "and shows which"
     );
     assert!(at.update(|tree, cx| tree.leave(cx)), "it was shown");
+    at.swap(real);
+    at.update(|tree, cx| tree.stop_remote(id, cx));
+    at.ends();
+}
+
+#[test]
+fn a_run_shown_before_does_not_speak_for_another() {
+    let mut cx = TestAppContext::single();
+    let mut at = stuck(&mut cx);
+    let (first, root) = (at.id, at.root.clone());
+    let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
+    let one = at.swap(unstoppable());
+    at.update(|tree, cx| tree.stop_remote(first, cx));
+    // A second repository, whose stop fails only now.
+    let other = tempfile::tempdir().expect("a temp dir");
+    let second = committed(other.path());
+    let url = sh(&root, &["remote", "get-url", "origin"]);
+    sh(&second, &["remote", "add", "origin", url.trim()]);
+    at.update(|tree, cx| tree.open_path(second.clone(), cx));
+    let tree = at.tree.clone();
+    settle(at.cx, |app| {
+        tree.read(app).active.is_some_and(|id| id != first) && branch(tree.read(app)).is_some()
+    });
+    at.id = at.update(|tree, _| tree.active.expect("open"));
+    let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
+    let two = at.swap(unstoppable());
+    let second = at.id;
+    at.update(|tree, cx| tree.activate(Some(first), cx));
+    assert!(!at.update(|tree, cx| tree.leave(cx)), "the second is news");
+    assert_eq!(at.update(|tree, _| tree.active), Some(second));
+    for (id, stop) in [(second, two), (first, one)] {
+        at.id = id;
+        at.swap(stop);
+        at.update(|tree, cx| tree.stop_remote(id, cx));
+        at.ends();
+    }
+}
+
+#[test]
+fn quit_goes_through_the_same_stop() {
+    let mut cx = TestAppContext::single();
+    let mut at = stuck(&mut cx);
+    let id = at.id;
+    let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
+    let real = at.swap(unstoppable());
+    at.cx.update(|_, app| ely_ui::commands::quit(app));
+    assert_eq!(at.asked(), Asked::Unsure, "it asked, and stayed");
     at.swap(real);
     at.update(|tree, cx| tree.stop_remote(id, cx));
     at.ends();
@@ -204,20 +279,49 @@ fn a_stopped_push_does_not_vouch_for_the_remote() {
 }
 
 #[test]
-fn a_lock_a_stopped_git_left_is_named_and_kept() {
+fn a_lock_in_place_after_a_stopped_push_is_named_beside_the_remote() {
+    let mut cx = TestAppContext::single();
+    let mut at = stuck(&mut cx);
+    let id = at.id;
+    let name = at.update(|tree, _| branch(tree).expect("a branch"));
+    let _held = at.run(|tree, cx| tree.publish(id, &name, "origin", cx));
+    let lock = at.locks();
+    at.update(|tree, cx| tree.stop_remote(id, cx));
+    at.ends();
+    let path = lock.display().to_string();
+    let (push, left) = (
+        at.words("tree.net.stopped_push", &[]),
+        at.words("tree.lock.index", &[("path", &path)]),
+    );
+    let toasts = (at.toasts)(at.cx);
+    assert!(
+        toasts
+            .iter()
+            .any(|said| said.contains(&*push) && said.contains(&*left)),
+        "{toasts:?}"
+    );
+    assert!(lock.exists(), "Ely deletes no lock");
+}
+
+#[test]
+fn a_lock_in_place_after_an_unsure_stop_stands_by_git_s_own_words() {
     let mut cx = TestAppContext::single();
     let mut at = stuck(&mut cx);
     let id = at.id;
     let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
-    let lock = at.update(|tree, _| {
-        let repo = &tree.opened(id).expect("open").repo;
-        repo.git_dir.join("index.lock")
-    });
-    std::fs::write(&lock, "").expect("writes");
+    let lock = at.locks();
+    let real = at.swap(unstoppable());
+    at.update(|tree, cx| tree.stop_remote(id, cx));
+    at.swap(real);
     at.update(|tree, cx| tree.stop_remote(id, cx));
     at.ends();
     let path = lock.display().to_string();
-    assert!(at.says("tree.net.stopped_lock", &[("path", &path)]));
+    let left = at.words("tree.lock.index", &[("path", &path)]);
+    let detail = at.update(|tree, _| match &tree.ask {
+        Some(Ask::Failed { detail, .. }) => detail.clone(),
+        _ => panic!("git's failure is shown"),
+    });
+    assert!(detail.starts_with("git fetch"), "{detail}");
+    assert!(detail.contains(&*left), "{detail}");
     assert!(lock.exists(), "Ely deletes no lock");
-    assert!(at.root.join(".git").exists());
 }

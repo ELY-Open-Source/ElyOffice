@@ -24,14 +24,8 @@ pub(super) const FR: &[(&str, &str)] = &[
         "tree.net.stopped_push",
         "Poussée arrêtée ; le dépôt distant a peut-être été mis à jour",
     ),
-    (
-        "tree.net.stopped_lock",
-        "Arrêté ; Git a laissé le fichier verrou {path}. Supprimez-le vous-même après avoir vérifié qu’aucun autre Git n’utilise ce dépôt.",
-    ),
-    (
-        "tree.stop.unsure",
-        "Certains processus Git ne se sont pas arrêtés et tournent peut-être encore",
-    ),
+    ("tree.lock.index", "Le fichier verrou {path} est présent ; un processus Git l’utilise peut-être. Ne le supprimez manuellement qu’après avoir vérifié qu’aucun processus ne l’utilise."),
+    ("tree.stop.unsure", "Certains processus Git tournent peut-être encore"),
     ("tree.stop.again", "Arrêter à nouveau"),
     (
         "tree.push.detached",
@@ -191,7 +185,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("tree.locked.title", "Un autre Git est à l’œuvre"),
     (
         "tree.locked.message",
-        "Un fichier verrou est en place. Attendez que l’autre Git termine, puis réessayez. Si aucun Git n’utilise ce dépôt, vous pouvez le supprimer vous-même et réessayer. Ely ne supprime jamais les fichiers verrous.",
+        "Un fichier verrou est en place. Attendez que l’autre Git termine, puis réessayez. Ely ne supprime jamais les fichiers verrous.",
     ),
     ("tree.locked.retry", "Réessayer"),
     ("tree.tool.terminal", "Ouvrir dans le terminal"),

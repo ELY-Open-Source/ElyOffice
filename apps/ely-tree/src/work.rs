@@ -302,6 +302,12 @@ fn locked(said: &str) -> bool {
     said.contains("File exists") && (said.contains(".lock") || said.contains("could not lock"))
 }
 
+/// Whether Git's words name `lock`, in either slash.
+fn names(said: &str, lock: &std::path::Path) -> bool {
+    let plain = |text: &str| text.replace('\\', "/");
+    plain(said).contains(&format!("'{}'", plain(&lock.display().to_string())))
+}
+
 impl Tree {
     /// A press on a file in the changes list.
     pub fn file_action(
@@ -410,6 +416,7 @@ impl Tree {
             return;
         };
         opened.writing = false;
+        let index = Some(opened.repo.git_dir.join("index.lock"));
         if done.is_err() {
             // Later writes counted on this one.
             opened.writes.clear();
@@ -417,10 +424,13 @@ impl Tree {
         match (write, done) {
             // A held lock waits for a retry; Ely deletes none.
             (_, Err(error)) if locked(&error.to_string()) => {
+                let detail = error.to_string();
+                let index = index.filter(|index| names(&detail, index));
                 self.ask = Some(Ask::Locked {
                     repo: id,
                     write: write.clone(),
-                    detail: error.to_string().into(),
+                    detail: detail.into(),
+                    index,
                 });
                 cx.notify();
             }

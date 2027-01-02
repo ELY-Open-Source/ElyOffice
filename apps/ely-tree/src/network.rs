@@ -32,13 +32,38 @@ pub struct Net {
     pub gone: Gone,
 }
 
+impl Net {
+    /// The same button, with the words it now needs.
+    pub fn shown(&self, cx: &gpui::App) -> (&'static str, Severity, SharedString) {
+        match self.asked {
+            Asked::Unsure => (
+                "tree.stop.again",
+                Severity::Warning,
+                text(cx, "tree.stop.unsure", &[]),
+            ),
+            _ => ("tree.net.stop", Severity::Info, self.said.clone()),
+        }
+    }
+}
+
+/// What to do about an index lock; Ely deletes none.
+pub fn lock_words(lock: &std::path::Path, cx: &gpui::App) -> SharedString {
+    text(
+        cx,
+        "tree.lock.index",
+        &[("path", &lock.display().to_string())],
+    )
+}
+
 /// How a remote run ended.
 struct Ended {
     done: io::Result<()>,
     /// It stopped on a conflict.
     conflict: bool,
-    /// The index lock a failed Git left.
+    /// An index lock in place after a failure.
     lock: Option<PathBuf>,
+    /// None of a stopped Git is left.
+    settled: bool,
 }
 
 fn args(words: &[&str]) -> Vec<String> {
@@ -59,7 +84,7 @@ impl Tree {
             opened.repo.git_dir.join("index.lock"),
         );
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        let running = match git.start(&root, &words) {
+        let mut running = match git.start(&root, &words) {
             Ok(running) => running,
             Err(error) => return self.written(id, &Write::Remote(args), Err(error), false, cx),
         };
@@ -71,6 +96,7 @@ impl Tree {
             asked: Asked::No,
             gone,
         });
+        let (stop, doubts) = (running.stop(), running.doubts());
         let (said, mut lines) = mpsc::unbounded();
         let (done, result) = oneshot::channel();
         let asked = args.clone();
@@ -83,7 +109,9 @@ impl Tree {
                 Err(error) => ops::stopped(&git, &root, &asked, &error.to_string()),
                 Ok(_) => false,
             };
+            let settled = stop.settled();
             let _ = done.send(Ended {
+                settled,
                 lock: Some(lock).filter(|lock| followed.is_err() && lock.exists()),
                 done: followed.map(drop),
                 conflict,
@@ -106,11 +134,15 @@ impl Tree {
                 done: Err(io::Error::other("the run ended without a word")),
                 conflict: false,
                 lock: None,
+                settled: false,
             });
             this.update(cx, |tree, cx| tree.remote_done(id, args, ended, cx))
                 .ok();
         })
         .detach();
+        crate::leaving::doubt(doubts, cx, move |tree| {
+            Some(&mut tree.opened_mut(id)?.net.as_mut()?.asked)
+        });
         cx.notify();
     }
 
@@ -119,29 +151,41 @@ impl Tree {
             return;
         };
         let net = opened.net.take();
-        if ended.done.is_err() && net.is_some_and(|net| net.asked == Asked::Told) {
-            // Asked for; later writes counted on it.
-            opened.writes.clear();
-            self.stopped(&args, ended.lock, cx);
-            return self.written(id, &Write::Remote(args), Ok(()), false, cx);
-        }
-        self.written(id, &Write::Remote(args), ended.done, ended.conflict, cx);
+        let asked = net.map_or(Asked::No, |net| net.asked);
+        let done = match ended.done {
+            Err(_) if asked == Asked::Told && ended.settled => {
+                // Asked for; later writes counted on it.
+                opened.writes.clear();
+                self.stopped(&args, ended.lock, cx);
+                Ok(())
+            }
+            // Git's own words, then what a stop may have left.
+            Err(error) if asked != Asked::No => {
+                let mut words = vec![ely_ui::i18n::error(cx, &error)];
+                if !ended.settled {
+                    words.push(text(cx, "tree.stop.unsure", &[]));
+                }
+                words.extend(ended.lock.map(|lock| lock_words(&lock, cx)));
+                Err(io::Error::other(words.join("\n\n")))
+            }
+            done => done,
+        };
+        self.written(id, &Write::Remote(args), done, ended.conflict, cx);
     }
 
     /// Says a run stopped, and what it may have left.
     fn stopped(&self, args: &[String], lock: Option<PathBuf>, cx: &mut Context<Self>) {
-        if let Some(lock) = lock {
-            log::warn!("tree: a stopped git left its index lock");
-            let path = lock.display().to_string();
-            let words = text(cx, "tree.net.stopped_lock", &[("path", &path)]);
-            return self.toast_unlogged(words, Severity::Warning, cx);
-        }
         // The remote may have taken all before the stop.
         let words = match args.first().map(String::as_str) {
             Some("push") => text(cx, "tree.net.stopped_push", &[]),
             _ => text(cx, "tree.net.stopped", &[]),
         };
-        self.toast(words, Severity::Info, cx);
+        let Some(lock) = lock else {
+            return self.toast(words, Severity::Info, cx);
+        };
+        log::warn!("tree: an index lock is in place after a stop");
+        let words = format!("{words}\n{}", lock_words(&lock, cx));
+        self.toast_unlogged(words.into(), Severity::Warning, cx);
     }
 
     /// Stops this repository's remote run; Git cleans up.
@@ -280,15 +324,7 @@ impl Tree {
         let id = opened.id;
         let verb = text(cx, &format!("tree.net.running.{}", net.verb), &[]);
         let this = cx.weak_entity();
-        // The same button, with the words it now needs.
-        let (key, severity, said) = match net.asked {
-            Asked::Unsure => (
-                "tree.stop.again",
-                Severity::Warning,
-                text(cx, "tree.stop.unsure", &[]),
-            ),
-            _ => ("tree.net.stop", Severity::Info, net.said.clone()),
-        };
+        let (key, severity, said) = net.shown(cx);
         let stop = Button::new("tree-net-stop", text(cx, key, &[]))
             .size(ControlSize::Sm)
             .variant(ButtonVariant::Secondary)

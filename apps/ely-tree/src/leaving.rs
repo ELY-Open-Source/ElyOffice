@@ -1,4 +1,4 @@
-//! Leaving while Git runs: it is stopped, and told if not.
+//! Leaving while Git runs: it is stopped first.
 
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
@@ -11,8 +11,8 @@ use gpui::{App, Context, Entity, Global, Window};
 
 use crate::{running::Asked, tree::Tree};
 
-/// Longer than the ten seconds a stop gives Git.
-const LONGEST: Duration = Duration::from_secs(12);
+/// A stop's own wait, and a little more.
+const LONGEST: Duration = crate::running::LONGEST.saturating_add(Duration::from_secs(1));
 
 /// Ends with its run.
 pub type Gone = Shared<oneshot::Receiver<()>>;
@@ -34,7 +34,7 @@ fn running(run: &ely_ui::draining::Write) -> bool {
     run.clone().now_or_never().is_none()
 }
 
-/// A quit waits for a run asked to stop, no longer than `LONGEST`.
+/// A quit waits for a stopped run, `LONGEST` at most.
 pub fn wait_for(asked: Asked, gone: &Gone, cx: &mut App) {
     if asked == Asked::No {
         return;
@@ -47,6 +47,29 @@ pub fn wait_for(asked: Asked, gone: &Gone, cx: &mut App) {
     let mut stopped = stopped.borrow_mut();
     stopped.retain(running);
     stopped.push(run);
+}
+
+/// Marks the run `of` finds once a stop doubts.
+pub fn doubt(
+    doubts: Option<oneshot::Receiver<()>>,
+    cx: &mut Context<Tree>,
+    of: impl Fn(&mut Tree) -> Option<&mut Asked> + 'static,
+) {
+    let Some(doubts) = doubts else { return };
+    cx.spawn(async move |this, cx| {
+        // An error: the run is gone, and no doubt came.
+        if doubts.await.is_err() {
+            return;
+        }
+        this.update(cx, |tree, cx| {
+            if let Some(asked) = of(tree) {
+                *asked = Asked::Unsure;
+                cx.notify();
+            }
+        })
+        .ok();
+    })
+    .detach();
 }
 
 /// Whether a quit would wait.
@@ -98,8 +121,8 @@ impl Tree {
         }
     }
 
-    /// Whether a run may go on though stopped; its repository.
-    fn unsure(&self) -> Option<Option<u64>> {
+    /// Runs that may go on though stopped; None: the clone.
+    fn unsure(&self) -> Vec<Option<u64>> {
         let cloning = self.cloning.as_ref().map(|cloning| (None, cloning.asked));
         let nets = self
             .repos
@@ -108,23 +131,25 @@ impl Tree {
         cloning
             .into_iter()
             .chain(nets)
-            .find(|(_, asked)| *asked == Asked::Unsure)
+            .filter(|(_, asked)| *asked == Asked::Unsure)
             .map(|(repo, _)| repo)
+            .collect()
     }
 
     /// Stops all; stays once to show what may run on.
     pub fn leave(&mut self, cx: &mut Context<Self>) -> bool {
-        let shown = self.unsure().is_some();
+        let shown = self.unsure();
         self.stop_all(cx);
-        match self.unsure() {
-            Some(repo) if !shown => {
+        // One shown before does not speak for another.
+        match self.unsure().into_iter().find(|repo| !shown.contains(repo)) {
+            Some(repo) => {
                 log::warn!("tree: the window stays to show that Git may run on");
                 if repo.is_some() {
                     self.activate(repo, cx);
                 }
                 false
             }
-            _ => true,
+            None => true,
         }
     }
 }

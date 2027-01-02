@@ -74,7 +74,7 @@ impl Tree {
 
     pub(crate) fn start_clone(&mut self, url: String, into: PathBuf, cx: &mut Context<Self>) {
         let Some(git) = self.git(cx) else { return };
-        let running = match git.clone_repo(&url, &into) {
+        let mut running = match git.clone_repo(&url, &into) {
             Ok(running) => running,
             Err(error) => return self.failed("tree.error.clone", &error, cx),
         };
@@ -86,6 +86,7 @@ impl Tree {
             asked: Asked::No,
             gone,
         });
+        let (stop, doubts) = (running.stop(), running.doubts());
         let (said, mut lines) = mpsc::unbounded();
         let (done, result) = oneshot::channel();
         // Git's progress blocks a thread until the clone ends.
@@ -93,7 +94,8 @@ impl Tree {
             let followed = running.follow(|line| {
                 let _ = said.unbounded_send(SharedString::from(line.to_string()));
             });
-            let _ = done.send(followed);
+            let settled = stop.settled();
+            let _ = done.send((followed.map(drop), settled));
             drop(here);
         });
         cx.spawn(async move |this, cx| {
@@ -108,24 +110,26 @@ impl Tree {
                     return;
                 }
             }
-            let ended = result
-                .await
-                .unwrap_or_else(|_| Err(io::Error::other("the clone thread ended without a word")));
-            this.update(cx, |tree, cx| tree.cloned(ended.map(drop), cx))
+            let (ended, settled) = result.await.unwrap_or_else(|_| {
+                let error = io::Error::other("the clone thread ended without a word");
+                (Err(error), false)
+            });
+            this.update(cx, |tree, cx| tree.cloned(ended, settled, cx))
                 .ok();
         })
         .detach();
+        crate::leaving::doubt(doubts, cx, |tree| Some(&mut tree.cloning.as_mut()?.asked));
         cx.notify();
     }
 
-    fn cloned(&mut self, ended: io::Result<()>, cx: &mut Context<Self>) {
+    fn cloned(&mut self, ended: io::Result<()>, settled: bool, cx: &mut Context<Self>) {
         let Some(cloning) = self.cloning.take() else {
             return;
         };
         cx.notify();
         match ended {
             Ok(()) => self.open_path(cloning.into, cx),
-            Err(_) if cloning.asked == Asked::Told => {
+            Err(_) if cloning.asked == Asked::Told && settled => {
                 let words = text(cx, "tree.clone.stopped", &[]);
                 self.toast(words, Severity::Info, cx);
             }
