@@ -191,30 +191,27 @@ for system in macos linux; do
   ! base 0.1.19 "$system" || fail "$system: a version outside the decision took an earlier record"
 done
 
-# The user, 2027-01-02: macOS alone ships 0.1.24 unmeasured.
-dir=$work/unmeasured box=Box-Mac
-mkdir -p "$dir"
-record 2026-12-11 0.1.21 100 6 ''
-! base 0.1.24 macos || fail "macOS 0.1.24 took a record older than 0.1.22's"
-record 2026-12-18 0.1.22 100 6 ''
-base 0.1.24 macos || fail "macOS 0.1.24 refused with 0.1.22's record: $(cat "$work/base.err")"
-grep -qF "macos 0.1.24 has no bench record of its own and uses 2026-12-18-Box-Mac.md (0.1.22)" "$work/base.out" || fail "the stand-in is not said: $(cat "$work/base.out")"
-grep -qF "macos 0.1.24 ships with no install record" "$work/base.out" || fail "the missing first opens are not said: $(cat "$work/base.out")"
-# All others need both records: each is left out alone.
-while read -r system version box; do
-  dir=$work/unmeasured-$system-$version
+# The user, 2027-01-02: 0.1.24 ships unmeasured, no later version.
+while read -r system box; do
+  dir=$work/unmeasured-$system
   mkdir -p "$dir"
+  record 2026-12-11 0.1.21 100 6 ''
+  ! base 0.1.24 "$system" || fail "$system 0.1.24 took a record older than 0.1.22's"
   record 2026-12-18 0.1.22 100 6 ''
-  first 2027-01-10 "$version" install 1000
-  ! base "$version" "$system" || fail "$system $version passed with no benchmark"
-  grep -qF "no benchmark record of $version on $system" "$work/base.err" || fail "$system $version: the missing benchmark is not named: $(cat "$work/base.err")"
+  base 0.1.24 "$system" || fail "$system 0.1.24 refused with 0.1.22's record: $(cat "$work/base.err")"
+  grep -qF "$system 0.1.24 has no bench record of its own and uses 2026-12-18-$box.md (0.1.22)" "$work/base.out" || fail "the stand-in is not said: $(cat "$work/base.out")"
+  grep -qF "$system 0.1.24 ships with no install record" "$work/base.out" || fail "the missing first opens are not said: $(cat "$work/base.out")"
+  # 0.1.25 needs both records: each is left out alone.
+  first 2027-01-10 0.1.25 install 1000
+  ! base 0.1.25 "$system" || fail "$system 0.1.25 passed with no benchmark"
+  grep -qF "no benchmark record of 0.1.25 on $system" "$work/base.err" || fail "$system 0.1.25: the missing benchmark is not named: $(cat "$work/base.err")"
   rm "$dir/2027-01-10-$box-install.md"
-  record 2027-01-10 "$version" 100 6 ''
-  ! base "$version" "$system" || fail "$system $version passed with no first opens"
-  grep -qF "no install record of $version on $system" "$work/base.err" || fail "$system $version: the missing first opens are not named: $(cat "$work/base.err")"
+  record 2027-01-10 0.1.25 100 6 ''
+  ! base 0.1.25 "$system" || fail "$system 0.1.25 passed with no first opens"
+  grep -qF "no install record of 0.1.25 on $system" "$work/base.err" || fail "$system 0.1.25: the missing first opens are not named: $(cat "$work/base.err")"
 done <<'EOF'
-macos 0.1.25 Box-Mac
-linux 0.1.24 Box-Linux
-windows 0.1.24 Box-Windows
+macos Box-Mac
+linux Box-Linux
+windows Box-Windows
 EOF
 echo "release-gate: notes hold only New and Fixes; the record counts unreviewed fixes; a short gap and a slowdown each want a reason, the gap line matching the notes' day and absent after a week; first opens after install are required, none after a reboot; a record timed while paging is refused; the user's 0.1.17 and 0.1.24 exceptions hold and go no further"
