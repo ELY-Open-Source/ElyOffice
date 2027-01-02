@@ -1,6 +1,7 @@
 //! Stopping Git on Windows, as Git for Windows does.
 
 use std::{
+    collections::HashSet,
     ffi::c_void,
     io,
     os::windows::io::{AsRawHandle, FromRawHandle as _, OwnedHandle},
@@ -33,10 +34,13 @@ use windows_sys::{
     core::BOOL,
 };
 
-use super::lineage::{Listed, descendants};
+use super::lineage::{Listed, Member, descendants, family};
 
 /// Git for Windows waits this long, then ends the tree.
 const GRACE: Duration = Duration::from_secs(10);
+
+/// Between two looks for helpers born meanwhile.
+const PAUSE: Duration = Duration::from_millis(20);
 
 type Routine = unsafe extern "system" fn(*mut c_void) -> u32;
 
@@ -59,62 +63,157 @@ pub fn hear() -> io::Result<()> {
 }
 
 /// One of Git's processes; `host` marks a console host.
-struct Held {
+struct Found {
     pid: u32,
-    process: io::Result<OwnedHandle>,
+    born: u64,
     host: bool,
+    process: io::Result<OwnedHandle>,
+}
+
+/// One Git's stop: whom it met, whom it holds.
+struct Hunt {
+    root: u32,
+    routine: Routine,
+    /// By id and start; the dead count, for their helpers.
+    known: Vec<(u32, u64)>,
+    met: HashSet<u32>,
+    held: Vec<OwnedHandle>,
 }
 
 /// Stops Git, born at `born`; an error: one may remain.
 pub fn stop(root: u32, born: u64) -> io::Result<()> {
-    // All are opened first: an exit frees its number.
-    let all = tree(root, born)?
-        .into_iter()
-        .map(|(pid, host)| Held {
-            pid,
-            process: open(pid),
-            host,
-        })
-        .collect();
-    ask(root, all)
+    let mut hunt = Hunt::new(root, born)?;
+    let (_, told) = hunt.look()?;
+    std::thread::spawn(move || hunt.finish());
+    told
 }
 
-/// Ctrl+C to each, then an end to those still there.
-fn ask(root: u32, all: Vec<Held>) -> io::Result<()> {
-    let routine = ctrl_routine()?;
-    let (mut held, mut asked, mut left) = (Vec::new(), 0, None);
-    for Held { pid, process, host } in all {
-        let process = match process {
-            Ok(process) => process,
-            Err(error) if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) => {
-                log::info!("tree: git {root}'s {pid} had ended");
-                continue;
-            }
-            Err(error) => {
-                log::error!("tree: git {root}'s {pid} cannot be stopped: {error}");
-                left = left.or(Some(error));
-                continue;
-            }
-        };
-        // Its console host is no Git.
-        if !host {
-            match interrupt(&process, routine) {
-                Ok(()) => asked += 1,
-                // An exiting Git takes no Ctrl+C; its helpers still do.
-                Err(error) if ending(&process) => {
-                    log::info!("tree: git {root}'s {pid} was ending: {error}");
-                }
-                Err(error) => {
-                    log::error!("tree: git {root}'s {pid} took no ctrl-c: {error}");
-                    left = left.or(Some(error));
-                }
+impl Hunt {
+    fn new(root: u32, born: u64) -> io::Result<Self> {
+        Ok(Hunt {
+            root,
+            routine: ctrl_routine()?,
+            known: vec![(root, born)],
+            met: HashSet::new(),
+            held: Vec::new(),
+        })
+    }
+
+    /// Tells those not met before; whether any were.
+    fn look(&mut self) -> io::Result<(bool, io::Result<()>)> {
+        let (found, unread) = tree(&self.known)?;
+        for pid in unread {
+            if self.met.insert(pid) {
+                log::warn!(
+                    "tree: git {}'s {pid} left out: a start time was unread",
+                    self.root
+                );
             }
         }
-        held.push(process);
+        // All are opened first: an exit frees its number.
+        let new: Vec<Found> = found
+            .into_iter()
+            .filter(|(pid, ..)| !self.met.contains(pid))
+            .map(|(pid, host, born)| Found {
+                pid,
+                born,
+                host,
+                process: open(pid),
+            })
+            .collect();
+        Ok((!new.is_empty(), self.tell(new)))
     }
-    log::info!("tree: git {root}: {asked} took ctrl-c, {} held", held.len());
-    std::thread::spawn(move || end_after_grace(root, held));
-    left.map_or(Ok(()), Err)
+
+    /// Ctrl+C to each; an error: one was not told.
+    fn tell(&mut self, all: Vec<Found>) -> io::Result<()> {
+        let (root, mut asked, mut left) = (self.root, 0, None);
+        for Found {
+            pid,
+            born,
+            host,
+            process,
+        } in all
+        {
+            self.met.insert(pid);
+            if pid != self.root {
+                self.known.push((pid, born));
+            }
+            let process = match process {
+                Ok(process) => process,
+                Err(error) if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) => {
+                    log::info!("tree: git {root}'s {pid} had ended");
+                    continue;
+                }
+                Err(error) => {
+                    log::error!("tree: git {root}'s {pid} cannot be stopped: {error}");
+                    left = left.or(Some(error));
+                    continue;
+                }
+            };
+            // Its console host is no Git.
+            if !host {
+                match interrupt(&process, self.routine) {
+                    Ok(()) => asked += 1,
+                    // An exiting Git takes no Ctrl+C; its helpers still do.
+                    Err(error) if ending(&process) => {
+                        log::info!("tree: git {root}'s {pid} was ending: {error}");
+                    }
+                    Err(error) => {
+                        log::error!("tree: git {root}'s {pid} took no ctrl-c: {error}");
+                        left = left.or(Some(error));
+                    }
+                }
+            }
+            self.held.push(process);
+        }
+        if asked > 0 {
+            log::info!("tree: git {root}: {asked} took ctrl-c");
+        }
+        left.map_or(Ok(()), Err)
+    }
+
+    /// Whether a later look met anyone.
+    fn met_more(&mut self) -> bool {
+        match self.look() {
+            // One not told is logged, and ended below.
+            Ok((more, _)) => more,
+            Err(error) => {
+                log::error!("tree: git {}'s helpers unread: {error}", self.root);
+                false
+            }
+        }
+    }
+
+    /// Git's exit can hang behind a blocked read.
+    fn finish(mut self) {
+        let deadline = Instant::now() + GRACE;
+        while Instant::now() < deadline {
+            // Once all ended, none can start another.
+            let ended = self.held.iter().all(ended);
+            if !self.met_more() && ended {
+                return;
+            }
+            std::thread::sleep(PAUSE);
+        }
+        let root = self.root;
+        log::warn!("tree: git {root}'s tree still runs after ctrl-c; ending it");
+        loop {
+            for process in self.held.iter().rev().filter(|process| !ended(process)) {
+                if let Err(error) =
+                    checked(unsafe { TerminateProcess(process.as_raw_handle(), 130) })
+                {
+                    log::error!("tree: git {root} did not end: {error}");
+                }
+            }
+            if !self.met_more() {
+                return;
+            }
+        }
+    }
+}
+
+fn ended(process: &OwnedHandle) -> bool {
+    unsafe { WaitForSingleObject(process.as_raw_handle(), 0) == WAIT_OBJECT_0 }
 }
 
 /// An exit code is set before the process is gone.
@@ -122,33 +221,6 @@ fn ending(process: &OwnedHandle) -> bool {
     let mut code = 0;
     let read = checked(unsafe { GetExitCodeProcess(process.as_raw_handle(), &mut code) });
     read.is_ok() && code != STILL_ACTIVE as u32
-}
-
-/// Git's exit can hang behind a blocked read.
-fn end_after_grace(root: u32, held: Vec<OwnedHandle>) {
-    let deadline = Instant::now() + GRACE;
-    // A helper can outlive Git and hold its pipes.
-    let ended = held.iter().all(|process| {
-        let left = deadline
-            .saturating_duration_since(Instant::now())
-            .as_millis();
-        let left = u32::try_from(left).unwrap_or(u32::MAX);
-        let waited = unsafe { WaitForSingleObject(process.as_raw_handle(), left) };
-        waited == WAIT_OBJECT_0
-    });
-    if ended {
-        return;
-    }
-    log::warn!("tree: git {root}'s tree still runs after ctrl-c; ending it");
-    for process in held.iter().rev() {
-        let handle = process.as_raw_handle();
-        if unsafe { WaitForSingleObject(handle, 0) } == WAIT_OBJECT_0 {
-            continue;
-        }
-        if let Err(error) = checked(unsafe { TerminateProcess(handle, 130) }) {
-            log::error!("tree: git {root} did not end: {error}");
-        }
-    }
 }
 
 fn ctrl_routine() -> io::Result<Routine> {
@@ -168,8 +240,8 @@ fn ctrl_routine() -> io::Result<Routine> {
     }
 }
 
-/// `root` and what it started; true marks a console host.
-fn tree(root: u32, born: u64) -> io::Result<Vec<(u32, bool)>> {
+/// `known` and what they started, and those unread.
+fn tree(known: &[(u32, u64)]) -> io::Result<(Vec<Member>, Vec<u32>)> {
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
     if snapshot == INVALID_HANDLE_VALUE {
         return Err(io::Error::last_os_error());
@@ -192,7 +264,7 @@ fn tree(root: u32, born: u64) -> io::Result<Vec<(u32, bool)>> {
         all.push(Listed {
             pid,
             parent: entry.th32ParentProcessID,
-            created: created(pid),
+            created: None,
             host: name.eq_ignore_ascii_case("conhost.exe"),
         });
         more = unsafe { Process32NextW(snapshot.as_raw_handle(), &mut entry) };
@@ -201,11 +273,11 @@ fn tree(root: u32, born: u64) -> io::Result<Vec<(u32, bool)>> {
     if last.raw_os_error() != Some(ERROR_NO_MORE_FILES as i32) {
         return Err(last);
     }
-    let (found, unread) = descendants(root, born, &all);
-    for pid in unread {
-        log::warn!("tree: git {root}'s {pid} left out: a start time was unread");
+    // Only the family's start times: the look stays short.
+    for listed in family(known, &mut all) {
+        listed.created = created(listed.pid);
     }
-    Ok(found)
+    Ok(descendants(known, &all))
 }
 
 /// Start time in 100 ns ticks; readable after exit too.
@@ -312,16 +384,25 @@ mod tests {
             .expect("ping starts")
     }
 
-    /// `child`, held as `stop` holds Git's processes.
-    fn held(
+    /// `child` as a look finds it.
+    fn found(
         child: &std::process::Child,
         process: std::io::Result<super::OwnedHandle>,
-    ) -> super::Held {
-        super::Held {
+    ) -> super::Found {
+        super::Found {
             pid: child.id(),
-            process,
+            born: super::born(child).expect("a start time"),
             host: false,
+            process,
         }
+    }
+
+    /// As `stop`, once it looked.
+    fn ask(all: Vec<super::Found>) -> std::io::Result<()> {
+        let mut hunt = super::Hunt::new(all[0].pid, all[0].born).expect("a hunt");
+        let told = hunt.tell(all);
+        std::thread::spawn(move || hunt.finish());
+        told
     }
 
     /// Long before the ten seconds: by Ctrl+C.
@@ -335,12 +416,12 @@ mod tests {
     #[test]
     fn one_that_ends_before_its_ctrl_c_spares_no_other() {
         let (mut first, mut second) = (waiting(), waiting());
-        let all = [&first, &second].map(|child| held(child, super::open(child.id())));
+        let all = [&first, &second].map(|child| found(child, super::open(child.id())));
         // Between the look and the Ctrl+C, as a helper may.
         first.kill().expect("ends");
         first.wait().expect("ended");
         let since = Instant::now();
-        super::ask(0, all.into()).expect("an ended process is no failure");
+        ask(all.into()).expect("an ended process is no failure");
         ends_by_ctrl_c(&mut second, since);
     }
 
@@ -349,12 +430,12 @@ mod tests {
         let (mut first, mut shut, mut last) = (waiting(), waiting(), waiting());
         let refused = std::io::Error::from_raw_os_error(5);
         let all = vec![
-            held(&first, super::open(first.id())),
-            held(&shut, Err(refused)),
-            held(&last, super::open(last.id())),
+            found(&first, super::open(first.id())),
+            found(&shut, Err(refused)),
+            found(&last, super::open(last.id())),
         ];
         let since = Instant::now();
-        let error = super::ask(0, all).expect_err("one was not stopped");
+        let error = ask(all).expect_err("one was not stopped");
         assert_eq!(error.raw_os_error(), Some(5));
         ends_by_ctrl_c(&mut first, since);
         ends_by_ctrl_c(&mut last, since);
@@ -369,14 +450,58 @@ mod tests {
         let windows = std::env::var_os("SystemRoot").expect("Windows");
         let ping = std::path::Path::new(&windows).join("SysWOW64/ping.exe");
         let (mut deaf, mut other) = (waiting_as(&ping), waiting());
-        let all = [&deaf, &other].map(|child| held(child, super::open(child.id())));
+        let all = [&deaf, &other].map(|child| found(child, super::open(child.id())));
         let since = Instant::now();
-        let error = super::ask(0, all.into()).expect_err("one took no ctrl-c");
+        let error = ask(all.into()).expect_err("one took no ctrl-c");
         assert!(error.to_string().contains("architecture"), "{error}");
         ends_by_ctrl_c(&mut other, since);
         deaf.wait().expect("ended");
         let took = since.elapsed().as_secs();
         assert!((10..15).contains(&took), "{took} s");
+    }
+
+    /// Hears Ctrl+C, and goes on.
+    unsafe extern "system" fn goes_on(_: u32) -> super::BOOL {
+        1
+    }
+
+    /// Run by the test below: starts its helper when told.
+    #[test]
+    #[ignore = "a helper process"]
+    fn late() {
+        let Some(dir) = std::env::var_os("ELY_LATE").map(std::path::PathBuf::from) else {
+            return;
+        };
+        super::checked(unsafe { super::SetConsoleCtrlHandler(Some(goes_on), 1) }).expect("hears");
+        std::fs::write(dir.join("ready"), "").expect("marks");
+        while !dir.join("go").exists() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        waiting().wait().expect("its helper ends");
+    }
+
+    #[test]
+    fn a_helper_started_after_the_stop_is_stopped_too() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        super::hear().expect("as Git is started");
+        let mut git = std::process::Command::new(std::env::current_exe().expect("this test"))
+            .args(["--exact", "running::win::tests::late", "--ignored"])
+            .env("ELY_LATE", dir.path())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("starts");
+        let start = Instant::now();
+        while !dir.path().join("ready").exists() {
+            assert!(start.elapsed() < Duration::from_secs(60), "never ready");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let since = Instant::now();
+        super::stop(git.id(), super::born(&git).expect("a start time")).expect("told");
+        std::fs::write(dir.path().join("go"), "").expect("marks");
+        let status = git.wait().expect("it ends");
+        let took = since.elapsed();
+        assert!(status.success(), "its helper's end let it go on: {status}");
+        assert!(took < Duration::from_secs(8), "{took:?}");
     }
 
     #[test]
