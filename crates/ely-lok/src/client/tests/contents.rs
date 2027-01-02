@@ -26,6 +26,12 @@ const WORDS: [&str; 16] = [
     "+1 555 0100",
 ];
 
+/// As ODF writes a space in front.
+fn spaced(word: &str) -> String {
+    word.strip_prefix(' ')
+        .map_or(word.to_string(), |rest| format!("<text:s/>{rest}"))
+}
+
 /// A Writer step: its name, its commands.
 type Step = (
     &'static str,
@@ -44,6 +50,8 @@ enum Change {
     Word,
     /// Each kept reads changed.
     Each,
+    /// R32.15: a list drops a line's first spaces.
+    Led,
 }
 
 /// Each starts in the table's second row.
@@ -245,6 +253,14 @@ fn undone(worker: &mut Worker, doc: &Doc, before: usize) -> usize {
     made
 }
 
+/// These only select, or renew what is new already.
+const IDLE: [&str; 4] = [
+    "edit.select_all",
+    "table.select",
+    "table.select_row",
+    "field.update_all",
+];
+
 /// Each step done, reopened and undone, from line `down`.
 fn through(
     worker: &mut Worker,
@@ -265,8 +281,7 @@ fn through(
                 worker.post_key(&now, 0, 1024).expect("down a line");
             }
             let before = steps(worker, &now);
-            let first = flat(worker, &now, dir, "fodt");
-            let mut took = false;
+            let mut last = flat(worker, &now, dir, "fodt");
             for (id, values) in *commands {
                 let values: Vec<&str> = values
                     .iter()
@@ -276,16 +291,16 @@ fn through(
                     wrong.push(format!("{format}, {name}: {id} says {error}"));
                 }
                 let xml = flat(worker, &now, dir, "fodt");
-                took |= xml != first;
+                if xml == last && !IDLE.contains(id) {
+                    wrong.push(format!("{format}, {name}: {id} did nothing"));
+                }
                 if let [style, "TableStyles"] = values[..]
                     && style != "Default Table Style"
                     && !xml.contains(&format!("table:template-name=\"{style}\""))
                 {
                     wrong.push(format!("{format}, {name}: no {style}"));
                 }
-            }
-            if !took {
-                wrong.push(format!("{format}, {name}: did nothing"));
+                last = xml;
             }
             let mut look = |when: &str, change: Change, got: Vec<String>| {
                 if !allowed(change, &got, want) {
@@ -316,13 +331,7 @@ fn writer_tables_keep_every_word_through_each_feature_and_file() {
     if skip() {
         return;
     }
-    let rows = WORDS.map(|word| {
-        let word = match word.strip_prefix(' ') {
-            Some(rest) => format!("<text:s/>{rest}"),
-            None => word.to_string(),
-        };
-        format!("<text:p>kept;{word}</text:p>")
-    });
+    let rows = WORDS.map(|word| format!("<text:p>kept;{}</text:p>", spaced(word)));
     let (dir, mut worker, doc) = open(&text(&rows.concat()));
     run(&mut worker, &doc, "edit.select_all", &[]);
     run(&mut worker, &doc, "table.from_text", &[";", "true"]);
@@ -414,33 +423,35 @@ fn a_table_style_keeps_formats_and_formulas() {
     assert_eq!(read(&flat), want, "undone");
 }
 
-#[test]
-fn sheets_keep_every_cell_through_tables_sparklines_and_protected_rows() {
-    if skip() {
-        return;
-    }
+/// Words, numbers and formulas under a header.
+fn book() -> String {
     let rows: String = WORDS
         .iter()
         .enumerate()
         .map(|(at, word)| {
-            let word = match word.strip_prefix(' ') {
-                Some(rest) => format!("<text:s/>{rest}"),
-                None => word.to_string(),
-            };
+            let word = spaced(word);
             let line = at + 2;
             format!(
                 r#"<table:table-row><table:table-cell office:value-type="string"><text:p>{word}</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="{line}"><text:p>{line}</text:p></table:table-cell><table:table-cell table:formula="of:=[.B{line}]*2" office:value-type="float"/></table:table-row>"#
             )
         })
         .collect();
-    let (dir, mut worker, doc) = open_book(&format!(
+    format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2"
  xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
  <office:body><office:spreadsheet><table:table table:name="S"><table:table-row><table:table-cell><text:p>Word</text:p></table:table-cell><table:table-cell><text:p>Number</text:p></table:table-cell><table:table-cell><text:p>Twice</text:p></table:table-cell></table:table-row>{rows}</table:table></office:spreadsheet></office:body>
 </office:document>"#
-    ));
+    )
+}
+
+#[test]
+fn sheets_keep_every_cell_through_tables_sparklines_and_protected_rows() {
+    if skip() {
+        return;
+    }
+    let (dir, mut worker, doc) = open_book(&book());
     let look = |worker: &mut Worker, doc: &Doc| -> Vec<String> {
         // Escape lets go of a new chart.
         worker.post_key(doc, 0, 1281).expect("Escape posts");
@@ -523,8 +534,13 @@ fn sheets_keep_every_cell_through_tables_sparklines_and_protected_rows() {
             ],
         ),
     ] {
+        let before = steps(&mut worker, &doc);
         for (id, values) in commands {
             run(&mut worker, &doc, id, &values);
+        }
+        assert!(steps(&mut worker, &doc) > before, "{name} is a step");
+        if name == "a function" {
+            assert_eq!(cells(&mut worker, &doc, "H1").trim(), "5");
         }
         if let Some(at) = blank {
             want.insert(at, "\t\t".into());
@@ -544,6 +560,57 @@ fn sheets_keep_every_cell_through_tables_sparklines_and_protected_rows() {
     assert_eq!(look(&mut worker, &doc), plain, "all undone");
 }
 
+/// Only an unlocked row goes, where that is allowed.
+#[test]
+fn a_protected_sheet_loses_only_the_row_it_may() {
+    if skip() {
+        return;
+    }
+    let look = |worker: &mut Worker, doc: &Doc| {
+        let all = cells(worker, doc, "A1:C20").replace("\r\n", "\n");
+        let lines = all.split('\n').take(20).map(str::to_string);
+        lines.collect::<Vec<_>>()
+    };
+    for allowed in [false, true] {
+        let (dir, mut worker, doc) = open_book(&book());
+        let want = look(&mut worker, &doc);
+        run(&mut worker, &doc, "cell.goto", &["4:4"]);
+        run(&mut worker, &doc, "cells.lock", &["false"]);
+        let mut may = ["selectLocked", "selectUnlocked"]
+            .map(String::from)
+            .to_vec();
+        may.extend(allowed.then(|| "deleteRows".to_string()));
+        let protect = crate::sheet::protect_json("pw", &may);
+        run(&mut worker, &doc, "sheet.protect", &[&protect]);
+        let before = steps(&mut worker, &doc);
+        for locked in ["A3", "A5", "A17", "A3:A4", "A4:A5"] {
+            run(&mut worker, &doc, "cell.goto", &[locked]);
+            let gone = worker.run(&doc, "rows.delete", &[]);
+            assert!(gone.is_err(), "{locked} goes, {allowed}");
+            assert_eq!(look(&mut worker, &doc), want, "{locked}, {allowed}");
+        }
+        run(&mut worker, &doc, "cell.goto", &["A4"]);
+        let gone = worker.run(&doc, "rows.delete", &[]);
+        assert_eq!(gone.is_ok(), allowed, "{gone:?}");
+        let mut left = want.clone();
+        if allowed {
+            left.remove(3);
+        }
+        // B4 went; the formulas below follow their own rows.
+        assert_eq!(look(&mut worker, &doc), left, "row 4, {allowed}");
+        for format in ["xlsx", "ods"] {
+            let out = dir.path().join(format!("out.{format}"));
+            doc.save_as(&mut worker, &crate::file_url(&out), format)
+                .expect("saves");
+            let again = worker.load(&crate::file_url(&out)).expect("reopens");
+            assert_eq!(look(&mut worker, &again), left, "{format}, {allowed}");
+            worker.close_doc(again).expect("closes");
+        }
+        assert_eq!(undone(&mut worker, &doc, before), usize::from(allowed));
+        assert_eq!(look(&mut worker, &doc), want, "undone, {allowed}");
+    }
+}
+
 #[test]
 fn replacing_over_slides_changes_only_the_word() {
     if skip() {
@@ -551,10 +618,7 @@ fn replacing_over_slides_changes_only_the_word() {
     }
     let rest: String = WORDS
         .iter()
-        .map(|word| match word.strip_prefix(' ') {
-            Some(rest) => format!("<text:p><text:s/>{rest}</text:p>"),
-            None => format!("<text:p>{word}</text:p>"),
-        })
+        .map(|word| format!("<text:p>{}</text:p>", spaced(word)))
         .collect();
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
@@ -573,13 +637,12 @@ fn replacing_over_slides_changes_only_the_word() {
     let look = |worker: &mut Worker, doc: &Doc| -> Vec<String> {
         said(&flat(worker, doc, dir.path(), "fodp"))
     };
-    let before = look(&mut worker, &doc);
-    assert_eq!(before.len(), 2 * (WORDS.len() + 1));
-    assert_eq!(before[1..=WORDS.len()], WORDS, "spaces too");
-    let want: Vec<String> = before
-        .iter()
-        .map(|line| line.replace("Hello", "Hi"))
-        .collect();
+    fn both<'a>(one: &'a str, two: &'a str) -> Vec<&'a str> {
+        [&[one], &WORDS[..], &[two], &WORDS[..]].concat()
+    }
+    let before = both("Hello one", "Hello two");
+    let want = both("Hi one", "Hi two");
+    assert_eq!(look(&mut worker, &doc), before);
     let all = ["Hello", "false", "3", "256", "0", "1", "Hi"];
     run(&mut worker, &doc, "find.replace", &all);
     assert_eq!(look(&mut worker, &doc), want, "replaced");
@@ -663,7 +726,7 @@ const LINES: [(Change, Step); 28] = [
         ),
     ),
     (
-        Change::None,
+        Change::Led,
         (
             "bullets",
             &[("edit.select_all", &[]), ("list.bullets", &[])],
@@ -801,6 +864,7 @@ fn allowed(change: Change, got: &[String], want: &[String]) -> bool {
     };
     match change {
         Change::None => got == want,
+        Change::Led => got.iter().eq(want.iter().map(|word| word.trim_start())),
         Change::Case => got != want && low(got) == low(want),
         Change::Moved => got != want && sorted(got) == sorted(want),
         Change::Word => got
@@ -828,9 +892,9 @@ fn writer_lines_keep_every_word_through_each_feature_and_file() {
     if skip() {
         return;
     }
-    let lines = WORDS.map(|word| format!("<text:p>{}</text:p>", word.trim()));
+    let lines = WORDS.map(|word| format!("<text:p>{}</text:p>", spaced(word)));
     let (dir, mut worker, doc) = open(&text(&lines.concat()));
-    let want: Vec<String> = WORDS.iter().map(|word| word.trim().to_string()).collect();
+    let want: Vec<String> = WORDS.map(str::to_string).to_vec();
     assert_eq!(words(&mut worker, &doc, dir.path()), want);
     let wrong = through(&mut worker, &doc, dir.path(), (&LINES, 2), &want);
     assert!(wrong.is_empty(), "{} changed: {wrong:#?}", wrong.len());
@@ -890,6 +954,8 @@ fn a_slide_s_tools_keep_its_words() {
     };
     let want = look(&mut worker, &doc);
     assert!(want.contains(&"007 12% $18".to_string()), "{want:?}");
+    let before = steps(&mut worker, &doc);
+    let mut last = flat(&mut worker, &doc, dir.path(), "fodp");
     for id in [
         "edit.select_all",
         "format.bold",
@@ -903,7 +969,10 @@ fn a_slide_s_tools_keep_its_words() {
         "show.clear_format",
     ] {
         run(&mut worker, &doc, id, &[]);
-        assert_eq!(look(&mut worker, &doc), want, "{id}");
+        let xml = flat(&mut worker, &doc, dir.path(), "fodp");
+        assert!(xml != last || IDLE.contains(&id), "{id} did nothing");
+        assert_eq!(said(&xml), want, "{id}");
+        last = xml;
     }
     for format in ["pptx", "odp"] {
         let out = dir.path().join(format!("tools.{format}"));
@@ -913,4 +982,16 @@ fn a_slide_s_tools_keep_its_words() {
         assert_eq!(look(&mut worker, &again), want, "{format}");
         worker.close_doc(again).expect("closes");
     }
+    // Typing keeps its own history; Escape ends it.
+    worker.post_key(&doc, 0, 1281).expect("Escape posts");
+    for _ in 0..40 {
+        if steps(&mut worker, &doc) <= before {
+            break;
+        }
+        run(&mut worker, &doc, "edit.undo", &[]);
+    }
+    assert_eq!(steps(&mut worker, &doc), before, "all undone");
+    let xml = flat(&mut worker, &doc, dir.path(), "fodp");
+    assert_ne!(xml, last, "the looks went back");
+    assert_eq!(said(&xml), want, "undone");
 }
