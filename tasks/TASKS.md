@@ -6195,6 +6195,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     | 9 | ELYTerminal 的 T438、T439、T441 推 main、跑 CI、`ely-windows` 的 verify | Mac、`ely-windows` | CI 17 至 74 分钟（近四次），verify 约 10 至 40 分钟 | 在 8 之后；最晚 1 月 5 日 08:00 推，周二 12:00 冻结前留两次重跑的余地；0.1.24 若再顺延，它不跟着等，照样 1 月 5 日 08:00 前推，推前先看 Mac 忙不忙 |
     - **现行安排（2027-01-02 10:50 纽约，取代下面与之不同的旧计划）**：用户本人 10:4x 说“赶紧啊，跳过基准”，三个系统都不量；Linux x86_64 与 Windows 的首次打开也不量是 lead 的理解。目标窗口 1 月 3 日 02:30 至 09:00，赶不上就是 4 日同一时段，更新日志的日期随之改
       - 推标签前还要：内核编完并核树（R31.13）→ 装机脚本改过的段补跑、换 cargo（R31.115）→ 版本号与迁移推 main，`pr` 四项全过（R31.14）→ 五端在同一提交上各跑完整套 → `machine-windows.sh` 整跑。测试一样不减
+    - **阻塞：包里缺许可原文**（监控任务 2027-01-02 按用户的委托定，不是用户本人的原话；拆 0.1.23 的成品包查出）：组件库的 Inter、JetBrains Mono、IBM Plex Sans 与 Lucide 图标在子目录里，没收进包；Linux 带的 libXau、libxcb-xkb、libxkbcommon、libxkbcommon-x11 没有原文
+      - 改法：只动 `packaging`。`crates.py` 连子目录一起收，字体没有自己一家的原文即失败，crate 自己的许可与它所带东西的许可分开收；新的 `packaging/linux/lib-licenses.sh` 按实际带进的库取所属系统包的原文，没有即失败。测试 `tests/scripts/licenses.sh`，旧代码上一份图标原文都没有。没碰产品代码与内核
+      - 第 1 轮审查没过（2027-01-02），已改：只有子目录许可时会丢掉 crate 自己的 MIT；`LICENSES/` 里的原文没认；同一目录别家的许可能替字体过关；空文件也算有
+      - 余：过审，和版本号一起推；发布包打好、公开之前，五端的包都拆开核这几项的内容，不只看文件名
+      - 同时查出版本号那次提交漏了锁文件里 8 处 `ely-files 0.1.23`，`--locked` 的构建与检查都会失败，已改成 0.1.24
     - **用户已答：macOS 这一版免掉**（2027-01-02 09:5x 纽约，用户本人答提问卡片，选“这一版 macOS 免掉”；选项写的是“0.1.24 的 macOS 不量基准和首次打开，发布记录里写明没量，其余测试照做”）
       - 门（`tests/perf/baseline.py`）只给 macOS 0.1.24 开例外，沿用 macOS 0.1.22 的记录；Linux、Windows 的 0.1.24 与 macOS 的下一版照旧要量，测试守着
       - 不再需要用户腾出键盘鼠标，也不换 `/Applications` 里的应用。Mac 上还要做的：两遍整套、发布时的构建、签名、上传
@@ -6406,6 +6411,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 缺的是一台获准的空系统；新建虚拟机要用户同意。旧证据都是改之前的版本：2026-12-26，`machine-debian.sh` 从空的 Debian 12 开始，头几轮败在 docker 与全量测试，8f6efd74 接着已编成的内核跑到退出码 0（5019 过），不是空机一次跑完；`machine-windows.sh` 在空的 Windows 11 上跑到内核一段，停在 Defender 的排除
   - `machine-linux.sh` 只认已停用的沙箱账户，没有地方可跑：先定它退役还是改成别处能用
   - 完成标准：在空系统上用当时的 main 从入口跑到退出码 0，逐段记退出码；`machine-linux.sh` 的去留定下；过审
+- [ ] R32.14 0.1.23 有 38 个 Rust 依赖随包用的是标准许可文本，逐个换成原文（监控任务 2027-01-02 按用户的委托定，放下一批；0.1.24 照原来的做法，发布记录里写明）
+  - 清单（0.1.23 的 Linux x86_64 包，别的平台另数）：`accesskit 0.25.2`、`accesskit_atspi_common 0.21.1`、`accesskit_consumer 0.39.2`、`accesskit_unix 0.24.1`、`alloc-stdlib 0.2.4`、`asn1-rs-impl 0.2.0`、`harfrust 0.5.2`、`hashify 0.2.9`、`linux-keyutils 0.2.5`、`lyon_geom 1.0.19`、`lyon_path 1.0.19`、`mail-builder 1.0.0`、`mail-parser 0.11.9`、`mail-send 0.6.2`、`pathfinder_geometry 0.5.1`、`pathfinder_simd 0.5.6`、`profiling 1.0.18`、`profiling-procmacros 1.0.18`、`pulp-wasm-simd-flag 0.1.1`、`ratex-font 0.1.14`、`ratex-font-loader 0.1.14`、`ratex-katex-fonts 0.1.14`、`ratex-layout 0.1.14`、`ratex-lexer 0.1.14`、`ratex-parser 0.1.14`、`ratex-svg 0.1.14`、`ratex-types 0.1.14`、`ratex-unicode-font 0.1.14`、`seahash 4.1.0`、`smtp-proto 0.2.5`、`spirv 0.4.0+sdk-1.4.341.0`、`stacksafe 1.0.3`、`stacksafe-macro 1.0.3`、`svg_fmt 0.4.5`、`taffy 0.16.1`、`xim-ctext 0.3.0`、`xim-parser 0.2.2`、`zune-inflate 0.2.54`
+  - 其中 `hashify`、`mail-builder`、`mail-send`、`smtp-proto`、`mail-parser` 其实自带原文，在 `LICENSES/` 里，旧脚本没认出来，0.1.24 起已收；其余要去上游找。`harfrust`、RaTeX 各包等元数据里没写作者，写的是“<包名> developers”
+  - 完成标准：每个都用上游同版本的原文，写明取自哪个仓库的哪个提交；上游也没有的逐个列出，交监控任务定；以后再多一个没有原文的，打包就失败；过审
 - [ ] R32.90 冻结后修完即发（版本待定）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：照 `docs/standing.md` 的续做协议，五端都已成，签名、版本与资产摘要核过
 - [ ] R32.91 验收：核对表写进 `docs/acceptance.md`

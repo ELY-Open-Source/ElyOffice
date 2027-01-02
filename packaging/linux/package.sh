@@ -115,6 +115,7 @@ done
 # linuxdeploy bundles libraries and fails on a missing one.
 "$deploy" --appimage-extract-and-run --appdir "$appdir" "${deployed[@]}" \
   --desktop-file "$work/$slug.desktop" --icon-file "$icon"
+"$root/packaging/linux/lib-licenses.sh" "$appdir/usr/lib" "$bin/licenses"
 
 
 broken() {
