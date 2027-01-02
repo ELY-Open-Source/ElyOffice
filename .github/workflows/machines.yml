@@ -48,11 +48,11 @@ jobs:
           cp -r "$HOME/.cargo/bin" "$tools/cargo/"
           cp -r "$HOME/.rustup" "$tools/rustup"
           node=$(dirname "$(dirname "$(command -v node)")")
-          podman run --rm --init --userns=keep-id --shm-size 1g -v "$tools:$tools" -v "$node:$node:ro" -v "$PWD:$PWD" -w "$PWD" \
+          podman run --rm --userns=keep-id --shm-size 1g -v "$tools:$tools" -v "$node:$node:ro" -v "$PWD:$PWD" -w "$PWD" \
             -e CARGO_HOME="$tools/cargo" -e RUSTUP_HOME="$tools/rustup" -e NPM_CONFIG_PREFIX="$tools/npm" \
             -e GH_TOKEN -e PANICS_BASE -e GITHUB_SHA -e GITHUB_REPOSITORY -e CARGO_TERM_COLOR -e CARGO_FORK_AUTO_UPDATE -e CARGO_BUILD_JOBS \
             -e PATH="$tools/cargo/bin:$tools/npm/bin:$node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
-            ely-office-pr bash -ec 'env -u GH_TOKEN python3 tests/scripts/pr-steps.py; python3 scripts/pr-steps.py "$1"' - "${{ matrix.job }}"
+            ely-office-pr tini -- bash -ec 'env -u GH_TOKEN python3 tests/scripts/pr-steps.py; python3 scripts/pr-steps.py "$1"' - "${{ matrix.job }}"
       # Its builds too: this machine keeps 100 GB free.
       - name: The copy goes
         if: always()
