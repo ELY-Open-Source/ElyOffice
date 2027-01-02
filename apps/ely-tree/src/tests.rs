@@ -17,6 +17,7 @@ mod branching;
 mod cleaning;
 mod detail_resize;
 mod diffs;
+mod ending;
 mod flows;
 mod head;
 mod history;

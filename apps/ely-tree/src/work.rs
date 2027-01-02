@@ -302,10 +302,12 @@ fn locked(said: &str) -> bool {
     said.contains("File exists") && (said.contains(".lock") || said.contains("could not lock"))
 }
 
-/// Whether Git's words name `lock`, in either slash.
-pub(crate) fn names(said: &str, lock: &std::path::Path) -> bool {
+/// Whether a dialog comes that explains `lock`.
+pub(crate) fn explained(said: &str, lock: &std::path::Path) -> bool {
     let plain = |text: &str| text.replace('\\', "/");
-    plain(said).contains(&format!("'{}'", plain(&lock.display().to_string())))
+    // Quoted by Git; either slash on Windows.
+    let named = format!("'{}'", plain(&lock.display().to_string()));
+    locked(said) && plain(said).contains(&named)
 }
 
 impl Tree {
@@ -425,7 +427,7 @@ impl Tree {
             // A held lock waits for a retry; Ely deletes none.
             (_, Err(error)) if locked(&error.to_string()) => {
                 let detail = error.to_string();
-                let index = index.filter(|index| names(&detail, index));
+                let index = index.filter(|index| explained(&detail, index));
                 self.ask = Some(Ask::Locked {
                     repo: id,
                     write: write.clone(),

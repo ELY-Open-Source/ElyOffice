@@ -14,24 +14,24 @@ use super::{
 use crate::{
     asks::Ask,
     leaving::Leave,
-    running::{Act, Asked, Stop},
+    running::{Act, Asked, Ended, Left, Stop},
     tree::Tree,
 };
 
 type Toasts = Box<dyn Fn(&mut VisualTestContext) -> Vec<SharedString>>;
 
 /// A window on a repository whose remote never answers.
-struct Stuck<'a> {
-    tree: Entity<Tree>,
-    toasts: Toasts,
-    cx: &'a mut VisualTestContext,
-    root: std::path::PathBuf,
-    id: u64,
+pub(super) struct Stuck<'a> {
+    pub(super) tree: Entity<Tree>,
+    pub(super) toasts: Toasts,
+    pub(super) cx: &'a mut VisualTestContext,
+    pub(super) root: std::path::PathBuf,
+    pub(super) id: u64,
     silent: TcpListener,
     _dir: tempfile::TempDir,
 }
 
-fn stuck(cx: &mut TestAppContext) -> Stuck<'_> {
+pub(super) fn stuck(cx: &mut TestAppContext) -> Stuck<'_> {
     let dir = tempfile::tempdir().expect("a temp dir");
     let root = committed(dir.path());
     let silent = TcpListener::bind("127.0.0.1:0").expect("a port");
@@ -65,7 +65,10 @@ fn stuck(cx: &mut TestAppContext) -> Stuck<'_> {
 
 impl Stuck<'_> {
     /// Runs `start`; the connection keeps it waiting.
-    fn run(&mut self, start: impl FnOnce(&mut Tree, &mut gpui::Context<Tree>)) -> TcpStream {
+    pub(super) fn run(
+        &mut self,
+        start: impl FnOnce(&mut Tree, &mut gpui::Context<Tree>),
+    ) -> TcpStream {
         self.update(start);
         let (tree, id) = (self.tree.clone(), self.id);
         settle(self.cx, |app| {
@@ -76,26 +79,29 @@ impl Stuck<'_> {
         connected(&self.silent)
     }
 
-    fn update<T>(&mut self, act: impl FnOnce(&mut Tree, &mut gpui::Context<Tree>) -> T) -> T {
+    pub(super) fn update<T>(
+        &mut self,
+        act: impl FnOnce(&mut Tree, &mut gpui::Context<Tree>) -> T,
+    ) -> T {
         let tree = self.tree.clone();
         self.cx.update(|_, app| tree.update(app, act))
     }
 
     /// How the run's next stop goes.
-    fn act(&mut self, act: Act) {
+    pub(super) fn act(&mut self, act: Act) {
         self.stop().act(act);
     }
 
-    fn stop(&mut self) -> Stop {
+    pub(super) fn stop(&mut self) -> Stop {
         let id = self.id;
         self.update(|tree, _| {
             let net = tree.opened(id).and_then(|one| one.net.as_ref());
-            net.expect("a run").halt.stop.clone()
+            net.expect("a run").run.stop.clone()
         })
     }
 
     /// Ends a run that a test kept from its stop.
-    fn release(&mut self) {
+    pub(super) fn release(&mut self) {
         let id = self.id;
         // Its watch may have ended it by now.
         if self.update(|tree, _| tree.opened(id).is_some_and(|one| one.net.is_some())) {
@@ -104,21 +110,23 @@ impl Stuck<'_> {
         }
     }
 
-    fn close(&mut self) -> bool {
+    pub(super) fn close(&mut self) -> bool {
         let here = self.cx.update(|window, _| window.window_handle());
         self.update(|tree, cx| tree.leave(Leave::Close(here), cx))
     }
 
-    fn asked(&mut self) -> Asked {
+    /// Whether it was told to stop, and is in doubt.
+    pub(super) fn asked(&mut self) -> (bool, bool) {
         let id = self.id;
         self.update(|tree, _| {
             let net = tree.opened(id).and_then(|one| one.net.as_ref());
-            net.expect("a run").halt.asked
+            let run = &net.expect("a run").run;
+            (run.asked(), run.unsure())
         })
     }
 
     /// The button and the sentence beside it.
-    fn shown(&mut self) -> (SharedString, SharedString) {
+    pub(super) fn shown(&mut self) -> (SharedString, SharedString) {
         let id = self.id;
         self.update(|tree, cx| {
             let net = tree.opened(id).and_then(|one| one.net.as_ref());
@@ -128,7 +136,7 @@ impl Stuck<'_> {
     }
 
     /// Makes a stop leave an index lock in place.
-    fn locks(&mut self) -> std::path::PathBuf {
+    pub(super) fn locks(&mut self) -> std::path::PathBuf {
         let id = self.id;
         let lock = self.update(|tree, _| {
             let repo = &tree.opened(id).expect("open").repo;
@@ -139,18 +147,18 @@ impl Stuck<'_> {
     }
 
     /// Git's failure, as its dialog shows it.
-    fn failed(&mut self) -> SharedString {
+    pub(super) fn failed(&mut self) -> SharedString {
         self.update(|tree, _| match &tree.ask {
             Some(Ask::Failed { detail, .. }) => detail.clone(),
             _ => panic!("git's failure is shown"),
         })
     }
 
-    fn words(&mut self, key: &str, args: &[(&str, &str)]) -> SharedString {
+    pub(super) fn words(&mut self, key: &str, args: &[(&str, &str)]) -> SharedString {
         self.cx.update(|_, app| i18n::text(app, key, args))
     }
 
-    fn ends(&mut self) {
+    pub(super) fn ends(&mut self) {
         let (tree, id) = (self.tree.clone(), self.id);
         settle_within(self.cx, GRACE, |app| {
             tree.read(app)
@@ -159,9 +167,31 @@ impl Stuck<'_> {
         });
     }
 
-    fn says(&mut self, key: &str, args: &[(&str, &str)]) -> bool {
+    pub(super) fn says(&mut self, key: &str, args: &[(&str, &str)]) -> bool {
         let words = self.cx.update(|_, app| i18n::text(app, key, args));
         (self.toasts)(self.cx).contains(&words)
+    }
+
+    /// As the run's own thread reports its end.
+    pub(super) fn end(&mut self, done: Result<(), &str>, conflict: bool, stop: Asked) {
+        let id = self.id;
+        self.update(|tree, cx| {
+            let lock = tree
+                .opened(id)
+                .expect("open")
+                .repo
+                .git_dir
+                .join("index.lock");
+            let ended = Ended {
+                done: done.map_err(std::io::Error::other),
+                stop,
+                left: Left {
+                    conflict,
+                    lock: Some(lock).filter(|lock| lock.exists()),
+                },
+            };
+            tree.ended(Some(id), ended, cx);
+        });
     }
 }
 
@@ -173,7 +203,7 @@ fn a_stop_that_fails_is_shown_in_place_and_never_claimed_later() {
     let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
     at.act(Act::Refuse);
     at.update(|tree, cx| tree.stop_remote(id, cx));
-    assert_eq!(at.asked(), Asked::Unsure);
+    assert_eq!(at.asked(), (true, true));
     let (button, said) = at.shown();
     assert_eq!(button, "Stop Again");
     assert_eq!(said, "Some Git processes may still be running");
@@ -218,11 +248,11 @@ fn a_doubt_that_comes_late_keeps_the_window() {
     at.act(Act::Swallow);
     at.update(|tree, cx| tree.activate(None, cx));
     assert!(!at.close());
-    assert_eq!(at.asked(), Asked::Told, "it said all were told");
+    assert_eq!(at.asked(), (true, false), "it said all were told");
     at.stop().doubt();
     let tree = at.tree.clone();
     settle(at.cx, |app| tree.read(app).leaving.is_none());
-    assert_eq!(at.asked(), Asked::Unsure);
+    assert_eq!(at.asked(), (true, true));
     assert_eq!(
         at.update(|tree, _| tree.active),
         Some(id),
@@ -290,7 +320,7 @@ fn quit_goes_through_the_same_stop() {
     let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
     at.act(Act::Refuse);
     at.cx.update(|_, app| ely_ui::commands::quit(app));
-    assert_eq!(at.asked(), Asked::Unsure, "it asked, and stayed");
+    assert_eq!(at.asked(), (true, true), "it asked, and stayed");
     at.release();
 }
 
@@ -298,17 +328,10 @@ fn quit_goes_through_the_same_stop() {
 fn a_conflict_does_not_hide_a_doubt_or_a_lock() {
     let mut cx = TestAppContext::single();
     let mut at = stuck(&mut cx);
-    let id = at.id;
     let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
     let lock = at.locks();
-    let ended = crate::network::Ended {
-        done: Err(std::io::Error::other("CONFLICT (content): a.txt")),
-        conflict: true,
-        lock: Some(lock.clone()),
-        stop: Asked::Unsure,
-    };
     let stop = at.stop();
-    at.update(|tree, cx| tree.remote_done(id, vec!["pull".into()], ended, cx));
+    at.end(Err("CONFLICT (content): a.txt"), true, Asked::Unsure);
     let (unsure, path) = (
         at.words("tree.stop.unsure", &[]),
         lock.display().to_string(),

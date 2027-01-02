@@ -4,27 +4,18 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use futures::{
     FutureExt as _,
-    channel::oneshot,
+    channel::{mpsc::UnboundedReceiver, oneshot},
     future::{Shared, select},
 };
-use gpui::{AnyWindowHandle, App, Context, Entity, Global, Window};
+use gpui::{AnyWindowHandle, App, Context, Entity, Global, SharedString, Window};
 
 use crate::{
-    running::{Asked, Stop},
+    running::{Asked, Left, News, Running, Stop},
     tree::Tree,
 };
 
 /// A stop's own wait, and a little more.
 const LONGEST: Duration = crate::running::LONGEST.saturating_add(Duration::from_secs(1));
-
-/// Ends with its run.
-pub type Gone = Shared<oneshot::Receiver<()>>;
-
-/// The run drops the first once it ended.
-pub fn gone() -> (oneshot::Sender<()>, Gone) {
-    let (here, gone) = oneshot::channel();
-    (here, gone.shared())
-}
 
 /// Stopped runs a quit waits for.
 #[derive(Default)]
@@ -37,31 +28,59 @@ fn running(run: &ely_ui::draining::Write) -> bool {
     run.clone().now_or_never().is_none()
 }
 
-/// A run's stop, as the window shows it.
-pub struct Halt {
+/// A run under way, as the window shows it.
+pub struct Live {
+    /// Git's last line.
+    pub said: SharedString,
     pub stop: Stop,
-    pub asked: Asked,
-    /// The window stayed once to show this doubt.
+    asked: bool,
+    unsure: bool,
+    /// The window stayed once to show its doubt.
     warned: bool,
-    gone: Gone,
+    /// Ends with the run.
+    gone: Shared<oneshot::Receiver<()>>,
 }
 
-impl Halt {
-    pub fn new(stop: Stop, gone: Gone) -> Halt {
-        Halt {
+impl Live {
+    /// Reads `running` apart; `left` looks at what a failure left.
+    pub fn new(
+        running: Running,
+        left: impl FnOnce(&std::io::Error) -> Left + Send + 'static,
+    ) -> (Live, UnboundedReceiver<News>) {
+        let (stop, (here, gone)) = (running.stop(), oneshot::channel());
+        let heard = running.report(left, here);
+        let live = Live {
+            said: SharedString::default(),
             stop,
-            asked: Asked::No,
+            asked: false,
+            unsure: false,
             warned: false,
-            gone,
-        }
+            gone: gone.shared(),
+        };
+        (live, heard)
     }
 
-    /// Asks, unless all were told; a quit then waits.
+    /// Asked to stop; the button rests unless in doubt.
+    pub fn asked(&self) -> bool {
+        self.asked
+    }
+
+    /// Some of it may run on, later stops or not.
+    pub fn unsure(&self) -> bool {
+        self.unsure
+    }
+
+    pub fn doubt(&mut self) {
+        self.unsure = true;
+    }
+
+    /// Asks once, or again in doubt; a quit then waits.
     pub fn ask(&mut self, cx: &mut App) {
-        if self.asked == Asked::Told {
+        if self.asked && !self.unsure {
             return;
         }
-        self.asked = self.stop.ask();
+        self.asked = true;
+        self.unsure |= self.stop.ask() == Asked::Unsure;
         let (gone, longest) = (self.gone.clone(), cx.background_executor().timer(LONGEST));
         let run = ely_ui::draining::write(cx.background_executor().spawn(async move {
             select(gone, longest).await;
@@ -71,28 +90,6 @@ impl Halt {
         stopped.retain(running);
         stopped.push(run);
     }
-}
-
-/// Shows it once a watch of `stop` doubts.
-pub fn doubt(stop: Stop, doubts: Option<oneshot::Receiver<()>>, cx: &mut Context<Tree>) {
-    let Some(doubts) = doubts else { return };
-    cx.spawn(async move |this, cx| {
-        // An error: the run is gone, and no doubt came.
-        if doubts.await.is_err() {
-            return;
-        }
-        this.update(cx, |tree, cx| {
-            let mut halts = tree.halts();
-            // By the run itself: another may have taken its place.
-            if let Some((_, halt)) = halts.iter_mut().find(|(_, halt)| halt.stop.is(&stop)) {
-                halt.asked = Asked::Unsure;
-                tree.go_on(cx);
-                cx.notify();
-            }
-        })
-        .ok();
-    })
-    .detach();
 }
 
 /// What is left to do once Git stopped.
@@ -137,20 +134,20 @@ pub fn guard(tree: &Entity<Tree>, window: &mut Window, cx: &mut App) {
 }
 
 impl Tree {
-    /// Every run's stop; None: the clone's.
-    fn halts(&mut self) -> Vec<(Option<u64>, &mut Halt)> {
-        let clone = self.cloning.iter_mut().map(|one| (None, &mut one.halt));
+    /// Every run under way; None: the clone.
+    fn runs(&mut self) -> Vec<(Option<u64>, &mut Live)> {
+        let clone = self.cloning.iter_mut().map(|one| (None, &mut one.run));
         let nets = self
             .repos
             .iter_mut()
-            .filter_map(|one| Some((Some(one.id), &mut one.net.as_mut()?.halt)));
+            .filter_map(|one| Some((Some(one.id), &mut one.net.as_mut()?.run)));
         clone.chain(nets).collect()
     }
 
     /// Stops all that runs.
     pub fn stop_all(&mut self, cx: &mut Context<Self>) {
-        for (_, halt) in self.halts() {
-            halt.ask(cx);
+        for (_, run) in self.runs() {
+            run.ask(cx);
         }
         cx.notify();
     }
@@ -165,7 +162,7 @@ impl Tree {
         if self.warn(cx) {
             return false;
         }
-        let ended = self.halts().iter().all(|(_, halt)| halt.warned);
+        let ended = self.runs().iter().all(|(_, run)| run.warned);
         if !ended {
             self.leaving = Some(how);
         }
@@ -174,14 +171,11 @@ impl Tree {
 
     /// Shows one doubt not shown before, if there is one.
     fn warn(&mut self, cx: &mut Context<Self>) -> bool {
-        let mut halts = self.halts();
-        let Some((repo, halt)) = halts
-            .iter_mut()
-            .find(|(_, halt)| halt.asked == Asked::Unsure && !halt.warned)
-        else {
+        let mut runs = self.runs();
+        let Some((repo, run)) = runs.iter_mut().find(|(_, run)| run.unsure && !run.warned) else {
             return false;
         };
-        halt.warned = true;
+        run.warned = true;
         let repo = *repo;
         log::warn!("tree: the window stays to show that git may run on");
         if repo.is_some() {
@@ -197,7 +191,7 @@ impl Tree {
             self.leaving = None;
             return;
         }
-        if !self.halts().iter().all(|(_, halt)| halt.warned) {
+        if !self.runs().iter().all(|(_, run)| run.warned) {
             return;
         }
         self.leaving = None;

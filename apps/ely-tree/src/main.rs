@@ -14,6 +14,7 @@ mod conflict;
 mod conflict_pane;
 mod detail;
 mod diff;
+mod ending;
 mod git;
 mod hist;
 mod hist_pane;

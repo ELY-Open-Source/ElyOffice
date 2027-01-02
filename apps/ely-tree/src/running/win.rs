@@ -181,36 +181,47 @@ impl Job {
 /// How a process is opened; tests refuse some.
 type Open = fn(u32) -> io::Result<OwnedHandle>;
 
-/// One stop of a job: whom it told and not.
+/// What a process is; tests say it of any.
+type Is = fn(&OwnedHandle) -> bool;
+
+/// One stop of a job, and whom it saw to.
 pub struct Hunt {
     job: Arc<Job>,
+    /// Git itself, or the launcher that waits for it.
+    git: u32,
     routine: Routine,
     pub(super) open: Open,
+    pub(super) host: Is,
+    ending: Is,
     /// Held open, so that no id here is another's.
-    told: HashMap<u32, OwnedHandle>,
+    seen: HashMap<u32, OwnedHandle>,
     refused: HashSet<u32>,
 }
 
 impl Hunt {
-    pub fn new(job: Arc<Job>) -> io::Result<Self> {
+    /// `git` is the first process of `job`, held open.
+    pub fn new(job: Arc<Job>, git: u32) -> io::Result<Self> {
         Ok(Hunt {
             job,
+            git,
             routine: ctrl_routine()?,
             open,
-            told: HashMap::new(),
+            host,
+            ending,
+            seen: HashMap::new(),
             refused: HashSet::new(),
         })
     }
 
-    /// Ctrl+C to those not told; whether any took it.
+    /// Ctrl+C to those not seen; whether Git itself took it.
     pub fn look(&mut self) -> io::Result<bool> {
-        let (mut left, before) = (None, self.told.len());
+        let (mut left, mut took) = (None, false);
         // All are opened first: an exit frees its number.
         let new: Vec<_> = self
             .job
             .members()?
             .into_iter()
-            .filter(|pid| !self.told.contains_key(pid))
+            .filter(|pid| !self.seen.contains_key(pid))
             .map(|pid| (pid, (self.open)(pid)))
             .collect();
         for (pid, process) in new {
@@ -222,7 +233,7 @@ impl Hunt {
                 process => process.and_then(|process| self.tell(pid, process)),
             };
             match told {
-                Ok(()) => {}
+                Ok(told) => took |= told && pid == self.git,
                 Err(error) => {
                     // Tried again at each look, logged once.
                     if self.refused.insert(pid) {
@@ -232,27 +243,31 @@ impl Hunt {
                 }
             }
         }
-        left.map_or(Ok(self.told.len() > before), Err)
+        left.map_or(Ok(took), Err)
     }
 
-    fn tell(&mut self, pid: u32, process: OwnedHandle) -> io::Result<()> {
+    /// Whether this one took a Ctrl+C.
+    fn tell(&mut self, pid: u32, process: OwnedHandle) -> io::Result<bool> {
         if !self.job.holds(&process)? {
             log::info!("tree: git's {pid} had ended; its number is another's");
-            return Ok(());
+            return Ok(false);
         }
         // Its console host is no Git.
-        let told = match host(&process) {
-            true => Ok(()),
-            false => interrupt(&process, self.routine),
+        let told = match (self.host)(&process) {
+            true => false,
+            false => match interrupt(&process, self.routine) {
+                Ok(()) => true,
+                // An exiting Git takes no Ctrl+C; its helpers still do.
+                Err(error) if (self.ending)(&process) => {
+                    log::info!("tree: git's {pid} was ending: {error}");
+                    false
+                }
+                Err(error) => return Err(error),
+            },
         };
-        match told {
-            // An exiting Git takes no Ctrl+C; its helpers still do.
-            Err(error) if !ending(&process) => return Err(error),
-            Err(error) => log::info!("tree: git's {pid} was ending: {error}"),
-            Ok(()) => log::info!("tree: git's {pid} was told to stop"),
-        }
-        self.told.insert(pid, process);
-        Ok(())
+        log::info!("tree: git's {pid} seen, told to stop: {told}");
+        self.seen.insert(pid, process);
+        Ok(told)
     }
 
     /// Looks on until none is left; the grace ends them.
@@ -449,8 +464,8 @@ mod tests {
         Path::new(&windows).join("SysWOW64/ping.exe")
     }
 
-    /// Each in one job, as Git and its helpers are.
-    fn in_a_job<const N: usize>(pings: [&Path; N]) -> ([Child; N], Arc<Job>) {
+    /// All in one job: Git first, then its helpers.
+    fn in_a_job<const N: usize>(pings: [&Path; N]) -> ([Child; N], Hunt) {
         let mut job = None;
         let children = pings.map(|ping| match &job {
             None => {
@@ -464,7 +479,9 @@ mod tests {
                 child
             }
         });
-        (children, Arc::new(job.expect("one at least")))
+        let job = Arc::new(job.expect("one at least"));
+        let hunt = Hunt::new(job, children[0].id()).expect("a hunt");
+        (children, hunt)
     }
 
     /// Looks on apart; true once it cannot vouch for all.
@@ -493,11 +510,10 @@ mod tests {
     #[test]
     fn one_that_ends_before_its_ctrl_c_spares_no_other() {
         let ping = Path::new("ping");
-        let ([mut first, mut second], job) = in_a_job([ping, ping]);
+        let ([mut first, mut second], mut hunt) = in_a_job([ping, ping]);
         first.kill().expect("ends");
         first.wait().expect("ended");
         let since = Instant::now();
-        let mut hunt = Hunt::new(Arc::clone(&job)).expect("a hunt");
         hunt.look().expect("an ended process is no failure");
         ends_by_ctrl_c(&mut second, since);
         let (end, doubted) = finish(hunt);
@@ -509,10 +525,9 @@ mod tests {
     fn one_that_cannot_be_opened_is_told_and_spares_no_other() {
         static SHUT: AtomicU32 = AtomicU32::new(0);
         let ping = Path::new("ping");
-        let ([mut first, mut shut, mut last], job) = in_a_job([ping, ping, ping]);
+        let ([mut first, mut shut, mut last], mut hunt) = in_a_job([ping, ping, ping]);
         SHUT.store(shut.id(), Ordering::SeqCst);
         let since = Instant::now();
-        let mut hunt = Hunt::new(job).expect("a hunt");
         hunt.open = |pid| match pid == SHUT.load(Ordering::SeqCst) {
             true => Err(std::io::Error::from_raw_os_error(5)),
             false => super::open(pid),
@@ -529,9 +544,8 @@ mod tests {
 
     #[test]
     fn one_that_takes_no_ctrl_c_is_told_and_ended_after_the_grace() {
-        let ([mut deaf, mut other], job) = in_a_job([&thirty_two_bit(), Path::new("ping")]);
+        let ([mut deaf, mut other], mut hunt) = in_a_job([&thirty_two_bit(), Path::new("ping")]);
         let since = Instant::now();
-        let mut hunt = Hunt::new(job).expect("a hunt");
         let error = hunt.look().expect_err("one took no ctrl-c");
         assert!(error.to_string().contains("architecture"), "{error}");
         let (end, doubted) = finish(hunt);
@@ -542,15 +556,46 @@ mod tests {
     }
 
     #[test]
+    fn a_console_host_is_no_git_that_was_told() {
+        let ([mut host], mut hunt) = in_a_job([Path::new("ping")]);
+        hunt.host = |_| true;
+        assert!(!hunt.look().expect("passed over"), "no Git was told");
+        // Time enough for a Ctrl+C to end it.
+        std::thread::sleep(Duration::from_secs(1));
+        assert!(host.try_wait().expect("reads").is_none(), "untouched");
+        host.kill().expect("ends");
+        host.wait().expect("ended");
+    }
+
+    #[test]
+    fn a_git_that_was_ending_was_not_told() {
+        let ([mut git], mut hunt) = in_a_job([&thirty_two_bit()]);
+        hunt.ending = |_| true;
+        assert!(!hunt.look().expect("passed over"), "it took no ctrl-c");
+        git.kill().expect("ends");
+        git.wait().expect("ended");
+    }
+
+    #[test]
+    fn a_helper_that_was_told_does_not_speak_for_git() {
+        let ping = Path::new("ping");
+        let ([mut git, mut helper], mut hunt) = in_a_job([ping, ping]);
+        git.kill().expect("ends");
+        git.wait().expect("ended");
+        let since = Instant::now();
+        assert!(!hunt.look().expect("told"), "Git had ended by itself");
+        ends_by_ctrl_c(&mut helper, since);
+    }
+
+    #[test]
     fn a_process_outside_the_job_is_never_told() {
         let ping = Path::new("ping");
-        let ([mut ours], job) = in_a_job([ping]);
+        let ([mut ours], mut hunt) = in_a_job([ping]);
         let mut other = pinging(ping).spawn().expect("starts");
         // As if its number had been one of Git's.
-        let mut hunt = Hunt::new(job).expect("a hunt");
         let process = super::open(other.id()).expect("opens");
-        hunt.tell(other.id(), process).expect("passed over");
-        assert!(hunt.told.is_empty());
+        assert!(!hunt.tell(other.id(), process).expect("passed over"));
+        assert!(hunt.seen.is_empty());
         // Time enough for a Ctrl+C to end it.
         std::thread::sleep(Duration::from_secs(1));
         assert!(other.try_wait().expect("reads").is_none(), "untouched");
@@ -576,7 +621,7 @@ mod tests {
         let job = Arc::new(job);
         wait(|| dir.path().join("ready").exists());
         let since = Instant::now();
-        let mut hunt = Hunt::new(Arc::clone(&job)).expect("a hunt");
+        let mut hunt = Hunt::new(Arc::clone(&job), git.id()).expect("a hunt");
         hunt.look().expect("told");
         let (end, doubted) = finish(hunt);
         std::fs::write(dir.path().join("go"), "").expect("marks");

@@ -1,45 +1,43 @@
 //! Fetch, pull and push, with progress and a stop (TREE-11).
 
-use std::{io, path::PathBuf};
-
 use ely_gpui_component::{
     buttons::{Button, ButtonVariant},
     feedback::Alert,
     primitives::Severity,
     theme::ControlSize,
 };
-use futures::{
-    StreamExt as _,
-    channel::{mpsc, oneshot},
-};
 use gpui::{AnyElement, AppContext as _, Context, IntoElement, SharedString};
 
 use crate::{
     asks::{Ask, Choice},
-    leaving::Halt,
+    ending::{Shown, shown},
+    leaving::Live,
     ops, remotes,
-    running::Asked,
+    running::{Ended, Left},
     tree::{Tree, text},
     work::Write,
 };
 
 /// A remote run under way in one repository.
 pub struct Net {
-    pub verb: String,
-    pub said: SharedString,
-    pub halt: Halt,
+    pub args: Vec<String>,
+    pub run: Live,
 }
 
 impl Net {
+    fn verb(&self) -> &str {
+        self.args.first().map_or("", String::as_str)
+    }
+
     /// The same button, with the words it now needs.
     pub fn shown(&self, cx: &gpui::App) -> (&'static str, Severity, SharedString) {
-        match self.halt.asked {
-            Asked::Unsure => (
+        match self.run.unsure() {
+            true => (
                 "tree.stop.again",
                 Severity::Warning,
                 text(cx, "tree.stop.unsure", &[]),
             ),
-            _ => ("tree.net.stop", Severity::Info, self.said.clone()),
+            false => ("tree.net.stop", Severity::Info, self.run.said.clone()),
         }
     }
 }
@@ -51,17 +49,6 @@ pub fn lock_words(lock: &std::path::Path, cx: &gpui::App) -> SharedString {
         "tree.lock.index",
         &[("path", &lock.display().to_string())],
     )
-}
-
-/// How a remote run ended.
-pub(crate) struct Ended {
-    pub done: io::Result<()>,
-    /// It stopped on a conflict.
-    pub conflict: bool,
-    /// An index lock in place after a failure.
-    pub lock: Option<PathBuf>,
-    /// How its stop ended.
-    pub stop: Asked,
 }
 
 fn args(words: &[&str]) -> Vec<String> {
@@ -82,110 +69,43 @@ impl Tree {
             opened.repo.git_dir.join("index.lock"),
         );
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        let mut running = match git.start(&root, &words) {
+        let running = match git.start(&root, &words) {
             Ok(running) => running,
             Err(error) => return self.written(id, &Write::Remote(args), Err(error), false, cx),
         };
-        let (here, gone) = crate::leaving::gone();
-        opened.net = Some(Net {
-            verb: args.first().cloned().unwrap_or_default(),
-            said: SharedString::default(),
-            halt: Halt::new(running.stop(), gone),
-        });
-        crate::leaving::doubt(running.stop(), running.doubts(), cx);
-        let stop = running.stop();
-        let (said, mut lines) = mpsc::unbounded();
-        let (done, result) = oneshot::channel();
         let asked = args.clone();
-        // Git's progress blocks a thread until it ends.
-        std::thread::spawn(move || {
-            let followed = running.follow(|line| {
-                let _ = said.unbounded_send(SharedString::from(line.to_string()));
-            });
-            let conflict = match &followed {
-                Err(error) => ops::stopped(&git, &root, &asked, &error.to_string()),
-                Ok(_) => false,
-            };
-            let stop = stop.settled();
-            let _ = done.send(Ended {
-                stop,
-                lock: Some(lock).filter(|lock| followed.is_err() && lock.exists()),
-                done: followed.map(drop),
-                conflict,
-            });
-            drop(here);
+        let (run, heard) = Live::new(running, move |error| Left {
+            conflict: ops::stopped(&git, &root, &asked, &error.to_string()),
+            lock: Some(lock).filter(|lock| lock.exists()),
         });
-        cx.spawn(async move |this, cx| {
-            while let Some(line) = lines.next().await {
-                let shown = this.update(cx, |tree, cx| {
-                    if let Some(net) = tree.opened_mut(id).and_then(|o| o.net.as_mut()) {
-                        net.said = line;
-                        cx.notify();
-                    }
-                });
-                if shown.is_err() {
-                    return;
-                }
-            }
-            let ended = result.await.unwrap_or_else(|_| Ended {
-                done: Err(io::Error::other("the run ended without a word")),
-                conflict: false,
-                lock: None,
-                stop: Asked::Unsure,
-            });
-            this.update(cx, |tree, cx| tree.remote_done(id, args, ended, cx))
-                .ok();
-        })
-        .detach();
-        cx.notify();
+        opened.net = Some(Net { args, run });
+        self.follow(Some(id), heard, cx);
     }
 
-    pub(crate) fn remote_done(
-        &mut self,
-        id: u64,
-        args: Vec<String>,
-        ended: Ended,
-        cx: &mut Context<Self>,
-    ) {
+    /// Shows how the remote run of `id` ended.
+    pub(crate) fn remote_done(&mut self, id: u64, ended: Ended, cx: &mut Context<Self>) {
         let Some(opened) = self.opened_mut(id) else {
-            return self.go_on(cx);
+            return;
         };
-        opened.net = None;
-        let (done, conflict) = match (ended.done, ended.stop) {
-            (Err(_), Asked::Told) => {
-                // Asked for; later writes counted on it.
-                opened.writes.clear();
-                self.stopped(&args, ended.lock, cx);
+        let Some(net) = opened.net.take() else {
+            return;
+        };
+        let (done, conflict) = match shown(net.verb(), net.run.asked(), ended, cx) {
+            Shown::Done(unsure) => {
+                if let Some(words) = unsure {
+                    self.toast(words, Severity::Warning, cx);
+                }
                 (Ok(()), false)
             }
-            // Git's own words, a conflict's too, then what is unsure.
-            (Err(error), Asked::Unsure) => {
-                let said = ely_ui::i18n::error(cx, &error);
-                // A lock Git names gets its own dialog and words.
-                let lock = ended.lock.filter(|lock| !crate::work::names(&said, lock));
-                let mut words = vec![said, text(cx, "tree.stop.unsure", &[])];
-                words.extend(lock.map(|lock| lock_words(&lock, cx)));
-                (Err(io::Error::other(words.join("\n\n"))), false)
+            Shown::Stopped(words, severity) => {
+                // Asked for; later writes counted on it.
+                opened.writes.clear();
+                self.toast_unlogged(words, severity, cx);
+                (Ok(()), false)
             }
-            (done, _) => (done, ended.conflict),
+            Shown::Failed { error, conflict } => (Err(error), conflict),
         };
-        self.written(id, &Write::Remote(args), done, conflict, cx);
-        self.go_on(cx);
-    }
-
-    /// Says a run stopped, and what it may have left.
-    fn stopped(&self, args: &[String], lock: Option<PathBuf>, cx: &mut Context<Self>) {
-        // The remote may have taken all before the stop.
-        let words = match args.first().map(String::as_str) {
-            Some("push") => text(cx, "tree.net.stopped_push", &[]),
-            _ => text(cx, "tree.net.stopped", &[]),
-        };
-        let Some(lock) = lock else {
-            return self.toast(words, Severity::Info, cx);
-        };
-        log::warn!("tree: an index lock is in place after a stop");
-        let words = format!("{words}\n{}", lock_words(&lock, cx));
-        self.toast_unlogged(words.into(), Severity::Warning, cx);
+        self.written(id, &Write::Remote(net.args), done, conflict, cx);
     }
 
     /// Stops this repository's remote run; Git cleans up.
@@ -193,7 +113,7 @@ impl Tree {
         let Some(net) = self.opened_mut(id).and_then(|opened| opened.net.as_mut()) else {
             return;
         };
-        net.halt.ask(cx);
+        net.run.ask(cx);
         cx.notify();
     }
 
@@ -320,13 +240,13 @@ impl Tree {
         let opened = self.active()?;
         let net = opened.net.as_ref()?;
         let id = opened.id;
-        let verb = text(cx, &format!("tree.net.running.{}", net.verb), &[]);
+        let verb = text(cx, &format!("tree.net.running.{}", net.verb()), &[]);
         let this = cx.weak_entity();
         let (key, severity, said) = net.shown(cx);
         let stop = Button::new("tree-net-stop", text(cx, key, &[]))
             .size(ControlSize::Sm)
             .variant(ButtonVariant::Secondary)
-            .disabled(net.halt.asked == Asked::Told)
+            .disabled(net.run.asked() && !net.run.unsure())
             .on_click(move |_, _, cx| {
                 this.update(cx, |tree, cx| tree.stop_remote(id, cx)).ok();
             });

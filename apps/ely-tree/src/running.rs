@@ -2,7 +2,8 @@
 
 use std::{
     io::{self, Read as _},
-    path::Path,
+    panic::{AssertUnwindSafe, catch_unwind},
+    path::{Path, PathBuf},
     process::{Child, ChildStderr, ChildStdout, Command, ExitStatus, Stdio},
     sync::{
         Arc, Condvar, Mutex, MutexGuard, PoisonError,
@@ -11,7 +12,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use futures::channel::oneshot;
+use futures::channel::{
+    mpsc::{UnboundedReceiver, UnboundedSender, unbounded},
+    oneshot,
+};
 
 use crate::git::Git;
 
@@ -30,7 +34,31 @@ pub struct Running {
     stdout: Option<ChildStdout>,
     stderr: Option<ChildStderr>,
     run: Arc<Run>,
-    doubts: Option<oneshot::Receiver<()>>,
+}
+
+/// What a run tells the window, in order.
+pub enum News {
+    Line(String),
+    /// A stop can no longer vouch for all.
+    Doubt,
+    /// The last of it.
+    End(Ended),
+}
+
+/// How a run ended.
+pub struct Ended {
+    pub done: io::Result<()>,
+    pub stop: Asked,
+    pub left: Left,
+}
+
+/// What a failed run left in its repository.
+#[derive(Default)]
+pub struct Left {
+    /// It stopped on a conflict.
+    pub conflict: bool,
+    /// An index lock in place.
+    pub lock: Option<PathBuf>,
 }
 
 /// Git's process, and what its stops came to.
@@ -49,29 +77,32 @@ struct Run {
 
 /// Where a run's stop stands; one lock covers every step.
 struct Halt {
-    /// Some of Git took the stop.
+    /// Git itself was running, and took the stop.
     told: bool,
+    /// Some may run on; no later stop vouches for them.
+    unsure: bool,
     /// A watch goes on; the run's end waits for it.
     watching: bool,
     /// The end was taken: a later stop changes nothing.
     sealed: bool,
-    /// Taken once a stop can no longer vouch for all.
-    sure: Option<oneshot::Sender<()>>,
+    /// Who hears of the first doubt.
+    news: Option<UnboundedSender<News>>,
 }
 
 impl Halt {
     fn shown(&self) -> Asked {
-        match (&self.sure, self.told) {
-            (None, _) => Asked::Unsure,
-            (Some(_), true) => Asked::Told,
-            (Some(_), false) => Asked::No,
+        match (self.unsure, self.told) {
+            (true, _) => Asked::Unsure,
+            (false, true) => Asked::Told,
+            (false, false) => Asked::No,
         }
     }
 
     fn doubt(&mut self) {
+        self.unsure = true;
         // Said once; a closed window no longer listens.
-        if let Some(sure) = self.sure.take() {
-            let _ = sure.send(());
+        if let Some(news) = self.news.take() {
+            let _ = news.unbounded_send(News::Doubt);
         }
     }
 }
@@ -86,6 +117,8 @@ pub enum Act {
     Refuse,
     /// None takes it, though it says all did.
     Swallow,
+    /// None is found to take it, and none refuses.
+    Miss,
     /// This comes between the look and the stop.
     After(Box<dyn FnOnce() + Send>),
 }
@@ -99,9 +132,9 @@ pub struct Stop(Arc<Run>);
 pub enum Asked {
     #[default]
     No,
-    /// All were told; its failure is then expected.
+    /// Git took it; its failure is then expected.
     Told,
-    /// Some may run on; no later stop vouches for them.
+    /// Some of Git may run on.
     Unsure,
 }
 
@@ -136,7 +169,6 @@ impl Running {
         #[cfg(windows)]
         let (mut child, job) = win::start(command)?;
         log::info!("tree: git {verb} started, {}", child.id());
-        let (sure, doubts) = oneshot::channel();
         Ok(Running {
             verb,
             stdout: child.stdout.take(),
@@ -146,9 +178,10 @@ impl Running {
                 read: AtomicBool::new(false),
                 halt: Mutex::new(Halt {
                     told: false,
+                    unsure: false,
                     watching: false,
                     sealed: false,
-                    sure: Some(sure),
+                    news: None,
                 }),
                 watched: Condvar::new(),
                 #[cfg(windows)]
@@ -156,13 +189,37 @@ impl Running {
                 #[cfg(test)]
                 act: Mutex::default(),
             }),
-            doubts: Some(doubts),
         })
     }
 
-    /// Heard once a stop can no longer vouch for all.
-    pub fn doubts(&mut self) -> Option<oneshot::Receiver<()>> {
-        self.doubts.take()
+    /// Reads apart, and drops `here` at the end.
+    pub fn report(
+        self,
+        left: impl FnOnce(&io::Error) -> Left + Send + 'static,
+        here: oneshot::Sender<()>,
+    ) -> UnboundedReceiver<News> {
+        let (news, heard) = unbounded();
+        let stop = self.stop();
+        held(&self.run.halt).news = Some(news.clone());
+        // Git's progress blocks a thread until it ends.
+        std::thread::spawn(move || {
+            let ended = catch_unwind(AssertUnwindSafe(|| {
+                let done = self.follow(|line| {
+                    let _ = news.unbounded_send(News::Line(line.to_string()));
+                });
+                let stop = stop.settled();
+                let left = done.as_ref().err().map(left).unwrap_or_default();
+                let done = done.map(drop);
+                Ended { done, stop, left }
+            }));
+            let _ = news.unbounded_send(News::End(ended.unwrap_or_else(|_| Ended {
+                done: Err(io::Error::other("the run ended without a word")),
+                stop: Asked::Unsure,
+                left: Left::default(),
+            })));
+            drop(here);
+        });
+        heard
     }
 }
 
@@ -379,6 +436,7 @@ impl Stop {
             Act::Real => {}
             Act::Refuse => return Err(io::Error::other("refused")),
             Act::Swallow => return Ok(true),
+            Act::Miss => return Ok(false),
             Act::After(act) => act(),
         }
         let mut child = held(&run.child);
@@ -398,7 +456,7 @@ impl Stop {
     #[cfg(windows)]
     fn tell(&self, watch: bool, asked: Instant) -> io::Result<bool> {
         let run = &self.0;
-        let mut hunt = match win::Hunt::new(Arc::clone(&run.job)) {
+        let mut hunt = match win::Hunt::new(Arc::clone(&run.job), held(&run.child).id()) {
             Ok(hunt) => hunt,
             Err(error) => {
                 if watch {
@@ -416,6 +474,7 @@ impl Stop {
             Act::Real => {}
             Act::Refuse => hunt.open = |_| Err(io::Error::from_raw_os_error(5)),
             Act::Swallow => hunt.open = |_| Err(io::Error::from_raw_os_error(87)),
+            Act::Miss => hunt.host = |_| true,
             Act::After(act) => act(),
         }
         let told = hunt.look();
@@ -449,15 +508,17 @@ impl Stop {
         halt.shown()
     }
 
-    /// Whether both stop one run.
-    pub fn is(&self, other: &Stop) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
-    }
-
     /// How the next stop goes.
     #[cfg(test)]
     pub fn act(&self, act: Act) {
         *held(&self.0.act) = act;
+    }
+
+    /// Whether anything still holds the run.
+    #[cfg(test)]
+    pub fn kept(&self) -> impl Fn() -> bool + use<> {
+        let run = Arc::downgrade(&self.0);
+        move || run.strong_count() > 0
     }
 
     /// As a watch does that can vouch no longer.
@@ -502,7 +563,7 @@ mod tests {
         );
     }
 
-    use super::{Act, Asked, Running};
+    use super::{Act, Asked, News, Running, oneshot};
     use std::{
         process::{Command, Stdio},
         sync::{
@@ -523,6 +584,22 @@ mod tests {
         let running = Running::launch("cat-file".into(), &mut command).expect("starts");
         let input = super::held(&running.run.child).stdin.take();
         (running, input.expect("its input"))
+    }
+
+    #[test]
+    fn a_run_whose_reader_is_lost_still_ends() {
+        let (running, input) = waiting();
+        let stop = running.stop();
+        let heard = running.report(|_| panic!("lost"), oneshot::channel().0);
+        assert_eq!(stop.ask(), Asked::Told);
+        let end = futures::executor::block_on_stream(heard).find_map(|news| match news {
+            News::End(ended) => Some(ended),
+            _ => None,
+        });
+        drop(input);
+        let ended = end.expect("an end");
+        assert!(ended.done.is_err());
+        assert_eq!(ended.stop, Asked::Unsure, "nobody saw it out");
     }
 
     #[test]
@@ -584,16 +661,15 @@ mod tests {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut running = Running::launch("sh".into(), &mut command).expect("starts");
-        let (stop, doubts) = (running.stop(), running.doubts().expect("a doubt's ear"));
-        let (said, heard) = std::sync::mpsc::channel();
-        std::thread::spawn(move || running.follow(|line| drop(said.send(line.to_string()))));
-        heard
-            .recv_timeout(Duration::from_secs(30))
-            .expect("it is on");
+        let running = Running::launch("sh".into(), &mut command).expect("starts");
+        let stop = running.stop();
+        let mut heard = futures::executor::block_on_stream(
+            running.report(|_| super::Left::default(), oneshot::channel().0),
+        );
+        assert!(matches!(heard.next(), Some(News::Line(_))), "it is on");
         let since = std::time::Instant::now();
         assert_eq!(stop.ask(), Asked::Told);
-        futures::executor::block_on(doubts).expect("a doubt");
+        assert!(matches!(heard.next(), Some(News::Doubt)), "a doubt");
         let took = since.elapsed().as_secs();
         assert!((12..20).contains(&took), "{took} s");
         assert_eq!(stop.ask(), Asked::Unsure, "no later stop vouches");
