@@ -123,7 +123,6 @@ pub fn symbol_dialog(
         .flex()
         .flex_col()
         .gap_2()
-        .w(rems(26.))
         .child(Input::new(query))
         .child(tabs);
     if !recent.is_empty() && text.trim().is_empty() {

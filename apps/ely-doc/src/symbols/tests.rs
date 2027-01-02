@@ -146,6 +146,12 @@ fn symbols_are_searched_grouped_and_picked_with_keys_and_mouse() {
     shown.update(|window, _| window.activate_window());
 
     open(&mut shown, &docs);
+    let middle = shown.update(|window, _| window.viewport_size().width / 2.0);
+    let search = shown.debug_bounds("input-root").expect("the search box");
+    assert!(
+        (search.center().x - middle).abs() < gpui::px(1.0),
+        "the dialog cuts its side off: {search:?} about {middle:?}"
+    );
     assert!(shown.debug_bounds("doc-symbol-recent-0 €").is_none());
     shown.simulate_keystrokes("e u r o");
     click(&mut shown, "doc-symbol-0 €");

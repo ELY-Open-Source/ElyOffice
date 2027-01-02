@@ -21,6 +21,7 @@ mod check;
 mod colours;
 mod commands;
 mod connectors;
+mod contents;
 mod dates;
 #[cfg(windows)]
 mod dde;

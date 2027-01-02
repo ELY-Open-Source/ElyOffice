@@ -8,7 +8,7 @@ use ely_gpui_component::{
     primitives::Severity,
 };
 use gpui::{
-    App, AppContext as _, Context, Entity, MenuItem, ParentElement as _, Styled as _, Window,
+    App, AppContext as _, Context, Entity, Menu, MenuItem, ParentElement as _, Styled as _, Window,
     actions, div,
 };
 
@@ -59,16 +59,21 @@ const SHOWN: [(&str, &str); 4] = [
 /// The Insert menu's reference entries.
 pub fn items(cx: &App) -> Vec<MenuItem> {
     let label = |key: &str| Docs::text(cx, key, &[]);
-    vec![
-        MenuItem::separator(),
+    let references = Menu::new(label("doc.insert.references")).items([
         MenuItem::action(label("doc.insert.contents"), InsertContents),
         MenuItem::action(label("doc.insert.update_contents"), UpdateContents),
+        MenuItem::separator(),
         MenuItem::action(label("doc.insert.footnote"), InsertFootnote),
         MenuItem::action(label("doc.insert.endnote"), InsertEndnote),
+        MenuItem::separator(),
         MenuItem::action(label("doc.insert.bookmark"), InsertBookmark),
-        MenuItem::action(label("doc.insert.link"), InsertLink),
         MenuItem::action(label("doc.insert.reference"), InsertReference),
         MenuItem::action(label("doc.insert.caption"), InsertCaption),
+    ]);
+    vec![
+        MenuItem::separator(),
+        MenuItem::submenu(references),
+        MenuItem::action(label("doc.insert.link"), InsertLink),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.formula"), InsertFormula),
         MenuItem::action(label("doc.insert.comment"), InsertComment),

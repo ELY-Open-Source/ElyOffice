@@ -140,6 +140,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.table.by_commas", "カンマ区切り"),
     ("doc.table.by_semicolons", "セミコロン区切り"),
     ("doc.table.by_paragraphs", "段落区切り"),
+    ("doc.insert.header_footer", "ヘッダーとフッター"),
+    ("doc.insert.references", "参考資料"),
     ("doc.insert.edit_header", "ヘッダーを編集"),
     ("doc.insert.edit_footer", "フッターを編集"),
     (

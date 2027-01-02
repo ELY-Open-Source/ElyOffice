@@ -141,6 +141,8 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("doc.table.by_commas", "Separated by Commas"),
     ("doc.table.by_semicolons", "Separated by Semicolons"),
     ("doc.table.by_paragraphs", "Separated by Paragraphs"),
+    ("doc.insert.header_footer", "Header & Footer"),
+    ("doc.insert.references", "References"),
     ("doc.insert.edit_header", "Edit Header"),
     ("doc.insert.edit_footer", "Edit Footer"),
     (
@@ -517,6 +519,8 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.table.by_commas", "以逗号分隔"),
     ("doc.table.by_semicolons", "以分号分隔"),
     ("doc.table.by_paragraphs", "以段落分隔"),
+    ("doc.insert.header_footer", "页眉和页脚"),
+    ("doc.insert.references", "引用"),
     ("doc.insert.edit_header", "编辑页眉"),
     ("doc.insert.edit_footer", "编辑页脚"),
     ("doc.header.unreached", "此处无法编辑页眉，文档未改动。"),

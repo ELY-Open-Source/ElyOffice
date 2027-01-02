@@ -105,6 +105,14 @@ pub fn menu(tables: Tables, pages: bool, cx: &App) -> Menu {
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.update_fields"), UpdateFields),
     ]);
+    let edges = Menu::new(label("doc.insert.header_footer")).items([
+        MenuItem::action(label("doc.insert.edit_header"), EditHeader).disabled(!pages),
+        MenuItem::action(label("doc.insert.edit_footer"), EditFooter).disabled(!pages),
+        MenuItem::separator(),
+        MenuItem::action(label("doc.insert.page_number"), InsertPageNumber),
+        MenuItem::action(label("doc.insert.page_count"), InsertPageCount),
+        MenuItem::action(label("doc.insert.page_of_count"), InsertPageOfCount),
+    ]);
     let mut items = vec![
         MenuItem::action(label("doc.insert.table"), InsertTable),
         MenuItem::submenu(table_tools(tables, cx)),
@@ -115,11 +123,7 @@ pub fn menu(tables: Tables, pages: bool, cx: &App) -> Menu {
         MenuItem::action(label("doc.insert.column_break"), InsertColumnBreak),
         MenuItem::action(label("doc.insert.section_break"), InsertSectionBreak),
         MenuItem::separator(),
-        MenuItem::action(label("doc.insert.edit_header"), EditHeader).disabled(!pages),
-        MenuItem::action(label("doc.insert.edit_footer"), EditFooter).disabled(!pages),
-        MenuItem::action(label("doc.insert.page_number"), InsertPageNumber),
-        MenuItem::action(label("doc.insert.page_count"), InsertPageCount),
-        MenuItem::action(label("doc.insert.page_of_count"), InsertPageOfCount),
+        MenuItem::submenu(edges),
         MenuItem::submenu(fields),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.symbol"), crate::symbols::InsertSymbol),
@@ -595,6 +599,47 @@ mod table_tests;
 
 #[cfg(test)]
 mod tests {
+    use gpui::{IntoElement, ParentElement as _, Styled as _, px};
+
+    /// The Insert menu alone in its bar.
+    struct Bar;
+
+    impl gpui::Render for Bar {
+        fn render(
+            &mut self,
+            _: &mut gpui::Window,
+            cx: &mut gpui::Context<Self>,
+        ) -> impl IntoElement {
+            let menu = super::menu(Default::default(), true, cx).owned();
+            gpui::div()
+                .size_full()
+                .child(ely_gpui_component::menus::MenuBar::new(
+                    "menu-bar",
+                    vec![menu],
+                ))
+        }
+    }
+
+    /// 1080 lines at 150%, less a taskbar.
+    #[gpui::test]
+    fn the_whole_menu_fits_a_small_screen(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            ely_ui::i18n::install_as("en-US", cx);
+            ely_gpui_component::theme::Theme::update(cx, |theme| theme.reduced_motion = true);
+        });
+        let (_, shown) = cx.add_window_view(|_, _| Bar);
+        let screen = gpui::size(px(1280.0), px(672.0));
+        shown.simulate_resize(screen);
+        shown.simulate_click(gpui::point(px(20.0), px(12.0)), gpui::Modifiers::none());
+        crate::props::bar_tests::frames(shown);
+        let menu = shown.debug_bounds("menu-panel-0").expect("the menu opens");
+        assert!(
+            menu.top() >= px(0.0) && menu.bottom() <= screen.height,
+            "rows are off the screen: {menu:?}"
+        );
+    }
+
     /// The Fields submenu's own actions, top to bottom.
     fn field_actions(cx: &gpui::App) -> Vec<Box<dyn gpui::Action>> {
         let name = crate::docs::Docs::text(cx, "doc.insert.fields", &[]);

@@ -143,6 +143,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.table.by_commas", "쉼표로 구분"),
     ("doc.table.by_semicolons", "세미콜론으로 구분"),
     ("doc.table.by_paragraphs", "단락으로 구분"),
+    ("doc.insert.header_footer", "머리글 및 바닥글"),
+    ("doc.insert.references", "참조"),
     ("doc.insert.edit_header", "머리글 편집"),
     ("doc.insert.edit_footer", "바닥글 편집"),
     (

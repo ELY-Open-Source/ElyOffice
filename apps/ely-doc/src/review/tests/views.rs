@@ -392,7 +392,12 @@ fn nothing_edits_the_document_under_its_original() {
     let greyed = |app: &gpui::App, key: &str| {
         let label = Docs::text(app, key, &[]);
         let menus = crate::docs::menus(docs.read(app).menu_now(app), app);
-        menus.into_iter().flat_map(|menu| menu.items).any(|item| {
+        let items = menus.into_iter().flat_map(|menu| menu.items);
+        let mut deep = items.flat_map(|item| match item {
+            gpui::MenuItem::Submenu(menu) => menu.items,
+            item => vec![item],
+        });
+        deep.any(|item| {
             matches!(item, gpui::MenuItem::Action { name, disabled: true, .. } if name == label)
         })
     };

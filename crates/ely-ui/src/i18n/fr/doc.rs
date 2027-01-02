@@ -146,6 +146,8 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("doc.table.by_commas", "Séparé par des virgules"),
     ("doc.table.by_semicolons", "Séparé par des points-virgules"),
     ("doc.table.by_paragraphs", "Séparé par des paragraphes"),
+    ("doc.insert.header_footer", "En-tête et pied de page"),
+    ("doc.insert.references", "Références"),
     ("doc.insert.edit_header", "Modifier l’en-tête"),
     ("doc.insert.edit_footer", "Modifier le pied de page"),
     (

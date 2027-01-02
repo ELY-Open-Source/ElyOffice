@@ -143,6 +143,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.table.by_commas", "Ngăn cách bằng dấu phẩy"),
     ("doc.table.by_semicolons", "Ngăn cách bằng dấu chấm phẩy"),
     ("doc.table.by_paragraphs", "Ngăn cách bằng đoạn văn"),
+    ("doc.insert.header_footer", "Đầu trang và chân trang"),
+    ("doc.insert.references", "Tham chiếu"),
     ("doc.insert.edit_header", "Chỉnh sửa đầu trang"),
     ("doc.insert.edit_footer", "Chỉnh sửa chân trang"),
     (

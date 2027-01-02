@@ -146,6 +146,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("doc.table.by_commas", "Durch Kommas getrennt"),
     ("doc.table.by_semicolons", "Durch Semikolons getrennt"),
     ("doc.table.by_paragraphs", "Durch Absätze getrennt"),
+    ("doc.insert.header_footer", "Kopf- und Fußzeile"),
+    ("doc.insert.references", "Referenzen"),
     ("doc.insert.edit_header", "Kopfzeile bearbeiten"),
     ("doc.insert.edit_footer", "Fußzeile bearbeiten"),
     (

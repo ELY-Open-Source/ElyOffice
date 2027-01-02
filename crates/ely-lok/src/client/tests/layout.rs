@@ -795,7 +795,7 @@ fn a_table_style_is_listed_and_applied_in_one_step() {
     assert!(!saved(&dir, &mut worker, &doc, "undone.fodt").contains(blue));
 }
 
-/// Nor does a new row, which puts the style on again.
+/// A new row puts the style on again.
 #[test]
 fn a_table_style_leaves_what_the_cells_say() {
     use super::jumps::text;
