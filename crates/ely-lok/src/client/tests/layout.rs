@@ -795,6 +795,51 @@ fn a_table_style_is_listed_and_applied_in_one_step() {
     assert!(!saved(&dir, &mut worker, &doc, "undone.fodt").contains(blue));
 }
 
+/// Nor does a new row, which puts the style on again.
+#[test]
+fn a_table_style_leaves_what_the_cells_say() {
+    use super::jumps::text;
+    const SAID: [&str; 8] = [
+        "$18",
+        "12%",
+        "007",
+        "3/4",
+        "12:30",
+        "2027-01-02",
+        "1,234.50",
+        "TRUE",
+    ];
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let lines = SAID.map(|said| format!("<text:p>kept;{said}</text:p>"));
+    let (dir, mut worker, doc) = open(&text(&lines.concat()));
+    let json = worker.values(&doc, ".uno:StyleApply").expect("styles");
+    let listed = crate::commands::styles(&json, "32").expect("table styles");
+    let mut lost = Vec::new();
+    let mut look = |worker: &mut Worker, step: &str| {
+        pause(worker, &doc);
+        let flat = saved(&dir, worker, &doc, "now.fodt");
+        let gone = SAID
+            .iter()
+            .filter(|said| !flat.contains(&format!(">{said}<")));
+        lost.extend(gone.map(|said| format!("{step}: {said}")));
+    };
+    run(&mut worker, &doc, "edit.select_all", &[]);
+    run(&mut worker, &doc, "table.from_text", &[";", "true"]);
+    look(&mut worker, "made");
+    for name in &listed {
+        run(&mut worker, &doc, "format.style", &[name, "TableStyles"]);
+        look(&mut worker, name);
+        run(&mut worker, &doc, "table.row_below", &[]);
+        look(&mut worker, &format!("{name}, a row more"));
+        run(&mut worker, &doc, "edit.undo", &[]);
+        run(&mut worker, &doc, "edit.undo", &[]);
+    }
+    assert!(lost.is_empty(), "{} lost: {lost:#?}", lost.len());
+}
+
 /// GitHub #290: text and tables convert, split and fit.
 #[test]
 fn a_table_converts_fits_and_splits_in_one_step_each() {

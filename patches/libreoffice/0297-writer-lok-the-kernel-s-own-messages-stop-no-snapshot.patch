@@ -7,7 +7,8 @@ kernel's queue, those it posts itself included. So a snapshot nobody waited
 behind stopped too, again and again, until the minute after which it no
 longer gives way (Ely R31.105). The idle layout only tries again; for it
 nothing changes. While a snapshot runs only the client is asked, as at the
-snapshot's other checks. Linux and macOS ask only the client already.
+snapshot's other checks. Elsewhere it did not show: headless Linux looks at
+no queue, macOS only at the application's events (0007).
 
 --- a/sw/source/core/layout/layact.cxx
 +++ b/sw/source/core/layout/layact.cxx

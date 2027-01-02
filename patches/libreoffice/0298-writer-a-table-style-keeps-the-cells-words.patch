@@ -1,0 +1,39 @@
+Writer: a table style changes how cells look, not what they say
+
+A table style carries a number format, "General" in most of those built in.
+Given to a cell, it has the cell's text read as a number and written again:
+"12%" became 0.12, "007" became 7, "3/4" and "2027-01-02" became day counts
+(Ely R31.119). The same came back at each later step that puts the style on
+again, such as a new row or a split. Word's table styles hold no number
+format. Now none reaches a cell from a style, when one is picked, when a
+table is made with one, and when it grows; a cell keeps the format it has.
+
+--- a/sw/source/core/docnode/ndtbl.cxx
++++ b/sw/source/core/docnode/ndtbl.cxx
+@@ -176,7 +176,7 @@
+             pAutoFormat->UpdateToSet( nId, false, false,
+                                     const_cast<SfxItemSet&>(static_cast<SfxItemSet const &>(pNewTableBoxFormat->GetAttrSet())),
+                                     SwTableAutoFormatUpdateFlags::Box,
+-                                    rDoc.GetNumberFormatter() );
++                                    nullptr ); // Ely: a style never rewrites words.
+         else
+             ::lcl_SetDfltBoxAttr( *pNewTableBoxFormat, nId );
+ 
+@@ -210,7 +210,7 @@
+         rAutoFormat.UpdateToSet( nId, nRows==1, nCols==1,
+                                 const_cast<SfxItemSet&>(static_cast<SfxItemSet const &>(pBoxFormat->GetAttrSet())),
+                                 SwTableAutoFormatUpdateFlags::Box,
+-                                rDoc.GetNumberFormatter( ) );
++                                nullptr ); // Ely: a style never rewrites words.
+         if( USHRT_MAX != nCols )
+             pBoxFormat->SetFormatAttr( SwFormatFrameSize( SwFrameSize::Variable,
+                                             USHRT_MAX / nCols, 0 ));
+@@ -3925,7 +3925,7 @@
+             const bool bSingleRowTable = pSetPara->bSingleRowTable;
+             const bool bSingleColTable = pSetPara->nEndBox == 0;
+             pSetPara->rTableFormat.UpdateToSet(nPos, bSingleRowTable, bSingleColTable, aCharSet, SwTableAutoFormatUpdateFlags::Char, nullptr);
+-            pSetPara->rTableFormat.UpdateToSet(nPos, bSingleRowTable, bSingleColTable, aBoxSet, SwTableAutoFormatUpdateFlags::Box, rDoc.GetNumberFormatter());
++            pSetPara->rTableFormat.UpdateToSet(nPos, bSingleRowTable, bSingleColTable, aBoxSet, SwTableAutoFormatUpdateFlags::Box, nullptr); // Ely: a style never rewrites words.
+ 
+             if (aCharSet.Count())
+             {
