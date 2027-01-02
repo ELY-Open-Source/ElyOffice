@@ -52,7 +52,7 @@ CASES = {
     "no other commit's push": [run(push, jobs(), head="c" * 40)],
     "no hand run without a push": [run(hand, jobs())],
     "no hand run over ours failing": [run(push, jobs(n2="failure")), run(hand, jobs())],
-    "no hand run over ours failing, then cancelled": [run(push, jobs(n2="failure") + [{"name": ALL[2], "run_attempt": 2, "conclusion": "cancelled"}]), run(hand, jobs())],
+    "no hand run over ours failing, then cancelled": [run(push, jobs(n2="failure") + [{"name": ALL[2], "run_attempt": 2, "conclusion": "cancelled"}], ended="cancelled"), run(hand, jobs())],
     "no hand run over ours timing out": [run(push, jobs(n1="timed_out")), run(hand, jobs())],
     "no hand run against itself": [run(push, jobs(n0="cancelled"), after=sha), run(hand, jobs(), after=sha)],
     "no hand run against another base": [waits, run(hand, jobs(), after="d" * 40)],
