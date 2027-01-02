@@ -190,4 +190,20 @@ for system in macos linux; do
   grep -q "$system 0.1.17 has no bench record of its own and uses 2026-11-12-$box.md (0.1.16)" "$work/base.out" || fail "$system: the stand-in is not said: $(cat "$work/base.out")"
   ! base 0.1.19 "$system" || fail "$system: a version outside the decision took an earlier record"
 done
-echo "release-gate: notes hold only New and Fixes; the record counts unreviewed fixes; a short gap and a slowdown each want a reason, the gap line matching the notes' day and absent after a week; first opens after install are required, none after a reboot; a record timed while paging is refused; the user's 0.1.17 exceptions hold and go no further"
+
+# The user, 2027-01-02: macOS alone ships 0.1.24 unmeasured.
+dir=$work/unmeasured box=Box-Mac
+mkdir -p "$dir"
+record 2026-12-11 0.1.21 100 6 ''
+! base 0.1.24 macos || fail "macOS 0.1.24 took a record older than 0.1.22's"
+record 2026-12-18 0.1.22 100 6 ''
+base 0.1.24 macos || fail "macOS 0.1.24 refused with 0.1.22's record: $(cat "$work/base.err")"
+grep -q "macos 0.1.24 has no bench record of its own" "$work/base.out" || fail "the stand-in is not said: $(cat "$work/base.out")"
+! base 0.1.25 macos || fail "the decision went on to 0.1.25"
+for system in linux windows; do
+  box=Box-Linux
+  [ "$system" = linux ] || box=Box-Windows
+  record 2026-12-19 0.1.22 100 6 ''
+  ! base 0.1.24 "$system" || fail "$system 0.1.24 passed unmeasured"
+done
+echo "release-gate: notes hold only New and Fixes; the record counts unreviewed fixes; a short gap and a slowdown each want a reason, the gap line matching the notes' day and absent after a week; first opens after install are required, none after a reboot; a record timed while paging is refused; the user's 0.1.17 and 0.1.24 exceptions hold and go no further"
