@@ -26,6 +26,17 @@ pub struct Running {
 #[derive(Clone)]
 pub struct Stop(Arc<Mutex<Child>>);
 
+/// What came of asking a run to stop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Asked {
+    #[default]
+    No,
+    /// All were told; its failure is then expected.
+    Told,
+    /// Some may run on; no later stop vouches for them.
+    Unsure,
+}
+
 impl Git {
     /// Its own session: SSH finds no terminal.
     pub fn start(&self, dir: &Path, args: &[&str]) -> io::Result<Running> {
@@ -149,20 +160,40 @@ impl Running {
 }
 
 impl Stop {
-    /// Asks Git and its helpers to stop; Git cleans up.
-    pub fn now(&self) -> io::Result<()> {
+    /// Asks Git and its helpers to stop; false: none left.
+    pub fn now(&self) -> io::Result<bool> {
         let mut child = self.0.lock().expect("the run lock");
-        // An ended Git's number may be another's now.
         if let Some(status) = child.try_wait()? {
             log::info!("tree: git {} had ended, {status}", child.id());
-            return Ok(());
+            // Its number may be another's now; Windows keeps it.
+            if cfg!(unix) {
+                return Ok(false);
+            }
         }
         log::info!("tree: git {} asked to stop", child.id());
         terminate(&child)
     }
 
+    /// Asks again unless all were told, and notes the outcome.
+    pub fn ask(&self, asked: &mut Asked) {
+        if *asked == Asked::Told {
+            return;
+        }
+        match self.now() {
+            Ok(true) if *asked == Asked::No => *asked = Asked::Told,
+            Ok(_) => {}
+            Err(error) => {
+                log::error!(
+                    "tree: git did not all stop: {}",
+                    ely_ipc::Worded::logged(&error)
+                );
+                *asked = Asked::Unsure;
+            }
+        }
+    }
+
     /// A stop over any child, for tests.
-    #[cfg(all(test, unix))]
+    #[cfg(test)]
     pub fn over(child: Child) -> Stop {
         Stop(Arc::new(Mutex::new(child)))
     }
@@ -170,17 +201,17 @@ impl Stop {
 
 /// Its own session: the group is Git and its helpers.
 #[cfg(unix)]
-fn terminate(child: &Child) -> io::Result<()> {
+fn terminate(child: &Child) -> io::Result<bool> {
     let pid = libc::pid_t::try_from(child.id()).map_err(io::Error::other)?;
     match unsafe { libc::kill(-pid, libc::SIGTERM) } {
-        0 => Ok(()),
+        0 => Ok(true),
         _ => Err(io::Error::last_os_error()),
     }
 }
 
 /// Ctrl+C to Git and its helpers, as Git for Windows.
 #[cfg(windows)]
-fn terminate(child: &Child) -> io::Result<()> {
+fn terminate(child: &Child) -> io::Result<bool> {
     // Git's own handle: its time reads even after exit.
     win::stop(child.id(), win::born(child)?)
 }

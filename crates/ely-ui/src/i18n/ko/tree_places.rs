@@ -21,6 +21,19 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("tree.net.stop", "멈추기"),
     ("tree.net.stopped", "멈춤"),
     (
+        "tree.net.stopped_push",
+        "푸시를 멈췄습니다. 원격 저장소가 이미 업데이트되었을 수 있습니다",
+    ),
+    (
+        "tree.net.stopped_lock",
+        "멈췄습니다. Git이 잠금 파일 {path}을(를) 남겼습니다. 다른 Git이 이 저장소를 쓰지 않는 것을 확인한 뒤 직접 지울 수 있습니다.",
+    ),
+    (
+        "tree.stop.unsure",
+        "일부 Git 프로세스가 멈추지 않아 아직 실행 중일 수 있습니다",
+    ),
+    ("tree.stop.again", "다시 멈추기"),
+    (
         "tree.push.detached",
         "HEAD가 브랜치에 있지 않아 푸시할 것이 없습니다",
     ),
@@ -160,7 +173,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("tree.locked.title", "다른 Git이 작업 중입니다"),
     (
         "tree.locked.message",
-        "잠금 파일이 있습니다. 다른 Git이 끝나기를 기다린 뒤 다시 시도하십시오. Ely는 잠금 파일을 절대 지우지 않습니다.",
+        "잠금 파일이 있습니다. 다른 Git이 끝나기를 기다린 뒤 다시 시도하십시오. 이 저장소를 쓰는 Git이 없다면 직접 지우고 다시 시도할 수 있습니다. Ely는 잠금 파일을 절대 지우지 않습니다.",
     ),
     ("tree.locked.retry", "다시 시도"),
     ("tree.tool.terminal", "터미널에서 열기"),

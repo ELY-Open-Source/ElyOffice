@@ -52,8 +52,6 @@ pub(super) const VI: &[(&str, &str)] = &[
     ),
     ("tree.error.write", "Git thất bại: {error}"),
     ("tree.error.clone", "Nhân bản thất bại: {error}"),
-    ("tree.error.stop", "Không dừng được việc nhân bản: {error}"),
-    ("tree.error.stop_remote", "Git không dừng: {error}"),
     ("tree.error.panel", "Bảng chọn thư mục bị lỗi: {error}"),
     ("tree.space.exact", "Chính xác"),
     ("tree.space.changes", "Bỏ qua thay đổi khoảng trắng"),

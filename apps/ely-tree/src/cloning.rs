@@ -11,7 +11,8 @@ use gpui::{AppContext as _, Context, SharedString, Window};
 
 use crate::{
     asks::Ask,
-    running::Stop,
+    leaving::Gone,
+    running::{Asked, Stop},
     tree::{Tree, text},
 };
 
@@ -20,8 +21,8 @@ pub struct Cloning {
     pub into: PathBuf,
     pub said: SharedString,
     pub stop: Stop,
-    /// Asked to stop; its failure is then expected.
-    pub stopping: bool,
+    pub asked: Asked,
+    pub gone: Gone,
 }
 
 /// A URL's last part, less `.git`.
@@ -77,11 +78,13 @@ impl Tree {
             Ok(running) => running,
             Err(error) => return self.failed("tree.error.clone", &error, cx),
         };
+        let (here, gone) = crate::leaving::gone();
         self.cloning = Some(Cloning {
             into,
             said: SharedString::default(),
             stop: running.stop(),
-            stopping: false,
+            asked: Asked::No,
+            gone,
         });
         let (said, mut lines) = mpsc::unbounded();
         let (done, result) = oneshot::channel();
@@ -91,6 +94,7 @@ impl Tree {
                 let _ = said.unbounded_send(SharedString::from(line.to_string()));
             });
             let _ = done.send(followed);
+            drop(here);
         });
         cx.spawn(async move |this, cx| {
             while let Some(line) = lines.next().await {
@@ -121,7 +125,7 @@ impl Tree {
         cx.notify();
         match ended {
             Ok(()) => self.open_path(cloning.into, cx),
-            Err(_) if cloning.stopping => {
+            Err(_) if cloning.asked == Asked::Told => {
                 let words = text(cx, "tree.clone.stopped", &[]);
                 self.toast(words, Severity::Info, cx);
             }
@@ -135,10 +139,8 @@ impl Tree {
             return;
         };
         // Only a stop asked for turns failure quiet.
-        match cloning.stop.now() {
-            Ok(()) => cloning.stopping = true,
-            Err(error) => self.failed("tree.error.stop", &error, cx),
-        }
+        cloning.stop.ask(&mut cloning.asked);
+        crate::leaving::wait_for(cloning.asked, &cloning.gone, cx);
         cx.notify();
     }
 }

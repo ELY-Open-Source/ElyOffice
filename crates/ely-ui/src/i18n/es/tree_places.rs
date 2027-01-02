@@ -21,6 +21,19 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("tree.net.stop", "Detener"),
     ("tree.net.stopped", "Detenido"),
     (
+        "tree.net.stopped_push",
+        "Envío detenido; el remoto puede haberse actualizado",
+    ),
+    (
+        "tree.net.stopped_lock",
+        "Detenido; Git dejó el archivo de bloqueo {path}. Elimínelo manualmente tras comprobar que ningún otro Git usa este repositorio.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Algunos procesos de Git no se detuvieron y pueden seguir ejecutándose",
+    ),
+    ("tree.stop.again", "Detener de nuevo"),
+    (
         "tree.push.detached",
         "HEAD no está en ninguna rama; no hay nada que empujar",
     ),
@@ -166,7 +179,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("tree.locked.title", "Otro Git está trabajando"),
     (
         "tree.locked.message",
-        "Hay un archivo de bloqueo. Espere a que el otro Git termine y vuelva a intentarlo. Ely nunca elimina archivos de bloqueo.",
+        "Hay un archivo de bloqueo. Espere a que el otro Git termine y vuelva a intentarlo. Si ningún Git está usando este repositorio, puede eliminarlo usted mismo y volver a intentarlo. Ely nunca elimina archivos de bloqueo.",
     ),
     ("tree.locked.retry", "Reintentar"),
     ("tree.tool.terminal", "Abrir en Terminal"),

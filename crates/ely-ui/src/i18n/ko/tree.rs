@@ -49,8 +49,6 @@ pub(super) const KO: &[(&str, &str)] = &[
     ),
     ("tree.error.write", "Git 실패: {error}"),
     ("tree.error.clone", "복제하지 못했습니다: {error}"),
-    ("tree.error.stop", "복제가 멈추지 않았습니다: {error}"),
-    ("tree.error.stop_remote", "Git이 멈추지 않았습니다: {error}"),
     ("tree.error.panel", "폴더 창이 실패했습니다: {error}"),
     ("tree.space.exact", "그대로"),
     ("tree.space.changes", "공백 변경 무시"),

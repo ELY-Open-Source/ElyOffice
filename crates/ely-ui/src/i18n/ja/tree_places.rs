@@ -24,6 +24,19 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("tree.net.stop", "停止"),
     ("tree.net.stopped", "停止しました"),
     (
+        "tree.net.stopped_push",
+        "プッシュを停止しました。リモートはすでに更新されている場合があります",
+    ),
+    (
+        "tree.net.stopped_lock",
+        "停止しました。Git がロックファイル {path} を残しました。他の Git がこのリポジトリを使っていないことを確認してから削除できます。",
+    ),
+    (
+        "tree.stop.unsure",
+        "一部の Git プロセスが停止せず、まだ実行中の可能性があります",
+    ),
+    ("tree.stop.again", "再度停止"),
+    (
         "tree.push.detached",
         "HEAD がブランチ上にないため、プッシュするものはありません",
     ),
@@ -181,7 +194,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("tree.locked.title", "別の Git が作業中です"),
     (
         "tree.locked.message",
-        "ロックファイルがあります。別の Git が終わるのを待ってから再試行してください。Ely がロックファイルを削除することはありません。",
+        "ロックファイルがあります。別の Git が終わるのを待ってから再試行してください。このリポジトリを使っている Git がなければ、自分で削除して再試行できます。Ely がロックファイルを削除することはありません。",
     ),
     ("tree.locked.retry", "再試行"),
     ("tree.tool.terminal", "ターミナルで開く"),

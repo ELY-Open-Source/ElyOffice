@@ -21,6 +21,19 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("tree.net.stop", "Anhalten"),
     ("tree.net.stopped", "Angehalten"),
     (
+        "tree.net.stopped_push",
+        "Versand angehalten; das Remote wurde möglicherweise aktualisiert",
+    ),
+    (
+        "tree.net.stopped_lock",
+        "Angehalten; Git hat die Sperrdatei {path} hinterlassen. Löschen Sie sie selbst, sobald kein anderes Git dieses Repository nutzt.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Einige Git-Prozesse hielten nicht an und laufen möglicherweise weiter",
+    ),
+    ("tree.stop.again", "Erneut anhalten"),
+    (
         "tree.push.detached",
         "HEAD ist auf keinem Branch; nichts zu versenden",
     ),
@@ -181,7 +194,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("tree.locked.title", "Ein anderes Git arbeitet gerade"),
     (
         "tree.locked.message",
-        "Eine Sperrdatei ist vorhanden. Warten Sie, bis das andere Git fertig ist, und versuchen Sie es dann erneut. Ely löscht nie Sperrdateien.",
+        "Eine Sperrdatei ist vorhanden. Warten Sie, bis das andere Git fertig ist, und versuchen Sie es dann erneut. Wenn kein Git dieses Repository nutzt, können Sie sie selbst löschen und es erneut versuchen. Ely löscht nie Sperrdateien.",
     ),
     ("tree.locked.retry", "Erneut versuchen"),
     ("tree.tool.terminal", "Im Terminal öffnen"),

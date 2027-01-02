@@ -21,6 +21,19 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("tree.net.stop", "Dừng"),
     ("tree.net.stopped", "Đã dừng"),
     (
+        "tree.net.stopped_push",
+        "Đã dừng đẩy lên; kho từ xa có thể đã được cập nhật",
+    ),
+    (
+        "tree.net.stopped_lock",
+        "Đã dừng; Git để lại tệp khóa {path}. Có thể tự xóa tệp này sau khi chắc chắn không còn Git nào dùng kho này.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Một số tiến trình Git chưa dừng và có thể vẫn đang chạy",
+    ),
+    ("tree.stop.again", "Thử dừng lại"),
+    (
         "tree.push.detached",
         "HEAD không nằm trên nhánh nào; không có gì để đẩy lên",
     ),
@@ -157,7 +170,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("tree.locked.title", "Một Git khác đang làm việc"),
     (
         "tree.locked.message",
-        "Đang có một tệp khóa. Hãy đợi Git kia xong rồi thử lại. Ely không bao giờ xóa tệp khóa.",
+        "Đang có một tệp khóa. Hãy đợi Git kia xong rồi thử lại. Nếu không có Git nào đang dùng kho này, bạn có thể tự xóa tệp khóa rồi thử lại. Ely không bao giờ xóa tệp khóa.",
     ),
     ("tree.locked.retry", "Thử lại"),
     ("tree.tool.terminal", "Mở trong Terminal"),

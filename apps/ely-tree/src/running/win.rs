@@ -80,8 +80,8 @@ struct Hunt {
     held: Vec<OwnedHandle>,
 }
 
-/// Stops Git, born at `born`; an error: one may remain.
-pub fn stop(root: u32, born: u64) -> io::Result<()> {
+/// Stops Git, born at `born`: whether any took it.
+pub fn stop(root: u32, born: u64) -> io::Result<bool> {
     let mut hunt = Hunt::new(root, born)?;
     let (_, told) = hunt.look()?;
     std::thread::spawn(move || hunt.finish());
@@ -100,7 +100,7 @@ impl Hunt {
     }
 
     /// Tells those not met before; whether any were.
-    fn look(&mut self) -> io::Result<(bool, io::Result<()>)> {
+    fn look(&mut self) -> io::Result<(bool, io::Result<bool>)> {
         let (found, unread) = tree(&self.known)?;
         for pid in unread {
             if self.met.insert(pid) {
@@ -124,8 +124,8 @@ impl Hunt {
         Ok((!new.is_empty(), self.tell(new)))
     }
 
-    /// Ctrl+C to each; an error: one was not told.
-    fn tell(&mut self, all: Vec<Found>) -> io::Result<()> {
+    /// Ctrl+C to each; an error: one did not take it.
+    fn tell(&mut self, all: Vec<Found>) -> io::Result<bool> {
         let (root, mut asked, mut left) = (self.root, 0, None);
         for Found {
             pid,
@@ -169,7 +169,7 @@ impl Hunt {
         if asked > 0 {
             log::info!("tree: git {root}: {asked} took ctrl-c");
         }
-        left.map_or(Ok(()), Err)
+        left.map_or(Ok(asked > 0), Err)
     }
 
     /// Whether a later look met anyone.
@@ -398,7 +398,7 @@ mod tests {
     }
 
     /// As `stop`, once it looked.
-    fn ask(all: Vec<super::Found>) -> std::io::Result<()> {
+    fn ask(all: Vec<super::Found>) -> std::io::Result<bool> {
         let mut hunt = super::Hunt::new(all[0].pid, all[0].born).expect("a hunt");
         let told = hunt.tell(all);
         std::thread::spawn(move || hunt.finish());

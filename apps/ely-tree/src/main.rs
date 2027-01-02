@@ -17,6 +17,7 @@ mod diff;
 mod git;
 mod hist;
 mod hist_pane;
+mod leaving;
 mod look;
 mod look_pane;
 mod menu;

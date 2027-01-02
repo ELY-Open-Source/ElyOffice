@@ -52,8 +52,6 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     ("tree.error.write", "Git falló: {error}"),
     ("tree.error.clone", "La clonación falló: {error}"),
-    ("tree.error.stop", "La clonación no se detuvo: {error}"),
-    ("tree.error.stop_remote", "Git no se detuvo: {error}"),
     ("tree.error.panel", "El panel de carpetas falló: {error}"),
     ("tree.space.exact", "Exacto"),
     ("tree.space.changes", "Ignorar cambios de espacios"),

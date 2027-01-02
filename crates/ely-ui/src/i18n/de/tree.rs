@@ -62,14 +62,6 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("tree.error.write", "Git ist fehlgeschlagen: {error}"),
     ("tree.error.clone", "Das Klonen ist fehlgeschlagen: {error}"),
     (
-        "tree.error.stop",
-        "Das Klonen wurde nicht angehalten: {error}",
-    ),
-    (
-        "tree.error.stop_remote",
-        "Git wurde nicht angehalten: {error}",
-    ),
-    (
         "tree.error.panel",
         "Die Ordnerauswahl ist fehlgeschlagen: {error}",
     ),

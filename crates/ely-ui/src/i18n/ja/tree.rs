@@ -52,11 +52,6 @@ pub(super) const JA: &[(&str, &str)] = &[
     ),
     ("tree.error.write", "Git が失敗しました: {error}"),
     ("tree.error.clone", "クローンに失敗しました: {error}"),
-    ("tree.error.stop", "クローンを停止できませんでした: {error}"),
-    (
-        "tree.error.stop_remote",
-        "Git を停止できませんでした: {error}",
-    ),
     (
         "tree.error.panel",
         "フォルダーパネルでエラーが発生しました: {error}",

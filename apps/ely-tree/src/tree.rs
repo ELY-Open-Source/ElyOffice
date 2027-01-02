@@ -145,12 +145,7 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         opening.update(cx, |tree, cx| tree.open_path(path, cx));
         Ok(())
     });
-    // A clone is not left running behind a closed window.
-    let closing = tree.clone();
-    ely_gpui_component::shell::guard_close(window, cx, move |_, cx| {
-        closing.update(cx, |tree, cx| tree.stop_all(cx));
-        true
-    });
+    crate::leaving::guard(&tree, window, cx);
     root
 }
 

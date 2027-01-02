@@ -21,6 +21,19 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("tree.net.stop", "Stop"),
     ("tree.net.stopped", "Stopped"),
     (
+        "tree.net.stopped_push",
+        "Push stopped; the remote may already be updated",
+    ),
+    (
+        "tree.net.stopped_lock",
+        "Stopped; Git left lock file {path}. Delete it yourself once no other Git is using this repository.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Some Git processes did not stop and may still be running",
+    ),
+    ("tree.stop.again", "Stop Again"),
+    (
         "tree.push.detached",
         "HEAD is not on a branch; nothing to push",
     ),
@@ -148,7 +161,7 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("tree.locked.title", "Another Git is at work"),
     (
         "tree.locked.message",
-        "A lock file is in place. Wait for the other Git to finish, then retry. Ely never deletes lock files.",
+        "A lock file is in place. Wait for the other Git to finish, then retry. If no Git is using this repository, you can delete it yourself and retry. Ely never deletes lock files.",
     ),
     ("tree.locked.retry", "Retry"),
     ("tree.tool.terminal", "Open in Terminal"),
@@ -181,6 +194,13 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("tree.net.running.submodule", "正在更新子模块…"),
     ("tree.net.stop", "停止"),
     ("tree.net.stopped", "已停止"),
+    ("tree.net.stopped_push", "推送已停止，远端可能已经更新"),
+    (
+        "tree.net.stopped_lock",
+        "已停止，Git 留下了锁文件 {path}。确认没有别的 Git 在用这个仓库后，可以自行删除。",
+    ),
+    ("tree.stop.unsure", "部分 Git 进程未停下，可能仍在运行"),
+    ("tree.stop.again", "再次停止"),
     ("tree.push.detached", "HEAD 不在分支上，没有可推送的"),
     ("tree.push.no_remote", "此仓库没有远程，请先添加"),
     ("tree.push.where", "把 {branch} 推送到哪个远程？"),
@@ -291,7 +311,7 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("tree.locked.title", "另一个 Git 正在工作"),
     (
         "tree.locked.message",
-        "锁文件存在。等另一个 Git 结束后重试。Ely 从不删除锁文件。",
+        "锁文件存在。等另一个 Git 结束后重试；如果没有 Git 在用这个仓库，可以自行删除再重试。Ely 从不删除锁文件。",
     ),
     ("tree.locked.retry", "重试"),
     ("tree.tool.terminal", "在终端中打开"),
