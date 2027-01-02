@@ -75,8 +75,8 @@ impl Tree {
     }
 
     pub(crate) fn start_clone(&mut self, url: String, into: PathBuf, cx: &mut Context<Self>) {
-        if self.leaving.is_some() {
-            return log::info!("tree: leaving; no clone starts");
+        if !self.starts(true) {
+            return;
         }
         // Another may have begun while the folder was picked.
         if self.clones(cx) {
@@ -106,7 +106,10 @@ impl Tree {
                 self.open_path(cloning.into, cx);
             }
             Shown::Stopped(words, severity) => self.toast_unlogged(words, severity, cx),
-            Shown::Failed { error, .. } => self.failed("tree.error.clone", &error, cx),
+            Shown::Failed { error, .. } => {
+                self.stays();
+                self.failed("tree.error.clone", &error, cx);
+            }
         }
     }
 

@@ -73,6 +73,11 @@ pub enum Write {
 }
 
 impl Write {
+    /// Whether it talks to a remote, and can be stopped.
+    pub fn remote(&self) -> bool {
+        matches!(self, Write::Remote(_))
+    }
+
     /// Git's arguments; `born` is false before the first commit.
     pub fn args(&self, born: bool) -> Vec<String> {
         // Unstaging a rename restores its old path too.
@@ -361,10 +366,6 @@ impl Tree {
 
     /// Queues `write` behind the repository's other writes.
     pub fn write(&mut self, id: u64, write: Write, cx: &mut Context<Self>) {
-        let remote = matches!(write, Write::Remote(_));
-        if remote && self.leaving.is_some() {
-            return log::info!("tree: leaving; no remote command starts");
-        }
         let Some(opened) = self.opened_mut(id) else {
             return;
         };
@@ -380,6 +381,15 @@ impl Tree {
             return;
         };
         let Some(write) = opened.writes.pop_front() else {
+            return;
+        };
+        if !self.starts(write.remote()) {
+            if let Some(opened) = self.opened_mut(id) {
+                opened.writes.clear();
+            }
+            return;
+        }
+        let Some(opened) = self.opened_mut(id) else {
             return;
         };
         opened.writing = true;
@@ -426,6 +436,7 @@ impl Tree {
         if done.is_err() {
             // Later writes counted on this one.
             opened.writes.clear();
+            self.stays();
         }
         match (write, done) {
             // A held lock waits for a retry; Ely deletes none.
@@ -467,6 +478,7 @@ impl Tree {
         }
         self.read(id, cx);
         self.next_write(id, cx);
+        self.go_on(cx);
     }
 }
 

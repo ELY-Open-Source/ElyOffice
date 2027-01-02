@@ -92,6 +92,10 @@ impl Tree {
         };
         let (done, conflict) = match shown(net.verb(), net.run.asked(), ended, cx) {
             Shown::Done(unsure) => {
+                if net.run.asked() {
+                    // A stop was asked: what waited behind it goes too.
+                    opened.writes.clear();
+                }
                 if let Some(words) = unsure {
                     self.toast(words, Severity::Warning, cx);
                 }

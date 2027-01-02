@@ -4,7 +4,7 @@ use std::{
     io::{self, Read as _},
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
-    process::{Child, ChildStdout, Command, ExitStatus, Stdio},
+    process::{Child, Command, ExitStatus, Stdio},
     sync::{
         Arc, Condvar, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -31,7 +31,7 @@ mod win;
 /// Git running; progress comes line by line.
 pub struct Running {
     verb: String,
-    stdout: Option<ChildStdout>,
+    stdout: Option<Box<dyn io::Read + Send>>,
     stderr: Option<Box<dyn io::Read + Send>>,
     run: Arc<Run>,
 }
@@ -171,7 +171,7 @@ impl Running {
         log::info!("tree: git {verb} started, {}", child.id());
         Ok(Running {
             verb,
-            stdout: child.stdout.take(),
+            stdout: child.stdout.take().map(|pipe| Box::new(pipe) as _),
             stderr: child.stderr.take().map(|pipe| Box::new(pipe) as _),
             run: Arc::new(Run {
                 child: Mutex::new(child),
@@ -255,12 +255,12 @@ impl Running {
     pub fn follow(mut self, seen: impl FnMut(&str)) -> io::Result<String> {
         let read = self.read(seen);
         if let Err(error) = &read {
-            // Unheard, it is stopped; its end is still waited for.
-            log::error!("tree: git's output unread: {error}");
-            held(&self.run.halt).doubt();
-            self.stop().ask();
+            self.stop().unheard(error);
         }
-        let status = self.run.reap()?;
+        let status = self
+            .run
+            .reap()
+            .inspect_err(|error| self.stop().unheard(error))?;
         let (out, said) = read?;
         let verb = &self.verb;
         if !status.success() {
@@ -290,9 +290,12 @@ impl Running {
             .take()
             .ok_or_else(|| io::Error::other("no progress"))?;
         // Reading apart keeps either pipe from filling.
+        let stop = self.stop();
         let out = std::thread::spawn(move || {
             let mut bytes = Vec::new();
-            stdout.read_to_end(&mut bytes).map(|_| bytes)
+            // Said at once: the other pipe may stay open.
+            let read = stdout.read_to_end(&mut bytes);
+            read.map(|_| bytes).inspect_err(|error| stop.unheard(error))
         });
         let (mut said, mut line, mut buffer) = (Said::default(), Vec::new(), [0u8; 4096]);
         let mut flush = |line: &mut Vec<u8>, said: &mut Said, byte: u8| {
@@ -507,6 +510,13 @@ impl Stop {
         told
     }
 
+    /// Git unheard is stopped; its end is still waited for.
+    fn unheard(&self, error: &io::Error) {
+        log::error!("tree: git's output or end unread: {error}");
+        held(&self.0.halt).doubt();
+        self.ask();
+    }
+
     /// The run's end, after any watch; how its stop ended.
     pub fn settled(&self) -> Asked {
         let run = &self.0;
@@ -608,16 +618,20 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_run_that_cannot_be_read_is_stopped_before_it_ends() {
+    /// Ends at once though Git waits, its input held open.
+    fn unread(breaks: fn(&mut Running)) {
         let (mut running, input) = waiting();
-        running.stderr = Some(Box::new(Broken));
+        breaks(&mut running);
         let stop = running.stop();
         let (here, gone) = oneshot::channel();
+        let (said, news) = std::sync::mpsc::channel();
         let heard = running.report(|_| super::Left::default(), here);
-        let mut news = futures::executor::block_on_stream(heard);
-        assert!(matches!(news.next(), Some(News::Doubt)), "a doubt first");
-        let Some(News::End(ended)) = news.next() else {
+        std::thread::spawn(move || {
+            futures::executor::block_on_stream(heard).for_each(|news| drop(said.send(news)))
+        });
+        let next = || news.recv_timeout(Duration::from_secs(20)).expect("in time");
+        assert!(matches!(next(), News::Doubt), "a doubt first");
+        let News::End(ended) = next() else {
             panic!("then its one end");
         };
         assert!(stop.0.read.load(Ordering::SeqCst), "it was reaped");
@@ -626,6 +640,12 @@ mod tests {
         assert_eq!(ended.stop, Asked::Unsure);
         assert!(futures::executor::block_on(gone).is_err(), "and is gone");
         drop(input);
+    }
+
+    #[test]
+    fn a_run_that_cannot_be_read_is_stopped_before_it_ends() {
+        unread(|running| running.stderr = Some(Box::new(Broken)));
+        unread(|running| running.stdout = Some(Box::new(Broken)));
     }
 
     #[test]

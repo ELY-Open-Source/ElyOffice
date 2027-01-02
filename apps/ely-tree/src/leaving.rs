@@ -156,10 +156,15 @@ impl Tree {
     pub fn leave(&mut self, how: Leave, cx: &mut Context<Self>) -> bool {
         // Asked again meanwhile: no more waiting here.
         let again = self.leaving.take().is_some();
+        self.released = false;
         self.stop_all(cx);
-        // What waited behind a stopped run goes with it.
-        for opened in self.repos.iter_mut().filter(|one| one.net.is_some()) {
-            opened.writes.clear();
+        for opened in &mut self.repos {
+            // What waits behind a stopped or remote command goes.
+            let kept = match opened.net {
+                Some(_) => 0,
+                None => opened.writes.iter().take_while(|one| !one.remote()).count(),
+            };
+            opened.writes.truncate(kept);
         }
         if !self.later.is_empty() {
             // Each close shows one more; none goes unseen.
@@ -167,17 +172,40 @@ impl Tree {
             cx.notify();
             return false;
         }
-        if again {
-            return true;
-        }
         if self.warn(cx) {
             return false;
         }
-        let ended = self.runs().iter().all(|(_, run)| run.warned);
-        if !ended {
+        self.released = again || !self.busy();
+        if !self.released {
             self.leaving = Some(how);
         }
-        ended
+        self.released
+    }
+
+    /// Whether anything is waited for, a shown doubt aside.
+    fn busy(&self) -> bool {
+        let cloning = self.cloning.iter().any(|one| !one.run.warned);
+        cloning
+            || self.repos.iter().any(|one| match &one.net {
+                Some(net) => !net.run.warned,
+                None => one.writing || !one.writes.is_empty(),
+            })
+    }
+
+    /// Whether a command may start: none once the window goes.
+    pub(crate) fn starts(&self, remote: bool) -> bool {
+        let starts = !self.released && !(remote && self.leaving.is_some());
+        if !starts {
+            log::info!("tree: leaving; no new command starts");
+        }
+        starts
+    }
+
+    /// News while leaving keeps the window: it is asked again.
+    pub(crate) fn stays(&mut self) {
+        if self.leaving.take().is_some() {
+            log::info!("tree: the window stays to show what went wrong");
+        }
     }
 
     /// Shows one doubt not shown before, if there is one.
@@ -199,13 +227,13 @@ impl Tree {
     pub(crate) fn go_on(&mut self, cx: &mut Context<Self>) {
         let Some(how) = self.leaving else { return };
         if self.warn(cx) {
-            self.leaving = None;
-            return;
+            return self.stays();
         }
-        if !self.runs().iter().all(|(_, run)| run.warned) {
+        if self.busy() {
             return;
         }
         self.leaving = None;
+        self.released = true;
         // Later: this runs inside an update of the window's view.
         cx.defer(move |cx| match how {
             Leave::Quit => ely_ui::draining::quit(cx),

@@ -84,6 +84,8 @@ pub struct Tree {
     pub cloning: Option<crate::cloning::Cloning>,
     /// The window goes, or the app, once Git stopped.
     pub leaving: Option<crate::leaving::Leave>,
+    /// It was let go; nothing starts any more.
+    pub released: bool,
     pub ask: Option<crate::asks::Ask>,
     /// Failures whose dialog waits, each with its repository.
     pub later: VecDeque<(u64, crate::asks::Ask)>,
@@ -204,6 +206,7 @@ impl Tree {
             recent_file,
             cloning: None,
             leaving: None,
+            released: false,
             ask: None,
             later: VecDeque::new(),
             focus: cx.focus_handle(),
