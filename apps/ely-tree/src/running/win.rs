@@ -12,7 +12,7 @@ use windows_sys::{
     Win32::{
         Foundation::{
             ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, FILETIME, INVALID_HANDLE_VALUE,
-            WAIT_OBJECT_0,
+            STILL_ACTIVE, WAIT_OBJECT_0,
         },
         System::{
             Console::SetConsoleCtrlHandler,
@@ -22,8 +22,8 @@ use windows_sys::{
             },
             LibraryLoader::{GetModuleHandleW, GetProcAddress},
             Threading::{
-                CreateRemoteThread, GetCurrentProcess, GetProcessTimes, IsWow64Process,
-                OpenProcess, PROCESS_CREATE_THREAD, PROCESS_QUERY_INFORMATION,
+                CreateRemoteThread, GetCurrentProcess, GetExitCodeProcess, GetProcessTimes,
+                IsWow64Process, OpenProcess, PROCESS_CREATE_THREAD, PROCESS_QUERY_INFORMATION,
                 PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
                 PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE, TerminateProcess,
                 WaitForSingleObject,
@@ -58,33 +58,70 @@ pub fn hear() -> io::Result<()> {
     .map_err(io::Error::other)
 }
 
-/// Ctrl+C to Git, born at `born`, and its helpers.
+/// One of Git's processes; `host` marks a console host.
+struct Held {
+    pid: u32,
+    process: io::Result<OwnedHandle>,
+    host: bool,
+}
+
+/// Stops Git, born at `born`; an error: one may remain.
 pub fn stop(root: u32, born: u64) -> io::Result<()> {
+    // All are opened first: an exit frees its number.
+    let all = tree(root, born)?
+        .into_iter()
+        .map(|(pid, host)| Held {
+            pid,
+            process: open(pid),
+            host,
+        })
+        .collect();
+    ask(root, all)
+}
+
+/// Ctrl+C to each, then an end to those still there.
+fn ask(root: u32, all: Vec<Held>) -> io::Result<()> {
     let routine = ctrl_routine()?;
-    let mut held = Vec::new();
-    for (pid, host) in tree(root, born)? {
-        let process = match open(pid) {
+    let (mut held, mut asked, mut left) = (Vec::new(), 0, None);
+    for Held { pid, process, host } in all {
+        let process = match process {
             Ok(process) => process,
             Err(error) if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) => {
                 log::info!("tree: git {root}'s {pid} had ended");
                 continue;
             }
-            Err(error) => return Err(error),
+            Err(error) => {
+                log::error!("tree: git {root}'s {pid} cannot be stopped: {error}");
+                left = left.or(Some(error));
+                continue;
+            }
         };
-        // An exited Git takes no Ctrl+C; its helpers still do.
-        if unsafe { WaitForSingleObject(process.as_raw_handle(), 0) } == WAIT_OBJECT_0 {
-            log::info!("tree: git {root}'s {pid} had ended");
-            continue;
-        }
         // Its console host is no Git.
         if !host {
-            interrupt(&process, routine)?;
+            match interrupt(&process, routine) {
+                Ok(()) => asked += 1,
+                // An exiting Git takes no Ctrl+C; its helpers still do.
+                Err(error) if ending(&process) => {
+                    log::info!("tree: git {root}'s {pid} was ending: {error}");
+                }
+                Err(error) => {
+                    log::error!("tree: git {root}'s {pid} took no ctrl-c: {error}");
+                    left = left.or(Some(error));
+                }
+            }
         }
         held.push(process);
     }
-    log::info!("tree: ctrl-c to git {root}, {} processes", held.len());
+    log::info!("tree: git {root}: {asked} took ctrl-c, {} held", held.len());
     std::thread::spawn(move || end_after_grace(root, held));
-    Ok(())
+    left.map_or(Ok(()), Err)
+}
+
+/// An exit code is set before the process is gone.
+fn ending(process: &OwnedHandle) -> bool {
+    let mut code = 0;
+    let read = checked(unsafe { GetExitCodeProcess(process.as_raw_handle(), &mut code) });
+    read.is_ok() && code != STILL_ACTIVE as u32
 }
 
 /// Git's exit can hang behind a blocked read.
@@ -259,6 +296,87 @@ mod tests {
         std::fs::write(marker, "").expect("marks");
         // Outlives the test, which kills this process.
         std::thread::sleep(Duration::from_secs(60));
+    }
+
+    /// A process of ours that waits until it is ended.
+    fn waiting() -> std::process::Child {
+        waiting_as("ping".as_ref())
+    }
+
+    fn waiting_as(ping: &std::path::Path) -> std::process::Child {
+        super::hear().expect("as Git is started");
+        std::process::Command::new(ping)
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("ping starts")
+    }
+
+    /// `child`, held as `stop` holds Git's processes.
+    fn held(
+        child: &std::process::Child,
+        process: std::io::Result<super::OwnedHandle>,
+    ) -> super::Held {
+        super::Held {
+            pid: child.id(),
+            process,
+            host: false,
+        }
+    }
+
+    /// Long before the ten seconds: by Ctrl+C.
+    fn ends_by_ctrl_c(child: &mut std::process::Child, since: Instant) {
+        let status = child.wait().expect("it ends");
+        let took = since.elapsed();
+        assert!(!status.success(), "{status}");
+        assert!(took < Duration::from_secs(8), "{took:?}");
+    }
+
+    #[test]
+    fn one_that_ends_before_its_ctrl_c_spares_no_other() {
+        let (mut first, mut second) = (waiting(), waiting());
+        let all = [&first, &second].map(|child| held(child, super::open(child.id())));
+        // Between the look and the Ctrl+C, as a helper may.
+        first.kill().expect("ends");
+        first.wait().expect("ended");
+        let since = Instant::now();
+        super::ask(0, all.into()).expect("an ended process is no failure");
+        ends_by_ctrl_c(&mut second, since);
+    }
+
+    #[test]
+    fn one_that_cannot_be_opened_is_told_and_spares_no_other() {
+        let (mut first, mut shut, mut last) = (waiting(), waiting(), waiting());
+        let refused = std::io::Error::from_raw_os_error(5);
+        let all = vec![
+            held(&first, super::open(first.id())),
+            held(&shut, Err(refused)),
+            held(&last, super::open(last.id())),
+        ];
+        let since = Instant::now();
+        let error = super::ask(0, all).expect_err("one was not stopped");
+        assert_eq!(error.raw_os_error(), Some(5));
+        ends_by_ctrl_c(&mut first, since);
+        ends_by_ctrl_c(&mut last, since);
+        assert!(shut.try_wait().expect("reads").is_none(), "untouched");
+        shut.kill().expect("ends");
+        shut.wait().expect("ended");
+    }
+
+    #[test]
+    fn one_that_takes_no_ctrl_c_is_told_and_ended_after_the_grace() {
+        // A 32-bit process takes no thread of ours.
+        let windows = std::env::var_os("SystemRoot").expect("Windows");
+        let ping = std::path::Path::new(&windows).join("SysWOW64/ping.exe");
+        let (mut deaf, mut other) = (waiting_as(&ping), waiting());
+        let all = [&deaf, &other].map(|child| held(child, super::open(child.id())));
+        let since = Instant::now();
+        let error = super::ask(0, all.into()).expect_err("one took no ctrl-c");
+        assert!(error.to_string().contains("architecture"), "{error}");
+        ends_by_ctrl_c(&mut other, since);
+        deaf.wait().expect("ended");
+        let took = since.elapsed().as_secs();
+        assert!((10..15).contains(&took), "{took} s");
     }
 
     #[test]
