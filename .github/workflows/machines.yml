@@ -45,7 +45,8 @@ jobs:
           tools=$RUNNER_TEMP/tools
           rm -rf "$tools"
           mkdir -p "$tools/cargo" "$tools/npm"
-          cp -r "$HOME/.cargo/bin" "$tools/cargo/"
+          # With cargo's own list: what is there already is not installed again.
+          cp -r "$HOME/.cargo/bin" "$HOME"/.cargo/.crates* "$tools/cargo/"
           cp -r "$HOME/.rustup" "$tools/rustup"
           node=$(dirname "$(dirname "$(command -v node)")")
           podman run --rm --userns=keep-id --shm-size 1g -v "$tools:$tools" -v "$node:$node:ro" -v "$PWD:$PWD" -w "$PWD" \
