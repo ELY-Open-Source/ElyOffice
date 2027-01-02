@@ -198,12 +198,23 @@ record 2026-12-11 0.1.21 100 6 ''
 ! base 0.1.24 macos || fail "macOS 0.1.24 took a record older than 0.1.22's"
 record 2026-12-18 0.1.22 100 6 ''
 base 0.1.24 macos || fail "macOS 0.1.24 refused with 0.1.22's record: $(cat "$work/base.err")"
-grep -q "macos 0.1.24 has no bench record of its own" "$work/base.out" || fail "the stand-in is not said: $(cat "$work/base.out")"
-! base 0.1.25 macos || fail "the decision went on to 0.1.25"
-for system in linux windows; do
-  box=Box-Linux
-  [ "$system" = linux ] || box=Box-Windows
-  record 2026-12-19 0.1.22 100 6 ''
-  ! base 0.1.24 "$system" || fail "$system 0.1.24 passed unmeasured"
-done
+grep -qF "macos 0.1.24 has no bench record of its own and uses 2026-12-18-Box-Mac.md (0.1.22)" "$work/base.out" || fail "the stand-in is not said: $(cat "$work/base.out")"
+grep -qF "macos 0.1.24 ships with no install record" "$work/base.out" || fail "the missing first opens are not said: $(cat "$work/base.out")"
+# All others need both records: each is left out alone.
+while read -r system version box; do
+  dir=$work/unmeasured-$system-$version
+  mkdir -p "$dir"
+  record 2026-12-18 0.1.22 100 6 ''
+  first 2027-01-10 "$version" install 1000
+  ! base "$version" "$system" || fail "$system $version passed with no benchmark"
+  grep -qF "no benchmark record of $version on $system" "$work/base.err" || fail "$system $version: the missing benchmark is not named: $(cat "$work/base.err")"
+  rm "$dir/2027-01-10-$box-install.md"
+  record 2027-01-10 "$version" 100 6 ''
+  ! base "$version" "$system" || fail "$system $version passed with no first opens"
+  grep -qF "no install record of $version on $system" "$work/base.err" || fail "$system $version: the missing first opens are not named: $(cat "$work/base.err")"
+done <<'EOF'
+macos 0.1.25 Box-Mac
+linux 0.1.24 Box-Linux
+windows 0.1.24 Box-Windows
+EOF
 echo "release-gate: notes hold only New and Fixes; the record counts unreviewed fixes; a short gap and a slowdown each want a reason, the gap line matching the notes' day and absent after a week; first opens after install are required, none after a reboot; a record timed while paging is refused; the user's 0.1.17 and 0.1.24 exceptions hold and go no further"

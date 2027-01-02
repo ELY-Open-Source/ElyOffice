@@ -123,7 +123,7 @@ def check(folder, version, system):
             mine = earlier(all_records, system, EARLIER_BENCH[(system, version)])
             if mine:
                 print(f"baseline: {system} {version} has no bench record of its own and uses "
-                      f"{os.path.basename(mine[-1]['path'])} ({mine[-1]['env']['version']}), as the user decided")
+                      f"{os.path.basename(mine[-1]['path'])} ({mine[-1]['env']['version']})")
         if not mine and kind == "install" and (system, version) in NO_INSTALL:
             print(f"baseline: {system} {version} ships with no install record, as the user decided")
             continue
