@@ -125,9 +125,11 @@ impl Deck {
             &doc,
             move |worker, doc| {
                 if stairs::any(&effects) {
-                    doc.save_as(worker, &ely_lok::file_url(&copy), "odp")?;
-                    let read = stairs::read(&copy);
-                    if let Err(error) = std::fs::remove_file(&copy) {
+                    let saved = doc.save_as(worker, &ely_lok::file_url(&copy), "odp");
+                    let read = saved.and_then(|_| stairs::read(&copy));
+                    if copy.exists()
+                        && let Err(error) = std::fs::remove_file(&copy)
+                    {
                         log::warn!("show: {} stays: {error}", copy.display());
                     }
                     let own = read?.into_iter().nth(part).unwrap_or_default();

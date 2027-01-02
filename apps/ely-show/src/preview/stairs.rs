@@ -57,7 +57,14 @@ fn attr(tag: &BytesStart, key: &str) -> io::Result<Option<String>> {
 
 /// The word of the kernel's own stair with this filter.
 fn corner(filter: &BytesStart) -> io::Result<Option<&'static str>> {
-    let back = attr(filter, "smil:direction")?.as_deref() == Some("reverse");
+    if attr(filter, "smil:type")?.as_deref() != Some("waterfallWipe") {
+        return Ok(None);
+    }
+    let back = match attr(filter, "smil:direction")?.as_deref() {
+        None | Some("forward") => false,
+        Some("reverse") => true,
+        Some(_) => return Ok(None),
+    };
     let subtype = attr(filter, "smil:subtype")?;
     Ok(match (subtype.as_deref(), back) {
         (Some("horizontalLeft"), false) => Some("left-to-bottom"),
@@ -72,7 +79,9 @@ fn parse(xml: &[u8]) -> io::Result<Vec<Stairs>> {
     let mut reader = Reader::from_reader(xml);
     let (mut buf, mut slides) = (Vec::new(), Vec::<Stairs>::new());
     // How deep in a slide's main sequence; 0 is outside.
-    let (mut depth, mut in_stair) = (0usize, false);
+    let mut depth = 0usize;
+    // The depth inside the stair being read; 0 is none.
+    let mut stair = 0usize;
     loop {
         let event = reader.read_event_into(&mut buf).map_err(bad)?;
         let opens = matches!(event, Event::Start(_));
@@ -86,18 +95,24 @@ fn parse(xml: &[u8]) -> io::Result<Vec<Stairs>> {
                     depth += usize::from(opens);
                     let stairs = slides.last_mut().ok_or_else(|| bad("no slide"))?;
                     if let Some(preset) = attr(tag, "presentation:preset-id")? {
-                        in_stair = preset == PRESET;
-                        stairs.extend(in_stair.then_some(None));
+                        let own = preset == PRESET;
+                        stair = if own && opens { depth } else { 0 };
+                        stairs.extend(own.then_some(None));
                     }
-                    if in_stair && tag.name().as_ref() == b"anim:transitionFilter" {
-                        in_stair = false;
+                    if stair > 0 && tag.name().as_ref() == b"anim:transitionFilter" {
+                        stair = 0;
                         if let Some(last) = stairs.last_mut() {
                             *last = corner(tag)?;
                         }
                     }
                 }
             }
-            Event::End(_) => depth = depth.saturating_sub(1),
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                if depth < stair {
+                    stair = 0;
+                }
+            }
             Event::Eof => return Ok(slides),
             _ => {}
         }
@@ -142,8 +157,15 @@ mod tests {
             ),
             node(PRESET, &filter("horizontalLeft", BACK)),
             node(PRESET, ""),
+            // What follows a stair without one is not its own.
+            filter("horizontalLeft", ""),
             node("ooo-entrance-box", &filter("horizontalRight", "")),
             node(PRESET, &filter("sideways", "")),
+            node(PRESET, &filter("horizontalLeft", r#" smil:direction="up""#)),
+            node(
+                PRESET,
+                &filter("horizontalLeft", "").replace("waterfallWipe", "barWipe"),
+            ),
         ];
         let other = page(
             "interactive-sequence",
@@ -159,6 +181,8 @@ mod tests {
             Some("left-to-top"),
             Some("right-to-bottom"),
             Some("right-to-top"),
+            None,
+            None,
             None,
             None,
         ];
