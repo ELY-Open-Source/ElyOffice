@@ -47,7 +47,7 @@ idle_engine_gone() {
   "$2" engine stop
 }
 
-# Ends the engines app $2, now gone, left by log $1.
+# Ends the engines app $2 left, by log $1.
 lok_engines_gone() {
   # It ended before it started any.
   grep -qs 'lok: worker process' "$1" || return 0
