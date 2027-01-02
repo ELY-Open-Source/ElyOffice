@@ -191,7 +191,7 @@ for system in macos linux; do
   ! base 0.1.19 "$system" || fail "$system: a version outside the decision took an earlier record"
 done
 
-# The user, 2027-01-02: 0.1.24 ships unmeasured, no later version.
+# 0.1.24 alone ships unmeasured; docs/decisions.md says who waived what.
 while read -r system box; do
   dir=$work/unmeasured-$system
   mkdir -p "$dir"
@@ -214,4 +214,4 @@ macos Box-Mac
 linux Box-Linux
 windows Box-Windows
 EOF
-echo "release-gate: notes hold only New and Fixes; the record counts unreviewed fixes; a short gap and a slowdown each want a reason, the gap line matching the notes' day and absent after a week; first opens after install are required, none after a reboot; a record timed while paging is refused; the user's 0.1.17 and 0.1.24 exceptions hold and go no further"
+echo "release-gate: notes hold only New and Fixes; the record counts unreviewed fixes; a short gap and a slowdown each want a reason, the gap line matching the notes' day and absent after a week; first opens after install are required, none after a reboot; a record timed while paging is refused; the 0.1.17 and 0.1.24 exceptions hold and go no further"

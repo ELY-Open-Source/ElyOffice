@@ -29,7 +29,7 @@ NO_INSTALL |= {(system, "0.1.20") for system in ("linux", "macos", "windows")}
 # The user, 2026-12-26: 0.1.23 ships with no new measurements.
 EARLIER_BENCH.update({(system, "0.1.23"): "0.1.22" for system in ("linux", "macos", "windows")})
 NO_INSTALL |= {(system, "0.1.23") for system in ("linux", "macos", "windows")}
-# The user, 2027-01-02: 0.1.24 ships with no new measurements.
+# 0.1.24 alone ships unmeasured; docs/decisions.md says who waived what.
 EARLIER_BENCH.update({(system, "0.1.24"): "0.1.22" for system in ("linux", "macos", "windows")})
 NO_INSTALL |= {(system, "0.1.24") for system in ("linux", "macos", "windows")}
 # Stalls and starved timers: their count and times.
@@ -125,7 +125,7 @@ def check(folder, version, system):
                 print(f"baseline: {system} {version} has no bench record of its own and uses "
                       f"{os.path.basename(mine[-1]['path'])} ({mine[-1]['env']['version']})")
         if not mine and kind == "install" and (system, version) in NO_INSTALL:
-            print(f"baseline: {system} {version} ships with no install record, as the user decided")
+            print(f"baseline: {system} {version} ships with no install record")
             continue
         if not mine:
             return f"no {kind or 'benchmark'} record of {version} on {system} in {folder}: run {tool} there and commit it"
