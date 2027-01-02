@@ -33,12 +33,16 @@ signed
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$work/serve" >"$work/served" 2>&1 &
 server=$!
 mkdir -p "$work/home"
+# Redirected, an app logs to this file alone.
+log="$work/home/Library/Application Support/ElyOffice/ely-mark/ely.log"
 # The Installer's open, recorded; $work/refuse makes it fail.
 mkdir -p "$work/bin"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s"\n[ ! -e "%s" ] || { echo "no Installer here" >&2; exit 1; }\n' \
   "$work/opened" "$work/refuse" >"$work/bin/open"
 chmod +x "$work/bin/open"
 start() {
+  # Each start is read by itself.
+  rm -f "$log"
   PATH="$work/bin:$PATH" HOME="$work/home" ELY_LOG=info ELY_LOCALE=en ELY_NO_DIALOG=1 ELY_UPDATE_MANIFEST="http://127.0.0.1:$port/ely-mark.json" \
     ELY_UPDATE_PUBLIC_KEY=LWfbar3eMGzvVABTvGC618oPPHvgHL/Cu30umm2w1Xg= "$work/Applications/ElyMark.app/Contents/MacOS/ely-mark" >"$work/out" 2>&1 &
   pid=$!
@@ -46,9 +50,9 @@ start() {
 start
 [ "$("$work/ax-press" "$pid" none)" != untrusted ] || fail "needs Accessibility permission"
 # Off by default: nothing is asked at launch.
-for _ in $(seq 60); do grep -q "no check at launch" "$work/out" && break; sleep 0.5; done
-grep -q "no check at launch" "$work/out" || fail "the launch check ran: $(grep update "$work/out" | tail -3)"
-for _ in $(seq 60); do grep -q 'mark: shown as' "$work/out" && break; sleep 0.5; done
+for _ in $(seq 60); do grep -qs "no check at launch" "$log" && break; sleep 0.5; done
+grep -q "no check at launch" "$log" || fail "the launch check ran: $(grep update "$log" | tail -3)"
+for _ in $(seq 60); do grep -qs 'mark: shown as' "$log" && break; sleep 0.5; done
 # A new untitled page: it takes keys, autosave skips it.
 osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" -e 'delay 1' \
   -e 'tell application "System Events" to keystroke "n" using command down' -e 'delay 2' \
@@ -60,22 +64,22 @@ press() {
     [ "$("$work/ax-press" "$pid" "$1")" = pressed ] && return 0
     sleep 0.5
   done
-  fail "could not press $1: $(grep update "$work/out" | tail -3)"
+  fail "could not press $1: $(grep update "$log" | tail -3)"
 }
 # The title bar's button opens the dialog.
 dialog() {
   local opened
-  opened=$(grep -c "the dialog opens" "$work/out" || true)
+  opened=$(grep -c "the dialog opens" "$log" || true)
   press "$1"
-  for _ in $(seq 40); do [ "$(grep -c "the dialog opens" "$work/out" || true)" -gt "$opened" ] && break; sleep 0.25; done
-  [ "$(grep -c "the dialog opens" "$work/out" || true)" -gt "$opened" ] || fail "$1 opened no dialog"
+  for _ in $(seq 40); do [ "$(grep -c "the dialog opens" "$log" || true)" -gt "$opened" ] && break; sleep 0.25; done
+  [ "$(grep -c "the dialog opens" "$log" || true)" -gt "$opened" ] || fail "$1 opened no dialog"
   # Until focused, the title bar's button answers.
   local forward
   for _ in $(seq 20); do
-    forward=$(grep -c "comes forward" "$work/out" || true)
+    forward=$(grep -c "comes forward" "$log" || true)
     press "$2"
     sleep 0.25
-    [ "$(grep -c "comes forward" "$work/out" || true)" -gt "$forward" ] || return 0
+    [ "$(grep -c "comes forward" "$log" || true)" -gt "$forward" ] || return 0
   done
   fail "the dialog never took $2"
 }
@@ -84,8 +88,8 @@ offer() {
   dialog "Restart to update" "Restart to update"
 }
 press "Check for Updates…"
-for _ in $(seq 60); do grep -q "offers 9.9.9" "$work/out" && break; sleep 0.5; done
-grep -q "offers 9.9.9" "$work/out" || fail "no offer: $(grep update "$work/out" | tail -3)"
+for _ in $(seq 60); do grep -qs "offers 9.9.9" "$log" && break; sleep 0.5; done
+grep -q "offers 9.9.9" "$log" || fail "no offer: $(grep update "$log" | tail -3)"
 offer
 # Unsaved text: the question comes first; cancel installs nothing.
 press Cancel
@@ -102,7 +106,7 @@ sleep 8
 ! pgrep -f "$(basename "$work")/Applications/ElyMark.app/Contents/MacOS/ely-mark" >/dev/null || fail "a plain quit reopened the app"
 # Relaunched: check, download again, and Restart opens the Installer.
 start
-for _ in $(seq 60); do grep -q 'mark: shown as' "$work/out" && break; sleep 0.5; done
+for _ in $(seq 60); do grep -qs 'mark: shown as' "$log" && break; sleep 0.5; done
 press "Check for Updates…"
 offer
 for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
@@ -118,7 +122,7 @@ binary="$(basename "$work")/Applications/ElyMark.app/Contents/MacOS/ely-mark"
 touch "$work/refuse"
 rm -f "$work/opened"
 start
-for _ in $(seq 60); do grep -q 'mark: shown as' "$work/out" && break; sleep 0.5; done
+for _ in $(seq 60); do grep -qs 'mark: shown as' "$log" && break; sleep 0.5; done
 press "Check for Updates…"
 offer
 note="$work/home/Library/Application Support/ElyOffice/ely-mark/updates/failed.txt"

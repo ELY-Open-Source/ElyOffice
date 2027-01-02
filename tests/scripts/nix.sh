@@ -87,5 +87,5 @@ assert got["names"] == ["default", "ely-office"], got["names"]
 assert sorted(got["licenses"]) == sorted(want), (got["licenses"], want)
 EOF
 grep -qx 'Exec=ely-mark %F' "$work/out/ely-mark.desktop" || fail "the desktop entry does not run ely-mark"
-grep -q 'ElyMark window open' "$work/out/smoke.log" || fail "ElyMark did not open a window"
+grep -qx 'ready ElyMark' "$work/out/smoke.log" || fail "ElyMark did not open a window"
 echo "flake: one ely-office package, licenses match, ElyMark built and drew"

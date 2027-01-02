@@ -32,7 +32,7 @@ while IFS='|' read -r app sample page; do
   log=
   for _ in $(seq 120); do
     kill -0 "$pid" 2>/dev/null || { log="error $app exited: $(tail -n 3 "$work/$app.out")"; break; }
-    grep -q ' window open$' "$work/$app.out" && break
+    grep -qs ' window open$' "$work/data-$app/$app/ely.log" && break
     sleep 0.5
   done
   if [ -z "$log" ]; then

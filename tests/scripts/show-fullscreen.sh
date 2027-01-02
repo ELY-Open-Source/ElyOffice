@@ -5,6 +5,9 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 [ "$(uname)" = Darwin ] || { echo "SKIP: macOS only"; exit 0; }
 work=$(mktemp -d)
+# Redirected, an app logs to this file alone.
+log="$work/home/Library/Application Support/ElyOffice/ely-show/ely.log"
+. "$root/tests/scripts/lok-workers.sh"
 cleanup() {
   local status=$?
   if [ -n "${pid:-}" ]; then
@@ -12,6 +15,8 @@ cleanup() {
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
   fi
+  # Its idle engine writes into the folder as well.
+  [ ! -f "$log" ] || HOME="$work/home" idle_engine_gone "$log" "$root/target/debug/ely-show" || exit 1
   [ "$status" = 0 ] && rm -rf "$work" || echo "kept $work" >&2
   exit "$status"
 }
@@ -50,7 +55,7 @@ for w in l { if let n = w["kCGWindowName"] as? String, ["Menubar", "Dock"].conta
 before=$(bars)
 grep -qx Menubar <<<"$before" || { echo "SKIP: needs Screen Recording permission (no menu bar window seen)"; exit 0; }
 for _ in $(seq 60); do
-  grep -q "lok: tile" "$work/out" 2>/dev/null && [ -n "$(windows)" ] && break
+  grep -qs "lok: tile" "$log" && [ -n "$(windows)" ] && break
   sleep 1
 done
 osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" -e 'delay 1' \
