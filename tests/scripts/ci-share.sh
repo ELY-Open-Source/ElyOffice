@@ -19,7 +19,19 @@ mkdir -p "$share/engines/openssl/lib/pkgconfig"
 version=$(awk -F'"' '/^version = / { print $2; exit }' "$root/Cargo.toml")
 # pr.yml passed; ci-upload.sh tests the gates.
 mkdir -p "$work/bin"
-printf '#!/usr/bin/env bash\necho "{\\"total_count\\": 1}"\n' >"$work/bin/curl"
+# pr.yml passed on whichever commit is asked about.
+cat >"$work/bin/curl" <<'STUB'
+#!/usr/bin/env python3
+import json, sys
+from urllib.parse import parse_qs, urlsplit
+sha = parse_qs(urlsplit(sys.argv[-1]).query).get("head_sha", [""])[0]
+checks = ["checks", "verify (ubuntu-24.04)", "verify (windows-2025)", "verify (macos-15)"]
+print(json.dumps({
+    "total_count": 1 if sha else len(checks),
+    "workflow_runs": [{"id": 7, "event": "push", "status": "completed", "conclusion": "success", "head_branch": "main", "head_sha": sha, "display_title": ""}],
+    "jobs": [{"name": name, "run_attempt": 1, "conclusion": "success"} for name in checks],
+}))
+STUB
 chmod +x "$work/bin/curl"
 # The release check wants huacnlee/cargo; ci-upload.sh tests it.
 printf '#!/usr/bin/env bash\necho "cargo 1.101.0 (huacnlee/cargo 0.102.0-9)"\n' >"$work/bin/cargo"

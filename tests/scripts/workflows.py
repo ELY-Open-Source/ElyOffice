@@ -15,13 +15,37 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # The runners pull requests may use: GitHub's, by name.
 HOSTED = "ubuntu-24.04"
 VERIFY_HOSTS = ["ubuntu-24.04", "windows-2025", "macos-15"]
+# A push leaves Linux and Windows to our machines.
+VERIFY_MATRIX = """${{ fromJSON(github.event_name == 'push' && '["macos-15"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}"""
+OURS = "github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ELY-Open-Source/ElyOffice'"
+# Our jobs: who starts them, where, under which name.
+MACHINES = {
+    "main-linux": {"name": "${{ github.event_name != 'push' && 'main-linux-inactive' || matrix.job == 'checks' && 'checks' || 'verify (ubuntu-24.04)' }}", "if": OURS,
+                   "strategy": {"fail-fast": False, "max-parallel": 1, "matrix": {"job": ["checks", "verify"]}},
+                   "runs-on": ["self-hosted", "ely-linux-x64"]},
+    "main-windows": {"name": "${{ github.event_name == 'push' && 'verify (windows-2025)' || 'main-windows-inactive' }}", "needs": "main-linux", "if": "${{ !cancelled() && " + OURS + " }}",
+                     "runs-on": ["self-hosted", "ely-windows-x64"]},
+}
+EVENTS = {"pull_request": None, "push": {"branches": ["main"]}}
+RUN_NAME = """${{ github.event_name == 'pull_request' && github.event.pull_request.title || format('{0} after {1}', github.event_name, github.event.before || inputs.base) }}"""
+CHECKS_NAME = "${{ github.event_name == 'push' && 'hosted-checks-inactive' || 'checks' }}"
+CHECKS_IF = "github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')"
+VERIFY_IF = "github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'"
+# Each machine's one line that runs pr.yml's steps.
+STEP_CALLS = {
+    "main-linux": """ely-office-pr tini -- bash -ec 'env -u GH_TOKEN python3 tests/scripts/pr-steps.py; python3 scripts/pr-steps.py "$1"' - "${{ matrix.job }}\"""",
+    "main-windows": '"$python" scripts/pr-steps.py verify --given "OpenSSL, static, as the PDF worker links it"',
+}
+LINUX_ENV = {"GH_TOKEN": "${{ matrix.job == 'checks' && github.token || '' }}", "PANICS_BASE": "${{ matrix.job == 'checks' && github.event.before || '' }}"}
+NO_BASE = '[ -n "$PANICS_BASE" ] || unset PANICS_BASE'
+CONCURRENCY = {"group": "${{ github.event_name == 'push' && 'main' || github.run_id }}"}
 VERIFY_CALL = re.compile(r"\s*(?:xvfb-run -a )?python3? scripts/verify\.py\s*")
 ENGINE_LIST = "tests/engine-crates.txt"
 # Checks' one cargo test line, excluding the shared list.
 NO_ENGINE_TESTS = "ELY_GIT=$(command -v git) cargo test --workspace $(awk '!/^#/ && NF {print \"--exclude\", $1}' " + ENGINE_LIST + ")"
 # The release jobs; publish.yml uploads what the clouds build.
 RELEASES = {"macos", "macos-intel"}
-BASE = "${{ github.event.pull_request.base.sha || github.event.before }}"
+BASE = "${{ github.event.pull_request.base.sha || inputs.base }}"
 PANICS_CALL = 'git fetch -q --depth 1 origin "$PANICS_BASE" && python3 scripts/panics.py'
 # Each release job's one ci.sh line, whole.
 TAG = '"${{ github.ref_name }}"'
@@ -60,8 +84,50 @@ def installed(job):
     return packages
 
 
-def pr_faults(jobs, libraries):
+def machine_faults(workflow):
+    """What lets anything but main's push onto our machines."""
     faults = []
+    # YAML reads the key `on` as true.
+    events = workflow.get(True, {})
+    by_hand = (events.get("workflow_dispatch") or {}).get("inputs", {}).get("base", {})
+    if {key: events[key] for key in events if key != "workflow_dispatch"} != EVENTS or by_hand.get("required") is not True:
+        faults.append(f"pr.yml starts by {events!r}")
+    if workflow.get("run-name") != RUN_NAME:
+        faults.append("pr.yml's runs do not tell their base")
+    if workflow.get("permissions") != {"contents": "read"}:
+        faults.append("pr.yml may write")
+    if workflow.get("concurrency") != CONCURRENCY:
+        faults.append("main's runs overlap on one host")
+    for name, job in workflow["jobs"].items():
+        said, want = str(job), MACHINES.get(name)
+        if "permissions" in job or "secrets" in said:
+            faults.append(f"pr {name} has more than read access")
+        if want is None:
+            if "self-hosted" in said or "ely-" in str(job.get("runs-on")):
+                faults.append(f"pr {name} reaches our machines")
+            continue
+        if {key: job.get(key) for key in ("name", "needs", "if", "strategy", "runs-on")} != {"needs": None, "strategy": None, **want}:
+            faults.append(f"pr {name} is not as main's push needs it")
+        if any(f'-v "${shared}' in said for shared in ("HOME/.cargo", "HOME/.rustup", "RUNNER_TOOL_CACHE")):
+            faults.append(f"pr {name} opens the shared tools for writing")
+        kept = [step.get("with", {}).get("persist-credentials") for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
+        if kept != [False]:
+            faults.append(f"pr {name} leaves the token in git's settings")
+        if lines(job, " scripts/pr-steps.py") != [STEP_CALLS[name]]:
+            faults.append(f"pr {name} does not run pr.yml's own steps: {lines(job, ' scripts/pr-steps.py')!r}")
+        if name == "main-linux" and (LINUX_ENV not in [step.get("env") for step in job["steps"]] or lines(job, "unset") != [NO_BASE]):
+            faults.append(f"pr {name} gives verify a base it never fetched")
+    return faults
+
+
+def pr_faults(jobs, libraries):
+    faults = [f"pr lacks {name}" for name in MACHINES if name not in jobs]
+    jobs = {name: job for name, job in jobs.items() if name not in MACHINES}
+    checks = jobs.get("checks", {})
+    if checks.get("if") != CHECKS_IF or jobs.get("verify", {}).get("if") != VERIFY_IF:
+        faults.append("pr checks or verify may not run, or runs by hand off main")
+    if checks.get("name") != CHECKS_NAME or "name" in jobs.get("verify", {}):
+        faults.append("a skipped pr job bears a check's name")
     if sorted(jobs) != ["checks", "verify"]:
         faults.append(f"pr jobs are {sorted(jobs)}, not checks and verify")
     for name, job in jobs.items():
@@ -70,7 +136,7 @@ def pr_faults(jobs, libraries):
             faults.append(f"pr {name} lacks README's {missing} on a plain apt-get install line")
     verify = jobs.get("verify", {})
     matrix = verify.get("strategy", {}).get("matrix", {})
-    if verify.get("runs-on") != "${{ matrix.os }}" or matrix != {"os": VERIFY_HOSTS}:
+    if verify.get("runs-on") != "${{ matrix.os }}" or matrix != {"os": VERIFY_MATRIX}:
         faults.append(f"pr verify runs on {verify.get('runs-on')!r} over {matrix!r}, not GitHub's {VERIFY_HOSTS}")
     calls = lines(verify, "verify.py")
     if not calls or not all(VERIFY_CALL.fullmatch(line) for line in calls):
@@ -230,9 +296,48 @@ gate, package = ci.find("\nscripts/release-tests.sh\n"), ci.find("\ndist=$root/d
 if gate < 0 or package < 0 or gate > package:
     failed.append("ci.sh does not run scripts/release-tests.sh before packaging")
 
-pr = yaml.safe_load(read(".github", "workflows", "pr.yml"))["jobs"]
+pr_yml = yaml.safe_load(read(".github", "workflows", "pr.yml"))
+pr = pr_yml["jobs"]
 libraries = re.findall(r"\blib\S+-dev\b", re.search(r"^sudo apt install .*$", read("README.md"), re.M).group(0))
-failed += pr_faults(pr, libraries)
+failed += pr_faults(pr, libraries) + machine_faults(pr_yml)
+for how, change in {
+    "on every push": lambda w: w[True].update(push=None),
+    "on a pull request's target": lambda w: w[True].update(pull_request_target=None),
+    "by hand without a base": lambda w: w[True].update(workflow_dispatch=None),
+    "with write access": lambda w: w.update(permissions={"contents": "write"}),
+    "with runs side by side": lambda w: w.pop("concurrency"),
+    "with a secret": lambda w: w["jobs"]["main-linux"]["steps"].append({"run": "echo ${{ secrets.KEY }}"}),
+    "with a third job on our machines": lambda w: w["jobs"].update(more={"runs-on": ["self-hosted"], "steps": []}),
+    "with verify on our label": lambda w: w["jobs"]["verify"].update({"runs-on": "ely-windows-x64"}),
+    "with the token kept": lambda w: w["jobs"]["main-windows"]["steps"][0].pop("with"),
+    "with Windows beside Linux": lambda w: w["jobs"]["main-windows"].pop("needs"),
+    "with only the steps' own test": lambda w: w["jobs"]["main-windows"]["steps"][-2].update(run='"$python" tests/scripts/pr-steps.py'),
+    "with verify given a base": lambda w: [step["env"].update(PANICS_BASE="${{ github.event.before }}") for step in w["jobs"]["main-linux"]["steps"] if "env" in step],
+    "with an empty base kept": lambda w: [step.update(run=step["run"].replace(NO_BASE, "true")) for step in w["jobs"]["main-linux"]["steps"] if "unset" in step.get("run", "")],
+    "with runs that hide their base": lambda w: w.pop("run-name"),
+    "with a skipped job under a check's name": lambda w: w["jobs"]["main-windows"].update(name="verify (windows-2025)"),
+    "with other commands": lambda w: w["jobs"]["main-windows"].update(steps=w["jobs"]["main-windows"]["steps"][:1]),
+}.items():
+    bad = copy.deepcopy(pr_yml)
+    change(bad)
+    if not machine_faults(bad):
+        failed.append(f"pr.yml {how} passes")
+for name in MACHINES:
+    for condition in (None, "always()", "github.ref == 'refs/heads/main'", "github.event_name == 'push'",
+                      OURS.replace("== 'push'", "!= 'x'"), OURS + " || github.event_name == 'pull_request'"):
+        bad = copy.deepcopy(pr_yml)
+        bad["jobs"][name]["if"] = condition
+        if not machine_faults(bad):
+            failed.append(f"pr {name} if {condition!r} passes")
+bad = copy.deepcopy(pr)
+del bad["checks"]["name"]
+if not pr_faults(bad, libraries):
+    failed.append("a skipped checks beside ours passes")
+for name, condition in (("checks", "github.event_name != 'push'"), ("verify", None), ("checks", None), ("checks", "false"), ("verify", "github.event_name == 'push'")):
+    bad = copy.deepcopy(pr)
+    bad[name]["if"] = condition
+    if not pr_faults(bad, libraries):
+        failed.append(f"pr {name} if {condition!r} passes")
 
 # Each must be caught: our labels, expressions, groups, comments.
 name = "checks"
@@ -241,7 +346,7 @@ for runner in ["ely-windows", ["self-hosted"], "${{ matrix.os }}", {"group": "ou
     bad[name]["runs-on"] = runner
     if not pr_faults(bad, libraries):
         failed.append(f"runs-on {runner!r} passes")
-for key, value in [("os", VERIFY_HOSTS + ["self-hosted"]), ("os", ["ely-windows", "macos-15"]), ("os", VERIFY_HOSTS[:2]),
+for key, value in [("os", VERIFY_HOSTS), ("os", VERIFY_HOSTS + ["self-hosted"]), ("os", ["ely-windows", "macos-15"]), ("os", VERIFY_HOSTS[:2]),
                    ("include", [{"os": "ely-windows"}]), ("exclude", [{"os": "macos-15"}])]:
     bad = copy.deepcopy(pr)
     bad["verify"]["strategy"]["matrix"][key] = value
@@ -328,5 +433,6 @@ if failed:
     sys.exit("FAIL: " + "; ".join(failed))
 print(f"PASS: {len(jobs)} release jobs stand alone behind the test gate, macOS under bash 5, all on our own machines; "
       "publish runs by hand on the signing Mac; "
+      "main's push alone reaches our machines, Linux then Windows; "
       f"pr checks stays on {HOSTED}, installs README's libraries and counts panics against the base; "
       f"pr verify runs scripts/verify.py on {', '.join(VERIFY_HOSTS)}")

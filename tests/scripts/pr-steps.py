@@ -33,7 +33,8 @@ def ends(what, call):
 with open(os.path.join(ROOT, ".github", "workflows", "pr.yml"), encoding="utf-8") as text:
     jobs = yaml.safe_load(text)["jobs"]
 ENV = {"RUNNER_OS": "Linux", "PANICS_BASE": "b"}
-for name, job in jobs.items():
+for name in ("checks", "verify"):
+    job = jobs[name]
     for system in ("Linux", "Windows"):
         left = {title: why for title, _, why in steps.planned(job, system, [])}
         runs = [step.get("name") or step["run"] for step in job["steps"] if "run" in step and step.get("if") in (None, f"runner.os == '{system}'")]
@@ -57,19 +58,6 @@ told = {"run": '[ "$T" = made-up ]', "env": {"T": "${{ github.token }}"}}
 check("the step that names the token lacks it", steps.ran(told, None, env, token) == 0)
 check("another step sees the token", steps.ran({"run": '[ -z "${GH_TOKEN+set}" ] && ! env | grep -q made-up'}, None, env, token) == 0)
 
-with open(os.path.join(ROOT, ".github", "workflows", "machines.yml"), encoding="utf-8") as text:
-    machines = yaml.safe_load(text)
-# YAML reads the key `on` as true.
-check("machines.yml starts by more than hand", machines[True] == {"workflow_dispatch": None})
-check("machines.yml may write", machines["permissions"] == {"contents": "read"})
-MAIN = {"linux": "github.ref == 'refs/heads/main'", "windows": "${{ !cancelled() && github.ref == 'refs/heads/main' }}"}
-check("both machines run at once", machines["jobs"]["windows"].get("needs") == "linux" and machines["jobs"]["linux"]["strategy"]["max-parallel"] == 1)
-for name, job in machines["jobs"].items():
-    check(f"machines {name} runs what main does not hold", job.get("if") == MAIN[name])
-    check(f"machines {name} opens the shared tools for writing", not any(f'-v "${shared}' in str(job) for shared in ("HOME/.cargo", "HOME/.rustup", "RUNNER_TOOL_CACHE")))
-    check(f"machines {name} names a secret", "secrets." not in str(job))
-    kept = [step["with"].get("persist-credentials") for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
-    check(f"machines {name} leaves the token in git's settings", kept == [False])
 if failed:
     sys.exit("FAIL: " + "; ".join(failed))
-print("PASS: pr-steps.py runs every command of pr.yml and stops at what it cannot judge; machines.yml starts by hand, from main, with no secret")
+print("PASS: pr-steps.py runs every command of pr.yml and stops at what it cannot judge")

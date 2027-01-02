@@ -32,7 +32,14 @@ cat >"$work/bin/curl" <<'EOF'
 url=${!#}
 case "$* " in *" -X DELETE "*) method=DELETE ;; *" -d "*) method=POST ;; *) method=GET ;; esac
 case $method:$url in
-  GET:*/actions/workflows/pr.yml/runs\?head_sha=*\&status=success) echo "{\"total_count\": ${PR_PASSED:-1}}" ;;
+  GET:*/actions/workflows/pr.yml/runs\?head_sha=*)
+    sha=${url##*head_sha=}
+    printf '{"total_count": 1, "workflow_runs": [{"id": 7, "event": "push", "status": "completed", "conclusion": "success", "head_branch": "main", "head_sha": "%s", "display_title": "push"}]}\n' "${sha%%&*}" ;;
+  GET:*/actions/runs/7/jobs\?*)
+    [ "${PR_PASSED:-1}" = 1 ] && end=success || end=failure
+    printf '{"total_count": 4, "jobs": ['
+    for name in checks "verify (ubuntu-24.04)" "verify (windows-2025)"; do printf '{"name": "%s", "run_attempt": 1, "conclusion": "success"}, ' "$name"; done
+    printf '{"name": "verify (macos-15)", "run_attempt": 1, "conclusion": "%s"}]}\n' "$end" ;;
   GET:*/commits/refs/tags/*) if [ -e "$STATE.moved" ]; then echo '{"sha": "moved"}'; else echo "{\"sha\": \"$TAG_AT\"}"; fi ;;
   # As GitHub does, no draft is read by its tag.
   GET:*/releases/tags/*) exit 22 ;;

@@ -1,20 +1,34 @@
-# Rules, engine-free tests and verify, on GitHub's machines only.
+# Rules, engine-free tests and verify; pull requests stay on GitHub's machines.
 name: pr
+# pr-passed.sh reads the base from here.
+run-name: ${{ github.event_name == 'pull_request' && github.event.pull_request.title || format('{0} after {1}', github.event_name, github.event.before || inputs.base) }}
 on:
   pull_request:
   push:
     branches: [main]
+  # By hand, all on GitHub's machines, when ours cannot run main's.
+  workflow_dispatch:
+    inputs:
+      base:
+        description: The commit main held before the push, in full
+        required: true
 permissions:
   contents: read
+# Main's runs one by one: both machines stand on one host.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'main' || github.run_id }}
 jobs:
   checks:
+    # Main's is main-linux; only the one that runs bears the name.
+    name: ${{ github.event_name == 'push' && 'hosted-checks-inactive' || 'checks' }}
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
       ELY_REQUIRE_ENGINES: '1'
       CARGO_TERM_COLOR: never
       # Panic counts compare with the commit before the change.
-      PANICS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      PANICS_BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
       # Linux's MuPDF links the pinned static OpenSSL.
       PKG_CONFIG_PATH: ${{ github.workspace }}/engines/openssl/lib/pkgconfig
     steps:
@@ -41,6 +55,8 @@ jobs:
         run: scripts/fetch-references.sh mupdf && scripts/build-openssl.sh && scripts/build-mupdf.sh
       - name: Project rules
         run: scripts/check.sh
+      - name: Pull requests stay off our machines
+        run: sudo apt-get install -y -q python3-yaml && python3 -c 'import yaml' && python3 tests/scripts/workflows.py && python3 tests/scripts/pr-steps.py
       - name: Commits carry no attribution lines
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,7 +73,7 @@ jobs:
       - name: Clippy, warnings fail
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Release rules
-        run: tests/scripts/ci-upload.sh && tests/scripts/release-window-rules.sh && tests/scripts/lo-configured.sh && tests/scripts/lo-source.sh && tests/scripts/cargo-fork.sh && tests/scripts/lo-resources.sh && tests/scripts/mac-ready-rules.sh && tests/scripts/release-gate.sh && tests/scripts/compatibility-rules.sh && tests/scripts/guides-rules.sh && tests/scripts/agent-text-rules.sh && tests/scripts/ci-share.sh && tests/scripts/release-tests-env.sh && tests/scripts/share-check-rules.sh && tests/scripts/lo-series.sh && tests/scripts/fetch-fonts-rules.sh && tests/scripts/container-rules.sh && tests/scripts/no-home.sh && tests/scripts/blank-home.sh && tests/scripts/aur.sh
+        run: tests/scripts/ci-upload.sh && tests/scripts/release-window-rules.sh && tests/scripts/lo-configured.sh && tests/scripts/lo-source.sh && tests/scripts/cargo-fork.sh && tests/scripts/lo-resources.sh && tests/scripts/mac-ready-rules.sh && tests/scripts/release-gate.sh && tests/scripts/compatibility-rules.sh && tests/scripts/guides-rules.sh && tests/scripts/agent-text-rules.sh && tests/scripts/ci-share.sh && tests/scripts/release-tests-env.sh && tests/scripts/share-check-rules.sh && tests/scripts/lo-series.sh && tests/scripts/fetch-fonts-rules.sh && tests/scripts/container-rules.sh && tests/scripts/no-home.sh && tests/scripts/blank-home.sh && tests/scripts/aur.sh && tests/scripts/pr-passed-rules.sh
       - name: Perf unit tests, every test_*.py found
         run: cd tests/perf && python3 -m unittest discover -v -p 'test_*.py'
       - name: The media player compiles for Windows and macOS
@@ -78,10 +94,12 @@ jobs:
         run: ELY_GIT=$(command -v git) cargo test --workspace $(awk '!/^#/ && NF {print "--exclude", $1}' tests/engine-crates.txt)
   # verify on each system; the LOK kernel's tests run at release.
   verify:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        # Main's Linux and Windows are main-linux and main-windows.
+        os: ${{ fromJSON(github.event_name == 'push' && '["macos-15"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
     env:
@@ -137,3 +155,96 @@ jobs:
           else
             python3 scripts/verify.py
           fi
+  # A push to main: the same commands on our machines, Linux then Windows.
+  main-linux:
+    name: ${{ github.event_name != 'push' && 'main-linux-inactive' || matrix.job == 'checks' && 'checks' || 'verify (ubuntu-24.04)' }}
+    # Nothing but what main holds: these machines are ours.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ELY-Open-Source/ElyOffice'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        job: [checks, verify]
+    runs-on: [self-hosted, ely-linux-x64]
+    timeout-minutes: 420
+    env:
+      CARGO_TERM_COLOR: never
+      # Other projects share these toolchains; nothing here replaces them.
+      CARGO_FORK_AUTO_UPDATE: 0
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: pr.yml's Ubuntu
+        run: podman build -t ely-office-pr --build-arg uid="$(id -u)" -f scripts/pr.Containerfile scripts
+      - name: pr.yml's steps
+        env:
+          # The one check that asks GitHub; verify asks nothing.
+          GH_TOKEN: ${{ matrix.job == 'checks' && github.token || '' }}
+          PANICS_BASE: ${{ matrix.job == 'checks' && github.event.before || '' }}
+        run: |
+          # As on GitHub's, verify has no base; an empty one fails.
+          [ -n "$PANICS_BASE" ] || unset PANICS_BASE
+          # A copy of the tools for this job: pr.yml adds to them, and other projects share them.
+          tools=$RUNNER_TEMP/tools
+          rm -rf "$tools"
+          mkdir -p "$tools/cargo" "$tools/npm"
+          # With cargo's own list: what is there already is not installed again.
+          cp -r "$HOME/.cargo/bin" "$HOME"/.cargo/.crates* "$tools/cargo/"
+          cp -r "$HOME/.rustup" "$tools/rustup"
+          node=$(dirname "$(dirname "$(command -v node)")")
+          podman run --rm --userns=keep-id --shm-size 1g -v "$tools:$tools" -v "$node:$node:ro" -v "$PWD:$PWD" -w "$PWD" \
+            -e CARGO_HOME="$tools/cargo" -e RUSTUP_HOME="$tools/rustup" -e NPM_CONFIG_PREFIX="$tools/npm" \
+            -e GH_TOKEN -e PANICS_BASE -e GITHUB_SHA -e GITHUB_REPOSITORY -e CARGO_TERM_COLOR -e CARGO_FORK_AUTO_UPDATE -e CARGO_BUILD_JOBS \
+            -e PATH="$tools/cargo/bin:$tools/npm/bin:$node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+            ely-office-pr tini -- bash -ec 'env -u GH_TOKEN python3 tests/scripts/pr-steps.py; python3 scripts/pr-steps.py "$1"' - "${{ matrix.job }}"
+      # Its builds too: this machine keeps 100 GB free.
+      - name: The copy goes
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/tools"
+      - name: Disk left
+        if: always()
+        run: df -h "$HOME"
+  main-windows:
+    name: ${{ github.event_name == 'push' && 'verify (windows-2025)' || 'main-windows-inactive' }}
+    # After Linux, whatever it said: one host carries both.
+    needs: main-linux
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ELY-Open-Source/ElyOffice' }}
+    runs-on: [self-hosted, ely-windows-x64]
+    timeout-minutes: 420
+    env:
+      CARGO_TERM_COLOR: never
+      # Other projects share these toolchains; nothing here replaces them.
+      CARGO_FORK_AUTO_UPDATE: 0
+      CARGO_BUILD_JOBS: 3
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: OpenSSL, as machine-windows.sh built it
+        run: mkdir -p engines/vcpkg/installed && cp -r /c/ely/ElyOffice/engines/vcpkg/installed/x64-windows-static engines/vcpkg/installed/
+      - name: pr.yml's steps
+        run: |
+          python -m venv "$RUNNER_TEMP/yaml"
+          python=$RUNNER_TEMP/yaml/Scripts/python
+          "$python" -m pip install -q pyyaml==6.0.3
+          # What pr.yml sets for everyone stays in this job.
+          export NPM_CONFIG_PREFIX=$RUNNER_TEMP/npm GIT_CONFIG_GLOBAL=$RUNNER_TEMP/gitconfig
+          mkdir -p "$NPM_CONFIG_PREFIX"
+          touch "$GIT_CONFIG_GLOBAL"
+          PATH=$(cygpath -u "$NPM_CONFIG_PREFIX"):$PATH
+          "$python" tests/scripts/pr-steps.py
+          "$python" scripts/pr-steps.py verify --given "OpenSSL, static, as the PDF worker links it"
+      - name: Disk left
+        if: always()
+        run: df -h .

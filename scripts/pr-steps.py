@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs one pr.yml job's own commands here, step by step."""
+"""Runs pr.yml's checks or verify here, step by step."""
 import argparse
 import os
 import platform
@@ -17,7 +17,7 @@ GIVEN = ("actions/checkout", "actions/setup-node", "actions/cache")
 SYSTEMS = {"Linux": "Linux", "Windows": "Windows", "Darwin": "macOS"}
 SYSTEM = re.compile(r"runner\.os == '(\w+)'")
 EXPRESSION = re.compile(r"\$\{\{\s*(.+?)\s*\}\}")
-BASE = "github.event.pull_request.base.sha || github.event.before"
+BASE = "github.event.pull_request.base.sha || inputs.base"
 
 
 def filled(text, env, token=None):
