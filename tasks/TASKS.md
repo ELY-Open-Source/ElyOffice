@@ -5050,9 +5050,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：单独装的 `rustfmt`、`cargo-fmt` 与 rustup 的不同，`rustup-init` 又从不替换这两个，脚本就每次重跑都重装，还换掉较新的分支。改为能跑就留着，不能跑就报出路径停下；两种都有测试
   - 第 2 轮 PASS（2027-01-01）。可推迟：既缺程序又有坏的独立 rustfmt 时仍会先重装；测试只用 `rustfmt`，没用 `cargo-fmt`；`machine-linux.sh` 已有完成标记的机器只核 `rustc`
   - 另两库：ELY-NSH-Components T78 过审；Ely-GPUI-Components T168 第 1 轮打回一处，arm64 脚本没顾到自定义的 `CARGO_HOME`。`machine-debian.sh` 有同样的毛病，一起改：只认一个目录，`rustup` 在别处就报出来停下。两处都过审（2027-01-01）
-  - 实机（2027-01-02，`ely-windows`，真的 rustup-init 1.29.4 与钉住的 cargo，单独的目录 `C:\ely\k115`，直接取 `machine-windows.sh` 里 Rust 一段与 python3 一段来跑）：空目录、缺最后一个程序、只剩 `rustup`、`rustup` 截断，四种都补齐，rustc 1.100.1、cargo 是 50f80389；已齐时一个字节不动；`python3.exe` 没有时建，能用的不动，坏的报出路径、不代换。那台 `C:\ely\inputs` 里的 cargo.zip 还是旧的，散列不符，另下了一份
-  - 实机 Linux（2027-01-02，`ely-linux` 上空的 Ubuntu 24.04 容器，里面没有 Rust，真的 rustup 1.29.2，b38d6d965）：取 `machine-debian.sh` 里 Rust 一段来跑：空目录、缺最后一个程序、`rustup` 截断，三种都补齐，rustc 1.100.1，cargo 现编成 50f80389；别人的 `rustfmt` 能跑就留着，没有被换掉
-  - 没跑：三份脚本都没有从头到尾整跑过。`machine-linux.sh` 只认已停用的沙箱账户，没有地方可跑，只有替身测试；Windows 的内核一段由 R31.13 证，其余各段没有改过
+  - 实机（2027-01-02，只跑改过的那一段，不是整跑；真的 rustup，逐项看终态）：
+    - Windows（`ely-windows`，单独的目录，取 `machine-windows.sh` 的 Rust 与 python3 两段）：空目录、缺 `clippy-driver`、`rustup` 截断都补齐，rustc 1.100.1、cargo 50f80389；`python3.exe` 没有时建，再调用不变，坏的点名并保留。“只剩 `rustup`”那种没有造对，走的是已齐的分支，不算
+    - Linux（空的 Ubuntu 24.04 容器，取 `machine-debian.sh` 的 Rust 一段）：空目录、缺 `clippy-driver`、`rustup` 截断后，rustc、cargo、`clippy-driver` 都对，别的程序没有逐个核；别人的 `rustfmt` 留着
+    - 审查 FAIL（2027-01-02，代码仍 PASS）：夹具没有遇错即停，只能认终态；已改成单独的 `bash -euo pipefail` 跑、逐个程序核，等 `ely-windows` 编完内核补跑
+  - 没有整跑：条目说要在一台空系统上从入口跑到最终检查，现在没有这样的系统，分段不等价。已请监控任务定验收口径，没定前不勾
   - 余：实机验证等机器空，之前不勾
 - [x] R31.116 接 R32.4：旧 Mesa 的软件 Vulkan 在 X11 上让整个窗口空白，改走 OpenGL（挡 0.1.24）
   - 2027-01-01 17:2x（纽约）监控任务按用户的委托定进 0.1.24，不是用户本人的原话。理由：README 写明支持 Debian 11、Ubuntu 20.04 起的系统，碰上的人没法用；是 R31.17 走查时查出的“本节做”后续；候选没锁，整套测试没跑。冻结的截止时刻与原清单不改，这条另记
