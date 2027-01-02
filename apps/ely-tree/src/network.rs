@@ -16,9 +16,9 @@ use gpui::{AnyElement, AppContext as _, Context, IntoElement, SharedString};
 
 use crate::{
     asks::{Ask, Choice},
-    leaving::Gone,
+    leaving::Halt,
     ops, remotes,
-    running::{Asked, Stop},
+    running::Asked,
     tree::{Tree, text},
     work::Write,
 };
@@ -27,15 +27,13 @@ use crate::{
 pub struct Net {
     pub verb: String,
     pub said: SharedString,
-    pub stop: Stop,
-    pub asked: Asked,
-    pub gone: Gone,
+    pub halt: Halt,
 }
 
 impl Net {
     /// The same button, with the words it now needs.
     pub fn shown(&self, cx: &gpui::App) -> (&'static str, Severity, SharedString) {
-        match self.asked {
+        match self.halt.asked {
             Asked::Unsure => (
                 "tree.stop.again",
                 Severity::Warning,
@@ -56,14 +54,14 @@ pub fn lock_words(lock: &std::path::Path, cx: &gpui::App) -> SharedString {
 }
 
 /// How a remote run ended.
-struct Ended {
-    done: io::Result<()>,
+pub(crate) struct Ended {
+    pub done: io::Result<()>,
     /// It stopped on a conflict.
-    conflict: bool,
+    pub conflict: bool,
     /// An index lock in place after a failure.
-    lock: Option<PathBuf>,
-    /// None of a stopped Git is left.
-    settled: bool,
+    pub lock: Option<PathBuf>,
+    /// How its stop ended.
+    pub stop: Asked,
 }
 
 fn args(words: &[&str]) -> Vec<String> {
@@ -92,11 +90,10 @@ impl Tree {
         opened.net = Some(Net {
             verb: args.first().cloned().unwrap_or_default(),
             said: SharedString::default(),
-            stop: running.stop(),
-            asked: Asked::No,
-            gone,
+            halt: Halt::new(running.stop(), gone),
         });
-        let (stop, doubts) = (running.stop(), running.doubts());
+        crate::leaving::doubt(running.stop(), running.doubts(), cx);
+        let stop = running.stop();
         let (said, mut lines) = mpsc::unbounded();
         let (done, result) = oneshot::channel();
         let asked = args.clone();
@@ -109,9 +106,9 @@ impl Tree {
                 Err(error) => ops::stopped(&git, &root, &asked, &error.to_string()),
                 Ok(_) => false,
             };
-            let settled = stop.settled();
+            let stop = stop.settled();
             let _ = done.send(Ended {
-                settled,
+                stop,
                 lock: Some(lock).filter(|lock| followed.is_err() && lock.exists()),
                 done: followed.map(drop),
                 conflict,
@@ -134,43 +131,46 @@ impl Tree {
                 done: Err(io::Error::other("the run ended without a word")),
                 conflict: false,
                 lock: None,
-                settled: false,
+                stop: Asked::Unsure,
             });
             this.update(cx, |tree, cx| tree.remote_done(id, args, ended, cx))
                 .ok();
         })
         .detach();
-        crate::leaving::doubt(doubts, cx, move |tree| {
-            Some(&mut tree.opened_mut(id)?.net.as_mut()?.asked)
-        });
         cx.notify();
     }
 
-    fn remote_done(&mut self, id: u64, args: Vec<String>, ended: Ended, cx: &mut Context<Self>) {
+    pub(crate) fn remote_done(
+        &mut self,
+        id: u64,
+        args: Vec<String>,
+        ended: Ended,
+        cx: &mut Context<Self>,
+    ) {
         let Some(opened) = self.opened_mut(id) else {
-            return;
+            return self.go_on(cx);
         };
-        let net = opened.net.take();
-        let asked = net.map_or(Asked::No, |net| net.asked);
-        let done = match ended.done {
-            Err(_) if asked == Asked::Told && ended.settled => {
+        opened.net = None;
+        let (done, conflict) = match (ended.done, ended.stop) {
+            (Err(_), Asked::Told) => {
                 // Asked for; later writes counted on it.
                 opened.writes.clear();
                 self.stopped(&args, ended.lock, cx);
-                Ok(())
+                (Ok(()), false)
             }
-            // Git's own words, then what a stop may have left.
-            Err(error) if asked != Asked::No => {
-                let mut words = vec![ely_ui::i18n::error(cx, &error)];
-                if !ended.settled {
-                    words.push(text(cx, "tree.stop.unsure", &[]));
-                }
-                words.extend(ended.lock.map(|lock| lock_words(&lock, cx)));
-                Err(io::Error::other(words.join("\n\n")))
+            // Git's own words, a conflict's too, then what is unsure.
+            (Err(error), Asked::Unsure) => {
+                let said = ely_ui::i18n::error(cx, &error);
+                // A lock Git names gets its own dialog and words.
+                let lock = ended.lock.filter(|lock| !crate::work::names(&said, lock));
+                let mut words = vec![said, text(cx, "tree.stop.unsure", &[])];
+                words.extend(lock.map(|lock| lock_words(&lock, cx)));
+                (Err(io::Error::other(words.join("\n\n"))), false)
             }
-            done => done,
+            (done, _) => (done, ended.conflict),
         };
-        self.written(id, &Write::Remote(args), done, ended.conflict, cx);
+        self.written(id, &Write::Remote(args), done, conflict, cx);
+        self.go_on(cx);
     }
 
     /// Says a run stopped, and what it may have left.
@@ -193,9 +193,7 @@ impl Tree {
         let Some(net) = self.opened_mut(id).and_then(|opened| opened.net.as_mut()) else {
             return;
         };
-        // Only a stop asked for turns failure quiet.
-        net.stop.ask(&mut net.asked);
-        crate::leaving::wait_for(net.asked, &net.gone, cx);
+        net.halt.ask(cx);
         cx.notify();
     }
 
@@ -328,7 +326,7 @@ impl Tree {
         let stop = Button::new("tree-net-stop", text(cx, key, &[]))
             .size(ControlSize::Sm)
             .variant(ButtonVariant::Secondary)
-            .disabled(net.asked == Asked::Told)
+            .disabled(net.halt.asked == Asked::Told)
             .on_click(move |_, _, cx| {
                 this.update(cx, |tree, cx| tree.stop_remote(id, cx)).ok();
             });

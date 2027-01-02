@@ -303,7 +303,7 @@ fn locked(said: &str) -> bool {
 }
 
 /// Whether Git's words name `lock`, in either slash.
-fn names(said: &str, lock: &std::path::Path) -> bool {
+pub(crate) fn names(said: &str, lock: &std::path::Path) -> bool {
     let plain = |text: &str| text.replace('\\', "/");
     plain(said).contains(&format!("'{}'", plain(&lock.display().to_string())))
 }

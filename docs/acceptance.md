@@ -342,7 +342,7 @@ R20.47：R20.1 至 R20.106 逐条核对，另列暂缓的 C15（ElyAgent，用�
 | R20.93 | 过审 | `linux-apprun.sh` 留下 gvfsd-fuse，CI 也从不跑它 | `tests/scripts/linux-apprun.sh`；`tasks/reviews/R20.93-r1.md` PASS | 98938338 | — |
 | R20.94 | 进行中 | 由 AppImage 换成包后图标可能仍是旧的 | 无审查 | 7ab117bd | 0.1.17：未做，定在 0.1.17 之后落地 |
 | R20.95 | 过审 | Windows 上基准结束应用时连自己一并杀掉 | `tests/perf/test_lineage.py` 的 `test_a_refusal_from_a_process_mid_exit_passes_a_live_one_raises`；`tasks/reviews/R20.95-r3.md` PASS | c671251b | — |
-| R20.96 | 过审 | ElyTree 在 Windows 上停 Git 时按过时的父 pid 找进程树 | `a_helper_that_outlives_git_is_ended_too`、`git_gone_from_the_listing_still_judges_its_helpers`；`tasks/reviews/R20.96-r2.md` PASS | 2a9ef662 | — |
+| R20.96 | 过审 | ElyTree 在 Windows 上停 Git 时按过时的父 pid 找进程树 | `a_helper_that_outlives_git_is_ended_too`、`git_gone_from_the_listing_still_judges_its_helpers`（R32.8 换成作业对象后由 `a_process_outside_the_job_is_never_told` 接替）；`tasks/reviews/R20.96-r2.md` PASS | 2a9ef662 | — |
 | R20.97 | 未完 | bench 作废了项、却删了自己的换页记录 | `tests/perf/test_kept.py` 的 `test_engines_that_outlive_the_run_keep_samples_and_results`；`tasks/reviews/R20.97-r3.md` FAIL | d51ca1d2 | 余下三处失败路径的边缘另立 R20.100（已勾，72182873） |
 | R20.98 | 过审 | Windows 上 `child.run` 遇坏字节不失败 | `tests/perf/test_child.py` 的 `test_run_hands_subprocess_bytes_and_decodes_them_itself`、`test_a_byte_cp1252_reads_but_utf8_refuses_fails_naming_the_command`；`tasks/reviews/R20.98-r1.md` PASS | 1e093b42 | 换行的回归另立 R20.102（已勾，854082ac） |
 | R20.99 | 进行中 | 常驻引擎 lok-profile\tmp 下的目录写入时间变了，而我们的东西没碰它们 | 无审查 | 6f7f4a5f | 0.1.17：起因未查明；测试机上 5 分钟的空闲对照里空闲引擎没写 profile，未见违“空闲不做事”的证据 |

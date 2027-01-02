@@ -11,8 +11,8 @@ use gpui::{AppContext as _, Context, SharedString, Window};
 
 use crate::{
     asks::Ask,
-    leaving::Gone,
-    running::{Asked, Stop},
+    leaving::Halt,
+    running::Asked,
     tree::{Tree, text},
 };
 
@@ -20,9 +20,7 @@ use crate::{
 pub struct Cloning {
     pub into: PathBuf,
     pub said: SharedString,
-    pub stop: Stop,
-    pub asked: Asked,
-    pub gone: Gone,
+    pub halt: Halt,
 }
 
 /// A URL's last part, less `.git`.
@@ -82,11 +80,10 @@ impl Tree {
         self.cloning = Some(Cloning {
             into,
             said: SharedString::default(),
-            stop: running.stop(),
-            asked: Asked::No,
-            gone,
+            halt: Halt::new(running.stop(), gone),
         });
-        let (stop, doubts) = (running.stop(), running.doubts());
+        crate::leaving::doubt(running.stop(), running.doubts(), cx);
+        let stop = running.stop();
         let (said, mut lines) = mpsc::unbounded();
         let (done, result) = oneshot::channel();
         // Git's progress blocks a thread until the clone ends.
@@ -94,8 +91,7 @@ impl Tree {
             let followed = running.follow(|line| {
                 let _ = said.unbounded_send(SharedString::from(line.to_string()));
             });
-            let settled = stop.settled();
-            let _ = done.send((followed.map(drop), settled));
+            let _ = done.send((followed.map(drop), stop.settled()));
             drop(here);
         });
         cx.spawn(async move |this, cx| {
@@ -110,31 +106,39 @@ impl Tree {
                     return;
                 }
             }
-            let (ended, settled) = result.await.unwrap_or_else(|_| {
+            let (ended, stop) = result.await.unwrap_or_else(|_| {
                 let error = io::Error::other("the clone thread ended without a word");
-                (Err(error), false)
+                (Err(error), Asked::Unsure)
             });
-            this.update(cx, |tree, cx| tree.cloned(ended, settled, cx))
+            this.update(cx, |tree, cx| tree.cloned(ended, stop, cx))
                 .ok();
         })
         .detach();
-        crate::leaving::doubt(doubts, cx, |tree| Some(&mut tree.cloning.as_mut()?.asked));
         cx.notify();
     }
 
-    fn cloned(&mut self, ended: io::Result<()>, settled: bool, cx: &mut Context<Self>) {
+    fn cloned(&mut self, ended: io::Result<()>, stop: Asked, cx: &mut Context<Self>) {
         let Some(cloning) = self.cloning.take() else {
             return;
         };
         cx.notify();
         match ended {
             Ok(()) => self.open_path(cloning.into, cx),
-            Err(_) if cloning.asked == Asked::Told && settled => {
+            Err(_) if stop == Asked::Told => {
                 let words = text(cx, "tree.clone.stopped", &[]);
                 self.toast(words, Severity::Info, cx);
             }
+            Err(error) if stop == Asked::Unsure => {
+                let (said, unsure) = (
+                    ely_ui::i18n::error(cx, &error),
+                    text(cx, "tree.stop.unsure", &[]),
+                );
+                let both = io::Error::other(format!("{said}\n{unsure}"));
+                self.failed("tree.error.clone", &both, cx);
+            }
             Err(error) => self.failed("tree.error.clone", &error, cx),
         }
+        self.go_on(cx);
     }
 
     /// Stops the clone; Git removes what it began.
@@ -142,9 +146,7 @@ impl Tree {
         let Some(cloning) = &mut self.cloning else {
             return;
         };
-        // Only a stop asked for turns failure quiet.
-        cloning.stop.ask(&mut cloning.asked);
-        crate::leaving::wait_for(cloning.asked, &cloning.gone, cx);
+        cloning.halt.ask(cx);
         cx.notify();
     }
 }

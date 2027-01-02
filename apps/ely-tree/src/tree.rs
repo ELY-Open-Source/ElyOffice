@@ -82,6 +82,8 @@ pub struct Tree {
     recent_file: PathBuf,
     pub tools: crate::tools::Tools,
     pub cloning: Option<crate::cloning::Cloning>,
+    /// The window goes, or the app, once Git stopped.
+    pub leaving: Option<crate::leaving::Leave>,
     pub ask: Option<crate::asks::Ask>,
     pub focus: FocusHandle,
     pub root: WeakEntity<Root>,
@@ -199,6 +201,7 @@ impl Tree {
             tools: crate::tools::Tools::load(recent_file.with_file_name("tools.json")),
             recent_file,
             cloning: None,
+            leaving: None,
             ask: None,
             focus: cx.focus_handle(),
             root: WeakEntity::new_invalid(),

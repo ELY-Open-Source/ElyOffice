@@ -185,7 +185,7 @@ type Open = fn(u32) -> io::Result<OwnedHandle>;
 pub struct Hunt {
     job: Arc<Job>,
     routine: Routine,
-    open: Open,
+    pub(super) open: Open,
     /// Held open, so that no id here is another's.
     told: HashMap<u32, OwnedHandle>,
     refused: HashSet<u32>,
@@ -202,9 +202,9 @@ impl Hunt {
         })
     }
 
-    /// Ctrl+C to those not told; an error: one was not.
-    pub fn look(&mut self) -> io::Result<()> {
-        let mut left = None;
+    /// Ctrl+C to those not told; whether any took it.
+    pub fn look(&mut self) -> io::Result<bool> {
+        let (mut left, before) = (None, self.told.len());
         // All are opened first: an exit frees its number.
         let new: Vec<_> = self
             .job
@@ -214,11 +214,15 @@ impl Hunt {
             .map(|pid| (pid, (self.open)(pid)))
             .collect();
         for (pid, process) in new {
-            match process.and_then(|process| self.tell(pid, process)) {
-                Ok(()) => {}
+            let told = match process {
                 Err(error) if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) => {
                     log::info!("tree: git's {pid} had ended");
+                    continue;
                 }
+                process => process.and_then(|process| self.tell(pid, process)),
+            };
+            match told {
+                Ok(()) => {}
                 Err(error) => {
                     // Tried again at each look, logged once.
                     if self.refused.insert(pid) {
@@ -228,7 +232,7 @@ impl Hunt {
                 }
             }
         }
-        left.map_or(Ok(()), Err)
+        left.map_or(Ok(self.told.len() > before), Err)
     }
 
     fn tell(&mut self, pid: u32, process: OwnedHandle) -> io::Result<()> {
@@ -377,7 +381,10 @@ mod tests {
     };
 
     use super::{Hunt, Job};
-    use crate::tests::{committed, git, sh};
+    use crate::{
+        running::{Asked, Running},
+        tests::{committed, git, sh},
+    };
 
     /// Run by the tests below as a helper.
     #[test]
@@ -626,6 +633,10 @@ mod tests {
             .stderr(Stdio::null())
             .spawn()
             .expect("starts");
+        if let Some(marker) = std::env::var_os("ELY_GOES") {
+            wait(|| Path::new(&marker).exists());
+            std::process::exit(0);
+        }
         deaf.wait().expect("it outlives this process");
     }
 
@@ -640,18 +651,42 @@ mod tests {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let running = crate::running::Running::launch("test".into(), &mut command).expect("starts");
+        let running = Running::launch("test".into(), &mut command).expect("starts");
         let stop = running.stop();
         let reader = std::thread::spawn(move || running.follow(|_| {}));
         wait(|| marker.exists());
         let since = Instant::now();
-        assert!(stop.now().expect("all were told"));
+        assert_eq!(stop.ask(), Asked::Told);
         assert!(reader.join().expect("joins").is_err(), "it was stopped");
         let read = since.elapsed();
         assert!(read < Duration::from_secs(8), "its output ended: {read:?}");
-        assert!(stop.settled(), "its helper is gone too");
+        assert_eq!(stop.settled(), Asked::Told, "its helper is gone too");
         let took = since.elapsed().as_secs();
         assert!((10..15).contains(&took), "{took} s");
+    }
+
+    #[test]
+    fn a_stop_after_the_end_was_taken_claims_nothing() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let marker = dir.path().join("deaf");
+        let mut command = Command::new(std::env::current_exe().expect("this test"));
+        command
+            .args(["--exact", "running::win::tests::leaves_one", "--ignored"])
+            .env("ELY_DEAF", &marker)
+            .env("ELY_GOES", &marker)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let running = Running::launch("test".into(), &mut command).expect("starts");
+        let (stop, job) = (running.stop(), Arc::clone(&running.run.job));
+        running.follow(|_| {}).expect("it ends well");
+        assert_eq!(stop.settled(), Asked::No);
+        assert!(
+            !job.members().expect("reads").is_empty(),
+            "its helper runs on"
+        );
+        assert_eq!(stop.ask(), Asked::No, "its end was taken");
+        job.end().expect("ends");
     }
 
     #[test]
@@ -688,7 +723,7 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(50));
         }
-        assert!(stop.now().expect("asks"));
+        assert_eq!(stop.ask(), Asked::Told);
         let ended = result
             .recv_timeout(super::GRACE + Duration::from_secs(10))
             .expect("the run ends though the helper ignores ctrl-c");

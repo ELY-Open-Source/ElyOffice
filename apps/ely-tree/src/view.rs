@@ -161,13 +161,13 @@ impl Tree {
         if let Some(cloning) = &self.cloning {
             let this = cx.weak_entity();
             let title = text(cx, "tree.cloning", &[("name", &name(&cloning.into))]);
-            let (key, said) = match cloning.asked {
+            let (key, said) = match cloning.halt.asked {
                 Asked::Unsure => ("tree.stop.again", text(cx, "tree.stop.unsure", &[])),
                 _ => ("tree.clone.stop", cloning.said.clone()),
             };
             let state = EmptyState::new("tree-cloning", IconName::Download, title).body(said);
             let stop = Button::new("tree-clone-stop", text(cx, key, &[]))
-                .disabled(cloning.asked == Asked::Told)
+                .disabled(cloning.halt.asked == Asked::Told)
                 .on_click(move |_, _, cx| {
                     this.update(cx, |tree, cx| tree.stop_clone(cx)).ok();
                 });

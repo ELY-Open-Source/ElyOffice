@@ -5,7 +5,7 @@ use std::{
     path::Path,
     process::{Child, ChildStderr, ChildStdout, Command, ExitStatus, Stdio},
     sync::{
-        Arc, Mutex, MutexGuard,
+        Arc, Condvar, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
@@ -19,7 +19,7 @@ use crate::git::Git;
 const PAUSE: Duration = Duration::from_millis(10);
 
 /// Git gets ten seconds, then an end.
-pub const LONGEST: Duration = Duration::from_secs(13);
+pub const LONGEST: Duration = Duration::from_secs(12);
 
 #[cfg(windows)]
 mod win;
@@ -38,13 +38,56 @@ struct Run {
     child: Mutex<Child>,
     /// Its output was read whole, and it was reaped.
     read: AtomicBool,
-    asked: AtomicBool,
-    /// Taken once a stop can no longer vouch for all.
-    sure: Mutex<Option<oneshot::Sender<()>>>,
+    halt: Mutex<Halt>,
+    /// Told each time a watch ends.
+    watched: Condvar,
     #[cfg(windows)]
     job: Arc<win::Job>,
-    #[cfg(windows)]
-    hunt: Mutex<Option<std::thread::JoinHandle<()>>>,
+    #[cfg(test)]
+    act: Mutex<Act>,
+}
+
+/// Where a run's stop stands; one lock covers every step.
+struct Halt {
+    /// Some of Git took the stop.
+    told: bool,
+    /// A watch goes on; the run's end waits for it.
+    watching: bool,
+    /// The end was taken: a later stop changes nothing.
+    sealed: bool,
+    /// Taken once a stop can no longer vouch for all.
+    sure: Option<oneshot::Sender<()>>,
+}
+
+impl Halt {
+    fn shown(&self) -> Asked {
+        match (&self.sure, self.told) {
+            (None, _) => Asked::Unsure,
+            (Some(_), true) => Asked::Told,
+            (Some(_), false) => Asked::No,
+        }
+    }
+
+    fn doubt(&mut self) {
+        // Said once; a closed window no longer listens.
+        if let Some(sure) = self.sure.take() {
+            let _ = sure.send(());
+        }
+    }
+}
+
+/// How a test's stop goes.
+#[cfg(test)]
+#[derive(Default)]
+pub enum Act {
+    #[default]
+    Real,
+    /// None takes it, and it says so.
+    Refuse,
+    /// None takes it, though it says all did.
+    Swallow,
+    /// This comes between the look and the stop.
+    After(Box<dyn FnOnce() + Send>),
 }
 
 /// Stops a run from another thread.
@@ -101,12 +144,17 @@ impl Running {
             run: Arc::new(Run {
                 child: Mutex::new(child),
                 read: AtomicBool::new(false),
-                asked: AtomicBool::new(false),
-                sure: Mutex::new(Some(sure)),
+                halt: Mutex::new(Halt {
+                    told: false,
+                    watching: false,
+                    sealed: false,
+                    sure: Some(sure),
+                }),
+                watched: Condvar::new(),
                 #[cfg(windows)]
                 job: Arc::new(job),
-                #[cfg(windows)]
-                hunt: Mutex::new(None),
+                #[cfg(test)]
+                act: Mutex::default(),
             }),
             doubts: Some(doubts),
         })
@@ -223,28 +271,6 @@ impl Run {
         }
     }
 
-    fn doubt(&self) {
-        // Said once; a closed window no longer listens.
-        if let Some(sure) = held(&self.sure).take() {
-            let _ = sure.send(());
-        }
-    }
-
-    fn doubted(&self) -> bool {
-        held(&self.sure).is_none()
-    }
-
-    /// None is left to tell: its output must end too.
-    fn over(&self) -> io::Result<bool> {
-        for _ in 0..10 {
-            if self.read.load(Ordering::SeqCst) {
-                return Ok(false);
-            }
-            std::thread::sleep(PAUSE);
-        }
-        Err(io::Error::other("git ended, but its output is still held"))
-    }
-
     /// Whether any of its session is left.
     #[cfg(unix)]
     fn left(&self) -> io::Result<bool> {
@@ -263,108 +289,181 @@ impl Run {
     }
 }
 
-impl Stop {
-    /// Asks Git and its helpers to stop; false: none left.
-    fn now(&self) -> io::Result<bool> {
-        let run = &self.0;
-        if !run.left()? {
-            return run.over();
+/// A watch's end, however it comes.
+struct Watch(Arc<Run>);
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        let mut halt = held(&self.0.halt);
+        if std::thread::panicking() {
+            halt.doubt();
         }
-        run.asked.store(true, Ordering::SeqCst);
-        self.tell().map(|()| true)
+        halt.watching = false;
+        self.0.watched.notify_all();
+    }
+}
+
+impl Watch {
+    fn doubt(&self) {
+        held(&self.0.halt).doubt();
     }
 
-    /// SIGTERM to Git's session.
-    #[cfg(unix)]
-    fn tell(&self) -> io::Result<()> {
-        let mut child = held(&self.0.child);
-        // Reaped, its number may be another's: nothing is sent.
-        if child.try_wait()?.is_some() {
-            return Err(io::Error::other("git ended, but a helper runs on"));
-        }
-        log::info!("tree: git {} asked to stop", child.id());
-        signal(&child, libc::SIGTERM)
-    }
-
-    /// Ctrl+C to Git and its helpers, as Git for Windows.
-    #[cfg(windows)]
-    fn tell(&self) -> io::Result<()> {
-        let mut hunt = win::Hunt::new(Arc::clone(&self.0.job))?;
-        let told = hunt.look();
-        let mut hunting = held(&self.0.hunt);
-        // One hunt looks on; it ends what is left.
-        if hunting.as_ref().is_none_or(|hunt| hunt.is_finished()) {
-            let run = Arc::clone(&self.0);
-            *hunting = Some(std::thread::spawn(move || hunt.finish(|| run.doubt())));
-        }
-        told
-    }
-
-    /// Waits for a stopped run to be gone; false: unsure.
-    pub fn settled(&self) -> bool {
-        let run = &self.0;
-        if !run.asked.load(Ordering::SeqCst) {
-            return true;
-        }
-        #[cfg(windows)]
-        {
-            let hunt = held(&run.hunt).take();
-            if hunt.is_some_and(|hunt| hunt.join().is_err()) {
-                log::error!("tree: the stop panicked");
-                run.doubt();
-            }
-        }
-        let deadline = Instant::now() + LONGEST;
-        loop {
-            match run.left() {
-                Ok(false) => return !run.doubted(),
-                Ok(true) => {}
-                Err(error) => log::error!("tree: git's processes unread: {error}"),
-            }
-            if cfg!(windows) || Instant::now() >= deadline {
-                run.doubt();
-                return false;
+    /// Until the run is over, or time is up.
+    fn on(self, asked: Instant) {
+        while !self.0.over() {
+            if asked.elapsed() >= LONGEST {
+                log::warn!("tree: a stopped git may run on");
+                return self.doubt();
             }
             std::thread::sleep(PAUSE);
         }
     }
+}
 
-    /// Asks again unless all were told, and notes the outcome.
-    pub fn ask(&self, asked: &mut Asked) {
-        if *asked == Asked::Told {
-            return;
+impl Run {
+    /// None is left, and its output was read whole.
+    fn over(&self) -> bool {
+        match self.left() {
+            Ok(left) => !left && self.read.load(Ordering::SeqCst),
+            Err(error) => {
+                log::error!("tree: git's processes unread: {error}");
+                false
+            }
         }
-        match self.now() {
-            Ok(true) if *asked == Asked::No => *asked = Asked::Told,
-            Ok(_) => {}
+    }
+}
+
+impl Stop {
+    /// Asks what is left to stop; where that stands.
+    pub fn ask(&self) -> Asked {
+        let run = &self.0;
+        // Held throughout: the run's end cannot pass a stop by.
+        let mut halt = held(&run.halt);
+        if halt.sealed {
+            return halt.shown();
+        }
+        let asked = Instant::now();
+        // Noted first: the end waits even while this goes on.
+        let watch = !std::mem::replace(&mut halt.watching, true);
+        match self.tell(watch, asked) {
+            Ok(told) => halt.told |= told,
             Err(error) => {
                 log::error!(
                     "tree: git may not all stop: {}",
                     ely_ipc::Worded::logged(&error)
                 );
-                self.0.doubt();
-                *asked = Asked::Unsure;
+                halt.doubt();
             }
         }
+        halt.shown()
     }
 
-    /// A stop over any command, started so, for tests.
-    #[cfg(all(test, windows))]
-    pub fn over(command: &mut Command) -> Stop {
-        Running::launch("test".into(), command)
-            .expect("starts")
-            .stop()
+    /// Watches apart until the run is over.
+    fn watch(&self, asked: Instant) {
+        let run = Arc::clone(&self.0);
+        std::thread::spawn(move || Watch(run).on(asked));
     }
 
-    /// A stop over a child outside its own session.
-    #[cfg(all(test, unix))]
-    pub fn over(command: &mut Command) -> Stop {
-        Stop(Arc::new(Run {
-            child: Mutex::new(command.spawn().expect("starts")),
-            read: AtomicBool::new(false),
-            asked: AtomicBool::new(false),
-            sure: Mutex::new(None),
-        }))
+    /// SIGTERM to Git's session; whether any was there.
+    #[cfg(unix)]
+    fn tell(&self, watch: bool, asked: Instant) -> io::Result<bool> {
+        if watch {
+            self.watch(asked);
+        }
+        let run = &self.0;
+        if !run.left()? {
+            return Ok(false);
+        }
+        #[cfg(test)]
+        match std::mem::take(&mut *held(&run.act)) {
+            Act::Real => {}
+            Act::Refuse => return Err(io::Error::other("refused")),
+            Act::Swallow => return Ok(true),
+            Act::After(act) => act(),
+        }
+        let mut child = held(&run.child);
+        // Reaped, its number may be another's: nothing is sent.
+        if child.try_wait()?.is_some() {
+            drop(child);
+            return match run.left()? {
+                true => Err(io::Error::other("git ended, but a helper runs on")),
+                false => Ok(false),
+            };
+        }
+        log::info!("tree: git {} asked to stop", child.id());
+        signal(&child, libc::SIGTERM).map(|()| true)
+    }
+
+    /// Ctrl+C to Git and its helpers, as Git for Windows.
+    #[cfg(windows)]
+    fn tell(&self, watch: bool, asked: Instant) -> io::Result<bool> {
+        let run = &self.0;
+        let mut hunt = match win::Hunt::new(Arc::clone(&run.job)) {
+            Ok(hunt) => hunt,
+            Err(error) => {
+                if watch {
+                    self.watch(asked);
+                }
+                return Err(error);
+            }
+        };
+        #[cfg(test)]
+        let act = std::mem::take(&mut *held(&run.act));
+        #[cfg(test)]
+        let swallowed = matches!(act, Act::Swallow);
+        #[cfg(test)]
+        match act {
+            Act::Real => {}
+            Act::Refuse => hunt.open = |_| Err(io::Error::from_raw_os_error(5)),
+            Act::Swallow => hunt.open = |_| Err(io::Error::from_raw_os_error(87)),
+            Act::After(act) => act(),
+        }
+        let told = hunt.look();
+        // One hunt looks on; it ends what is left.
+        if watch {
+            let run = Arc::clone(run);
+            std::thread::spawn(move || {
+                let watch = Watch(run);
+                hunt.finish(|| watch.doubt());
+                watch.on(asked);
+            });
+        }
+        #[cfg(test)]
+        if swallowed {
+            return Ok(true);
+        }
+        told
+    }
+
+    /// The run's end, after any watch; how its stop ended.
+    pub fn settled(&self) -> Asked {
+        let run = &self.0;
+        let mut halt = held(&run.halt);
+        while halt.watching {
+            halt = run
+                .watched
+                .wait(halt)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        halt.sealed = true;
+        halt.shown()
+    }
+
+    /// Whether both stop one run.
+    pub fn is(&self, other: &Stop) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
+    /// How the next stop goes.
+    #[cfg(test)]
+    pub fn act(&self, act: Act) {
+        *held(&self.0.act) = act;
+    }
+
+    /// As a watch does that can vouch no longer.
+    #[cfg(test)]
+    pub fn doubt(&self) {
+        held(&self.0.halt).doubt();
     }
 }
 
@@ -401,5 +500,103 @@ mod tests {
                 "remote: POLICY_B required"
             ]
         );
+    }
+
+    use super::{Act, Asked, Running};
+    use std::{
+        process::{Command, Stdio},
+        sync::{
+            Arc, Mutex,
+            atomic::{AtomicBool, Ordering},
+        },
+        time::Duration,
+    };
+
+    /// A Git that waits for its input, which ends it.
+    fn waiting() -> (Running, std::process::ChildStdin) {
+        let mut command = Command::new(&crate::tests::git().path);
+        command
+            .args(["cat-file", "--batch"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let running = Running::launch("cat-file".into(), &mut command).expect("starts");
+        let input = super::held(&running.run.child).stdin.take();
+        (running, input.expect("its input"))
+    }
+
+    #[test]
+    fn a_run_s_end_waits_for_a_stop_under_way() {
+        let (running, input) = waiting();
+        let stop = running.stop();
+        let reader = Mutex::new(Some(std::thread::spawn(move || running.follow(|_| {}))));
+        let (input, asked) = (Mutex::new(Some(input)), Arc::new(AtomicBool::new(false)));
+        let (ender, seen) = (stop.clone(), Arc::clone(&asked));
+        let (said, heard) = std::sync::mpsc::channel();
+        // Git ends and is read between look and stop.
+        stop.act(Act::After(Box::new(move || {
+            drop(input.lock().expect("held").take());
+            let reader = reader.lock().expect("held").take().expect("a reader");
+            reader.join().expect("joins").expect("git ends well");
+            std::thread::spawn(move || {
+                let end = ender.settled();
+                said.send((end, seen.load(Ordering::SeqCst)))
+                    .expect("heard");
+            });
+            // Long enough for that end to pass a stop by.
+            std::thread::sleep(Duration::from_millis(300));
+        })));
+        assert_eq!(stop.ask(), Asked::No, "none was left to take it");
+        asked.store(true, Ordering::SeqCst);
+        let (end, after) = heard.recv_timeout(Duration::from_secs(30)).expect("ends");
+        assert_eq!(end, Asked::No);
+        assert!(after, "the end was taken only after the stop");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stop_after_the_end_was_taken_claims_nothing() {
+        let mut command = Command::new("sh");
+        command
+            .args(["-c", "sleep 40 >/dev/null 2>&1 </dev/null & exit 0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let running = Running::launch("sh".into(), &mut command).expect("starts");
+        let stop = running.stop();
+        running.follow(|_| {}).expect("it ends well");
+        assert_eq!(stop.settled(), Asked::No);
+        assert!(stop.0.left().expect("reads"), "its helper runs on");
+        assert_eq!(stop.ask(), Asked::No, "its end was taken");
+        super::signal(&super::held(&stop.0.child), libc::SIGKILL).expect("ends");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_helper_that_ignores_the_stop_raises_a_doubt_in_time() {
+        let mut command = Command::new("sh");
+        // The helper keeps the output; what reads it never ends.
+        command
+            .args([
+                "-c",
+                "(trap '' TERM; sleep 40) & trap '' TERM; echo on >&2; sleep 40",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut running = Running::launch("sh".into(), &mut command).expect("starts");
+        let (stop, doubts) = (running.stop(), running.doubts().expect("a doubt's ear"));
+        let (said, heard) = std::sync::mpsc::channel();
+        std::thread::spawn(move || running.follow(|line| drop(said.send(line.to_string()))));
+        heard
+            .recv_timeout(Duration::from_secs(30))
+            .expect("it is on");
+        let since = std::time::Instant::now();
+        assert_eq!(stop.ask(), Asked::Told);
+        futures::executor::block_on(doubts).expect("a doubt");
+        let took = since.elapsed().as_secs();
+        assert!((12..20).contains(&took), "{took} s");
+        assert_eq!(stop.ask(), Asked::Unsure, "no later stop vouches");
+        super::signal(&super::held(&stop.0.child), libc::SIGKILL).expect("ends");
     }
 }

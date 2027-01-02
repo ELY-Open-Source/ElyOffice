@@ -312,13 +312,13 @@ fn a_stopped_clone_ends_and_leaves_nothing() {
         .recv_timeout(std::time::Duration::from_secs(60))
         .expect("a line while waiting");
     assert!(first.starts_with("Cloning into"), "{first}");
-    assert!(stop.now().expect("stops"), "it was told");
+    assert_eq!(stop.ask(), crate::running::Asked::Told);
     assert!(
         followed.join().expect("joins").is_err(),
         "a stopped clone fails"
     );
     assert!(!into.exists(), "Git removed what it began");
-    assert!(!stop.now().expect("asks"), "an ended clone is not told");
+    assert_eq!(stop.settled(), crate::running::Asked::Told);
 }
 
 #[test]
