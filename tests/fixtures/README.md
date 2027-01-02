@@ -45,5 +45,6 @@
 - office/eq-cached-kinds.docx：十二个 EQ 分数域，separate 之后各是一种 Word 缓存：嵌套的 PAGE、QUOTE 域，DrawingML 文本框与形状，VML 文本框与图片，OMML，换行与制表，链接的 OLE 对象，带范围的批注，脚注与尾注引用；末段另引一个真脚注、一个真尾注；由同目录 make-packages.py 生成
 - show/video.pptx：1 秒的 clip.mp4、其淡入与点击即播放暂停的触发序列（PowerPoint 的写法），由同目录 make-media.py 生成
 - show/shadow.pptx：浅色不透明底，一个转 `rot="21390000"` 的矩形带 7.5 磅模糊、下移 3 磅、111311 色 22% 的外阴影，旁边一个无阴影的对照矩形，放映分层的阴影透明度测试用（#254），由同目录 make-shadow.py 生成
+- show/ways.pptx：t.pptx 第 1 张加八个方块，各带一个阶梯效果（`strips`，PowerPoint 的写法），进入、退出各四个方向，由同目录 make-ways.py 生成
 - epub/sample.epub：两章、目录、中文与一张缺失的图片（MuPDF 排版时警告），由同目录 make-sample.py 生成
 - mail/sample.eml：带编码主题、分组抄送、纯文本加 HTML、cid 图片与附件的邮件，LF 行尾，测试换成 CRLF

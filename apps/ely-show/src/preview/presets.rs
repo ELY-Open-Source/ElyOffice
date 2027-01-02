@@ -2,7 +2,7 @@
 
 use svgtypes::{PathParser, PathSegment};
 
-use super::timeline::{Look, Place, Run};
+use super::timeline::{Look, Place, Run, centre};
 
 /// The ease the kernel's presets mostly use.
 fn ease(p: f32) -> f32 {
@@ -50,6 +50,57 @@ fn wiped(direction: &str, p: f32, out: bool, (x, y, w, h): Place) -> Place {
     (low(l, x, w), low(t, y, h), high(r, x, w), high(b, y, h))
 }
 
+/// How large a zoom starts, and how far off.
+fn zoomed(direction: &str, seat: Place) -> (f32, (f32, f32)) {
+    let ((across, down), (_, _, w, h)) = (centre(seat), seat);
+    let middle = (0.5 - across, 0.5 - down);
+    // As the kernel sizes what comes from below the slide.
+    let vast = (7.4 - 6.0 * (w * h).clamp(0.3, 1.0)) / 0.7;
+    let below = 1.0 + vast * h / 2.0 - down;
+    match direction {
+        "out" => (4.0, (0.0, 0.0)),
+        "in-slightly" => (2.0 / 3.0, (0.0, 0.0)),
+        "out-slightly" => (4.0 / 3.0, (0.0, 0.0)),
+        "in-from-screen-center" => (0.0, middle),
+        "out-from-screen-center" => (vast, (middle.0, below)),
+        "out-to-screen-bottom" => (vast, (0.0, below)),
+        _ => (0.0, (0.0, 0.0)),
+    }
+}
+
+/// The entrance an exit's zoom is backward.
+fn unzoomed(direction: &str) -> &str {
+    match direction {
+        "in" => "out",
+        "in-slightly" => "out-slightly",
+        "out-slightly" => "in-slightly",
+        // The kernel names these two by number.
+        "544" => "in-from-screen-center",
+        "20" => "out-to-screen-bottom",
+        _ => "in",
+    }
+}
+
+/// A float at `p`: down from the upper right.
+fn floated(p: f32) -> Look {
+    let (seen, shift) = match p < 0.8 {
+        true => {
+            let slowed = 1.0 - (1.0 - p / 0.8).powi(2);
+            let (across, down) = (between(0.4, -0.05, slowed), between(-0.4, 0.1, slowed));
+            (slowed, (across, down))
+        }
+        false => {
+            let left = 1.0 - ((p - 0.8) / 0.2).powi(2);
+            (1.0, (-0.05 * left, 0.1 * left))
+        }
+    };
+    Look {
+        opacity: seen,
+        shift,
+        ..Look::SHOWN
+    }
+}
+
 /// An entrance at `p`; a path left it at `seat`.
 fn entrance(kind: &str, direction: &str, p: f32, (at, seat): (Place, Place)) -> Look {
     let p = ease(p.clamp(0.0, 1.0));
@@ -71,15 +122,17 @@ fn entrance(kind: &str, direction: &str, p: f32, (at, seat): (Place, Place)) -> 
             clip: wiped(direction, p, false, at),
             ..Look::SHOWN
         },
-        "zoom" => Look {
-            scale: (p, p),
-            ..Look::SHOWN
-        },
-        "fade-in-and-zoom" => Look {
-            scale: (p, p),
-            ..faded
-        },
-        "float" | "ascend" => Look {
+        "zoom" | "fade-in-and-zoom" => {
+            let (size, (across, down)) = zoomed(direction, seat);
+            let size = between(size, 1.0, p);
+            Look {
+                opacity: if kind == "zoom" { 1.0 } else { p },
+                scale: (size, size),
+                shift: (across * left, down * left),
+                ..Look::SHOWN
+            }
+        }
+        "ascend" => Look {
             shift: (0.0, left * 0.1),
             ..faded
         },
@@ -102,11 +155,16 @@ fn exit(kind: &str, direction: &str, p: f32, (at, seat): (Place, Place)) -> Look
                 ..Look::SHOWN
             };
         }
+        "float" => return floated(1.0 - p),
         "disappear" => "appear".to_string(),
         // Up and away, where the entrance came up.
         "ascend" => "descend".to_string(),
         "descend" => "ascend".to_string(),
         kind => kind.replace("-out", "-in"),
+    };
+    let direction = match entered.ends_with("zoom") {
+        true => unzoomed(direction),
+        false => direction,
     };
     entrance(&entered, direction, 1.0 - p, (at, seat))
 }
@@ -141,6 +199,7 @@ fn paced(kind: &str, p: f32, at: Place) -> Option<Look> {
         ..Look::SHOWN
     };
     Some(match kind {
+        "float" => floated(p),
         "expand" => Look {
             scale: (between(0.7, 1.0, p), 1.0),
             ..faded
@@ -577,6 +636,109 @@ mod tests {
                 look.visible && (look.opacity - 0.5).abs() < 1e-4,
                 "{look:?}"
             );
+        }
+    }
+
+    /// A zoom starts small or large, as its word says.
+    #[test]
+    fn a_zoom_goes_the_way_its_word_says() {
+        let (wide, high) = (AT.2, AT.3);
+        let (x, y) = (AT.0 + wide / 2.0, AT.1 + high / 2.0);
+        // The kernel's own for an object this small.
+        let vast = 8.0;
+        let below = 1.0 + vast * high / 2.0 - y;
+        for (preset, direction, size, shift) in [
+            ("ooo-entrance-zoom", "", 0.0, (0.0, 0.0)),
+            ("ooo-entrance-zoom", "in", 0.0, (0.0, 0.0)),
+            ("ooo-entrance-zoom", "out", 4.0, (0.0, 0.0)),
+            ("ooo-entrance-zoom", "in-slightly", 2.0 / 3.0, (0.0, 0.0)),
+            ("ooo-entrance-zoom", "out-slightly", 4.0 / 3.0, (0.0, 0.0)),
+            (
+                "ooo-entrance-zoom",
+                "in-from-screen-center",
+                0.0,
+                (0.5 - x, 0.5 - y),
+            ),
+            (
+                "ooo-entrance-zoom",
+                "out-from-screen-center",
+                vast,
+                (0.5 - x, below),
+            ),
+            ("ooo-entrance-fade-in-and-zoom", "in", 0.0, (0.0, 0.0)),
+            (
+                "ooo-entrance-fade-in-and-zoom",
+                "in-from-screen-center",
+                0.0,
+                (0.5 - x, 0.5 - y),
+            ),
+            ("ooo-exit-zoom", "out", 0.0, (0.0, 0.0)),
+            ("ooo-exit-zoom", "in", 4.0, (0.0, 0.0)),
+            ("ooo-exit-zoom", "out-slightly", 2.0 / 3.0, (0.0, 0.0)),
+            ("ooo-exit-zoom", "in-slightly", 4.0 / 3.0, (0.0, 0.0)),
+            ("ooo-exit-zoom", "544", 0.0, (0.5 - x, 0.5 - y)),
+            ("ooo-exit-zoom", "20", vast, (0.0, below)),
+            ("ooo-exit-fade-out-and-zoom", "out", 0.0, (0.0, 0.0)),
+            ("ooo-exit-fade-out-and-zoom", "544", 0.0, (0.5 - x, 0.5 - y)),
+        ] {
+            let zoom = Effect {
+                hash: "7".into(),
+                direction: direction.into(),
+                ..effect(preset, "with", 1.0, 0.0)
+            };
+            let entering = preset.contains("entrance");
+            let runs = schedule(&[zoom]);
+            let at = |t| object_look(&runs, &target("7", !entering), t);
+            // One end is away from its seat, the other home.
+            let (far, home) = if entering {
+                (0.0, 0.99999)
+            } else {
+                (0.99999, 0.0)
+            };
+            let off = |look: Look, size: f32, shift: (f32, f32)| {
+                (look.scale.0 - size).abs()
+                    + (look.scale.1 - size).abs()
+                    + (look.shift.0 - shift.0).abs()
+                    + (look.shift.1 - shift.1).abs()
+            };
+            let (far, home) = (at(far), at(home));
+            assert!(
+                off(far, size, shift) < 1e-3,
+                "{preset} {direction}: {far:?}"
+            );
+            assert!(
+                off(home, 1.0, (0.0, 0.0)) < 1e-3,
+                "{preset} {direction}: {home:?}"
+            );
+        }
+    }
+
+    /// From the upper right, past its seat, and back.
+    #[test]
+    fn a_float_comes_down_from_the_upper_right() {
+        let float = |preset| Effect {
+            hash: "7".into(),
+            ..effect(preset, "with", 1.0, 0.0)
+        };
+        let (comes, goes) = (
+            schedule(&[float("ooo-entrance-float")]),
+            schedule(&[float("ooo-exit-float")]),
+        );
+        for (t, want, seen) in [
+            (0.0, (0.4, -0.4), 0.0),
+            (0.4, (0.0625, -0.025), 0.75),
+            (0.8, (-0.05, 0.1), 1.0),
+            (0.9, (-0.0375, 0.075), 1.0),
+        ] {
+            // A moment goes out backward.
+            for (look, way) in [
+                (object_look(&comes, &target("7", false), t), "in"),
+                (object_look(&goes, &target("7", true), 0.999999 - t), "out"),
+            ] {
+                let off = (look.shift.0 - want.0).hypot(look.shift.1 - want.1);
+                let clear = (look.opacity - seen).abs();
+                assert!(off < 1e-3 && clear < 1e-3, "{way} at {t}: {look:?}");
+            }
         }
     }
 

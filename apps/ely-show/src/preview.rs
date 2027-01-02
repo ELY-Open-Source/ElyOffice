@@ -18,6 +18,7 @@ use crate::deck::Deck;
 pub(crate) mod compose;
 pub(crate) mod filters;
 mod presets;
+pub(crate) mod stairs;
 pub(crate) mod timeline;
 pub(crate) mod transition;
 pub(crate) mod units;
@@ -110,9 +111,10 @@ impl Deck {
             return;
         };
         let (id, doc, part) = (tab.id, tab.doc.clone(), tab.extra.slides.current);
-        let Some((_, effects)) = tab.extra.motion.clone() else {
+        let Some((_, mut effects)) = tab.extra.motion.clone() else {
             return;
         };
+        let copy = tab.work.join(format!("preview-{}.odp", self.preview_asked));
         let (asked, slide) = (pixels(tab.extra.size), crate::design::mm100(tab.extra.size));
         let Some((request, stamp)) = self.ask_preview(cx) else {
             return;
@@ -121,9 +123,20 @@ impl Deck {
         ely_lok::read_off(
             &self.core.worker,
             &doc,
-            move |worker, doc| doc.slide_layers(worker, part, asked),
-            move |deck: &mut Self, read: std::io::Result<Layers>, cx| match read {
-                Ok(layers) if deck.may_play(request, &stamp, cx) => {
+            move |worker, doc| {
+                if stairs::any(&effects) {
+                    doc.save_as(worker, &ely_lok::file_url(&copy), "odp")?;
+                    let read = stairs::read(&copy);
+                    if let Err(error) = std::fs::remove_file(&copy) {
+                        log::warn!("show: {} stays: {error}", copy.display());
+                    }
+                    let own = read?.into_iter().nth(part).unwrap_or_default();
+                    stairs::name(&mut effects, &own);
+                }
+                Ok((doc.slide_layers(worker, part, asked)?, effects))
+            },
+            move |deck: &mut Self, read: std::io::Result<(Layers, Vec<Effect>)>, cx| match read {
+                Ok((layers, effects)) if deck.may_play(request, &stamp, cx) => {
                     let layers = pictures(layers, &effects);
                     let runs = timeline::previewed(&effects);
                     let length = timeline::length(&runs);

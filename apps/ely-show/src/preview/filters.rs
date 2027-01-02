@@ -183,7 +183,7 @@ mod tests {
     use ely_lok::show::Effect;
 
     use super::super::timeline::{
-        Look, schedule, seconds,
+        Look, object_look, schedule, seconds,
         tests::{effect, near, target},
     };
     use super::{super::presets::look, *};
@@ -360,6 +360,27 @@ mod tests {
                 None,
                 "{kind} {direction}"
             );
+        }
+    }
+
+    /// Going out, no side goes first: the whole fades.
+    #[test]
+    fn a_stair_going_out_fades_whole_whatever_its_way() {
+        for (_, ways) in FILTERS
+            .iter()
+            .filter(|(kind, _)| *kind == "diagonal-squares")
+        {
+            for way in *ways {
+                let out = one("ooo-exit-diagonal-squares", way, 1.0, 0.0);
+                let list = std::slice::from_ref(&out);
+                assert_eq!(seen(list, "7", 0.5), None, "{way}");
+                let look = object_look(&schedule(list), &target("7", true), 0.5);
+                let want = Look {
+                    opacity: 0.5,
+                    ..Look::SHOWN
+                };
+                assert_eq!(look, want, "{way}");
+            }
         }
     }
 

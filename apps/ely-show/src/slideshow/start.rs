@@ -31,6 +31,7 @@ use super::{
 };
 use crate::deck::Deck;
 use crate::dialog::{Dialog, edit};
+use crate::preview::stairs;
 
 /// Layer pixels never pass this width.
 const WIDEST: f32 = 1920.0;
@@ -82,8 +83,15 @@ fn copy(worker: &mut Worker, doc: &Doc, copy: &std::path::Path) -> io::Result<Co
     let shown = worker.load(&url)?;
     let read = |worker: &mut Worker| -> io::Result<Vec<ShowSlide>> {
         worker.run(&shown, "view.theme", &[ely_lok::SCHEME])?;
-        let slides = ely_lok::show::slide_show(&worker.values(&shown, ely_lok::show::SLIDE_SHOW)?)?;
+        let mut slides =
+            ely_lok::show::slide_show(&worker.values(&shown, ely_lok::show::SLIDE_SHOW)?)?;
         paired(&slides, &links)?;
+        if slides.iter().any(|slide| stairs::any(&slide.effects)) {
+            let read = stairs::read(copy)?;
+            for (slide, own) in slides.iter_mut().zip(&read) {
+                stairs::name(&mut slide.effects, own);
+            }
+        }
         Ok(slides)
     };
     match read(worker) {

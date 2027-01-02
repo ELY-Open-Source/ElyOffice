@@ -66,6 +66,75 @@ fn the_kernels_copy_gives_each_slide_its_links() {
     );
 }
 
+/// PowerPoint's stairs come from the corner it names.
+#[test]
+fn a_files_stairs_start_where_powerpoint_starts_them() {
+    use ely_office::prelude::*;
+
+    use crate::preview::{Playing, filters, timeline};
+    use crate::tests::{settle, update};
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = gpui::TestAppContext::single();
+    let Some(deck) = crate::tests::deck(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/show/ways.pptx");
+    let from = dir.path().join("ways.pptx");
+    std::fs::copy(&fixture, &from).expect("copies");
+    update(&mut cx, &deck, |deck, cx| deck.open_file(from.clone(), cx));
+    settle(&cx, |app| {
+        (deck.read(app).active_tab())
+            .and_then(|tab| tab.extra.motion.as_ref())
+            .is_some_and(|(_, effects)| effects.len() == 8)
+    });
+    // Where the object first shows, and how it leaves.
+    let corners = |runs: &[timeline::Run]| -> Vec<(bool, bool)> {
+        let whole = (0.0, 0.0, 1.0, 1.0);
+        (runs.iter().filter(|run| run.class == "entrance"))
+            .map(|run| {
+                let target = timeline::Target {
+                    hash: &run.hash,
+                    visible: false,
+                    own: whole,
+                    shape: whole,
+                };
+                let soon = timeline::seconds(run.begin) + 0.05;
+                let alone = std::slice::from_ref(run);
+                let open = filters::pieces(alone, &target, (16.0, 9.0), soon).expect("opens");
+                let first = open[0].look.clip;
+                let last = open[open.len() - 1].look.clip;
+                // One step alone would tell neither way.
+                let (left, top) = (first.0 == 0.0, first.1.min(last.1) == 0.0);
+                (left, top)
+            })
+            .collect()
+    };
+    // Down left, up left, down right, up right.
+    let want = [(false, true), (false, false), (true, true), (true, false)];
+    let path = dir.path().join("copy.odp");
+    let slides = cx.update(|app| {
+        let deck = deck.read(app);
+        let tab = deck.active_tab().expect("a tab");
+        let mut worker = deck.core.worker.lock().expect("the worker lock");
+        let (_, doc, slides, ..) = super::copy(&mut worker, &tab.doc, &path).expect("a copy");
+        worker.close_doc(doc).expect("the copy closes");
+        slides
+    });
+    assert_eq!(corners(&timeline::schedule(&slides[0].effects)), want);
+    update(&mut cx, &deck, |deck, cx| deck.preview_effects(cx));
+    settle(&cx, |app| deck.read(app).preview.is_some());
+    let runs = cx.update(|app| {
+        let preview = deck.read(app).preview.as_ref().expect("playing");
+        match &preview.playing {
+            Playing::Effects { runs, .. } => runs.clone(),
+            Playing::Transition { .. } => Vec::new(),
+        }
+    });
+    assert_eq!(corners(&runs), want, "the preview too");
+}
+
 #[test]
 fn a_start_whose_screen_was_unplugged_says_so_and_drops_its_copy() {
     use ely_office::prelude::*;
