@@ -6226,6 +6226,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：逐个改读 `ely.log`，并在能跑的系统上各跑过一遍；过审
   - 已改（分支 `upkeep/r32.2-cli-scripts`，db7b93691，未合，待审）：上面四个加 `macos-names.sh`、`nix.sh` 都改读 `ely.log`（`nix.sh` 改核 `ready ElyMark`）；前三个收尾时先结束备用引擎；`update.sh` 每次启动前先删旧日志
   - Mac 实跑（2027-01-01，当时那台很忙，负载 260 以上）：`one-instance.sh`、`bad-settings.sh` 改前各一遍都败（找不到日志），改后各三遍都退出 0，不留临时目录。脚本退出的当时，六次里五次还数到一个本次编出的进程，是哪个没查，事后看已不在
+  - 第 1 轮审查没过：三个脚本收尾不等引擎进程，`pkill -P` 还可能先杀掉启动备用引擎的那个；`show-fullscreen.sh` 等错日志，超时仍发按键；`macos-names.sh`、`update.sh` 也没等应用退出
+  - 已改（c5402d0be，待第 2 轮）：先等应用退出，再停备用引擎，再按日志等每个引擎进程消失，共用 `lok_engines_gone`；没画出或没开窗口就明确失败，不发按键；`update.sh` 重启前核上一份已退出
+  - Mac 重跑（2027-01-01）：`one-instance.sh`、`bad-settings.sh` 各三遍都退出 0，不留临时目录，退出当时本次编出的进程一个也没有
   - 没跑：`show-fullscreen.sh`、`update.sh`、`macos-names.sh` 会发按键或要辅助功能权限，不在用户的 Mac 上跑；`nix.sh` 的容器部分也没跑
 - [x] R32.4 `ely-linux`（Debian 12，Mesa 22.3.6 的 llvmpipe，Xvfb）上 0.1.23 的窗口截出来是一整块空白，日志却说已画；WSL 的 Mesa 26.2.4 正常（R31.17 时发现）
   - 试过：按窗口截、关掉 MIT-SHM、开 picom，都是空白。还不知道是截图方法、旧 Mesa，还是应用的错，也不知道有显卡的 Debian 12 会不会这样
