@@ -73,6 +73,11 @@ pub enum Write {
 }
 
 impl Write {
+    /// Whether it talks to a remote, and can be stopped.
+    pub fn remote(&self) -> bool {
+        matches!(self, Write::Remote(_))
+    }
+
     /// Git's arguments; `born` is false before the first commit.
     pub fn args(&self, born: bool) -> Vec<String> {
         // Unstaging a rename restores its old path too.
@@ -302,6 +307,14 @@ fn locked(said: &str) -> bool {
     said.contains("File exists") && (said.contains(".lock") || said.contains("could not lock"))
 }
 
+/// Whether a dialog comes that explains `lock`.
+pub(crate) fn explained(said: &str, lock: &std::path::Path) -> bool {
+    let plain = |text: &str| text.replace('\\', "/");
+    // Quoted by Git; either slash on Windows.
+    let named = format!("'{}'", plain(&lock.display().to_string()));
+    locked(said) && plain(said).contains(&named)
+}
+
 impl Tree {
     /// A press on a file in the changes list.
     pub fn file_action(
@@ -370,6 +383,15 @@ impl Tree {
         let Some(write) = opened.writes.pop_front() else {
             return;
         };
+        if !self.starts(write.remote()) {
+            if let Some(opened) = self.opened_mut(id) {
+                opened.writes.clear();
+            }
+            return;
+        }
+        let Some(opened) = self.opened_mut(id) else {
+            return;
+        };
         opened.writing = true;
         if let Write::Remote(args) = write {
             return self.start_remote(id, args, cx);
@@ -410,28 +432,33 @@ impl Tree {
             return;
         };
         opened.writing = false;
+        let index = Some(opened.repo.git_dir.join("index.lock"));
         if done.is_err() {
             // Later writes counted on this one.
             opened.writes.clear();
+            self.stays();
         }
         match (write, done) {
             // A held lock waits for a retry; Ely deletes none.
             (_, Err(error)) if locked(&error.to_string()) => {
-                self.ask = Some(Ask::Locked {
+                let detail = error.to_string();
+                let index = index.filter(|index| explained(&detail, index));
+                let ask = Ask::Locked {
                     repo: id,
                     write: write.clone(),
-                    detail: error.to_string().into(),
-                });
-                cx.notify();
+                    detail: detail.into(),
+                    index,
+                };
+                self.fails(id, ask, cx);
             }
             (Write::Commit { message, .. }, Ok(())) => self.committed(id, message, cx),
             // Hooks and signing speak at length; show all of it.
             (Write::Commit { .. }, Err(error)) => {
-                self.ask = Some(Ask::Failed {
+                let ask = Ask::Failed {
                     title: text(cx, "tree.commit.failed", &[]),
                     detail: error.to_string().into(),
-                });
-                cx.notify();
+                };
+                self.fails(id, ask, cx);
             }
             (Write::Config { .. }, Ok(())) => self.read_me(id, cx),
             (Write::Save { path, text }, Ok(())) => self.merge_saved(id, path, text, cx),
@@ -445,12 +472,13 @@ impl Tree {
                 | Write::Move { .. }
                 | Write::Clean { .. },
                 Err(error),
-            ) => self.git_failed(stopped, ely_ui::i18n::error(cx, &error).to_string(), cx),
+            ) => self.git_failed(id, stopped, ely_ui::i18n::error(cx, &error).to_string(), cx),
             (_, Ok(())) => {}
             (_, Err(error)) => self.failed("tree.error.write", &error, cx),
         }
         self.read(id, cx);
         self.next_write(id, cx);
+        self.go_on(cx);
     }
 }
 

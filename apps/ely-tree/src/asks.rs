@@ -115,6 +115,8 @@ pub enum Ask {
         repo: u64,
         write: Write,
         detail: SharedString,
+        /// This repository's own index lock, if it is that.
+        index: Option<std::path::PathBuf>,
     },
 }
 
@@ -139,6 +141,24 @@ impl Tree {
             (Some(_), _) => log::info!("tree: a later dialog stands; read dropped"),
         }
         cx.notify();
+    }
+
+    /// Shows a failure, after any dialog already open.
+    pub(crate) fn fails(&mut self, repo: u64, ask: Ask, cx: &mut Context<Self>) {
+        self.later.push_back((repo, ask));
+        self.next_failure(cx);
+        cx.notify();
+    }
+
+    /// The next failure waiting, on its own tab.
+    pub(crate) fn next_failure(&mut self, cx: &mut Context<Self>) {
+        if self.ask.is_some() {
+            return;
+        }
+        if let Some((repo, ask)) = self.later.pop_front() {
+            self.activate(Some(repo), cx);
+            self.ask = Some(ask);
+        }
     }
 
     pub fn dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

@@ -3,25 +3,20 @@
 use std::{io, path::PathBuf};
 
 use ely_gpui_component::{forms::TextInput, primitives::Severity};
-use futures::{
-    StreamExt as _,
-    channel::{mpsc, oneshot},
-};
-use gpui::{AppContext as _, Context, SharedString, Window};
+use gpui::{AppContext as _, Context, Window};
 
 use crate::{
     asks::Ask,
-    running::Stop,
+    ending::{Shown, shown},
+    leaving::Live,
+    running::{Ended, Left},
     tree::{Tree, text},
 };
 
 /// A clone on its way.
 pub struct Cloning {
     pub into: PathBuf,
-    pub said: SharedString,
-    pub stop: Stop,
-    /// Asked to stop; its failure is then expected.
-    pub stopping: bool,
+    pub run: Live,
 }
 
 /// A URL's last part, less `.git`.
@@ -31,10 +26,18 @@ pub fn suggested(url: &str) -> Option<&str> {
 }
 
 impl Tree {
-    pub fn ask_url(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Whether a clone is under way; then it says so.
+    fn clones(&self, cx: &mut Context<Self>) -> bool {
         if self.cloning.is_some() {
             let words = text(cx, "tree.clone.busy", &[]);
-            return self.toast(words, Severity::Warning, cx);
+            self.toast(words, Severity::Warning, cx);
+        }
+        self.cloning.is_some()
+    }
+
+    pub fn ask_url(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.clones(cx) {
+            return;
         }
         self.ask = Some(Ask::Url(cx.new(|cx| TextInput::new(window, cx))));
         cx.notify();
@@ -72,60 +75,41 @@ impl Tree {
     }
 
     pub(crate) fn start_clone(&mut self, url: String, into: PathBuf, cx: &mut Context<Self>) {
+        if !self.starts(true) {
+            return;
+        }
+        // Another may have begun while the folder was picked.
+        if self.clones(cx) {
+            return;
+        }
         let Some(git) = self.git(cx) else { return };
         let running = match git.clone_repo(&url, &into) {
             Ok(running) => running,
             Err(error) => return self.failed("tree.error.clone", &error, cx),
         };
-        self.cloning = Some(Cloning {
-            into,
-            said: SharedString::default(),
-            stop: running.stop(),
-            stopping: false,
-        });
-        let (said, mut lines) = mpsc::unbounded();
-        let (done, result) = oneshot::channel();
-        // Git's progress blocks a thread until the clone ends.
-        std::thread::spawn(move || {
-            let followed = running.follow(|line| {
-                let _ = said.unbounded_send(SharedString::from(line.to_string()));
-            });
-            let _ = done.send(followed);
-        });
-        cx.spawn(async move |this, cx| {
-            while let Some(line) = lines.next().await {
-                let shown = this.update(cx, |tree, cx| {
-                    if let Some(cloning) = &mut tree.cloning {
-                        cloning.said = line;
-                        cx.notify();
-                    }
-                });
-                if shown.is_err() {
-                    return;
-                }
-            }
-            let ended = result
-                .await
-                .unwrap_or_else(|_| Err(io::Error::other("the clone thread ended without a word")));
-            this.update(cx, |tree, cx| tree.cloned(ended.map(drop), cx))
-                .ok();
-        })
-        .detach();
-        cx.notify();
+        let (run, heard) = Live::new(running, |_| Left::default());
+        self.cloning = Some(Cloning { into, run });
+        self.follow(None, heard, cx);
     }
 
-    fn cloned(&mut self, ended: io::Result<()>, cx: &mut Context<Self>) {
+    /// Shows how the clone ended.
+    pub(crate) fn cloned(&mut self, ended: Ended, cx: &mut Context<Self>) {
         let Some(cloning) = self.cloning.take() else {
             return;
         };
         cx.notify();
-        match ended {
-            Ok(()) => self.open_path(cloning.into, cx),
-            Err(_) if cloning.stopping => {
-                let words = text(cx, "tree.clone.stopped", &[]);
-                self.toast(words, Severity::Info, cx);
+        match shown("clone", cloning.run.asked(), ended, cx) {
+            Shown::Done(unsure) => {
+                if let Some(words) = unsure {
+                    self.toast(words, Severity::Warning, cx);
+                }
+                self.open_path(cloning.into, cx);
             }
-            Err(error) => self.failed("tree.error.clone", &error, cx),
+            Shown::Stopped(words, severity) => self.toast_unlogged(words, severity, cx),
+            Shown::Failed { error, .. } => {
+                self.stays();
+                self.failed("tree.error.clone", &error, cx);
+            }
         }
     }
 
@@ -134,11 +118,7 @@ impl Tree {
         let Some(cloning) = &mut self.cloning else {
             return;
         };
-        // Only a stop asked for turns failure quiet.
-        match cloning.stop.now() {
-            Ok(()) => cloning.stopping = true,
-            Err(error) => self.failed("tree.error.stop", &error, cx),
-        }
+        cloning.run.ask(cx);
         cx.notify();
     }
 }

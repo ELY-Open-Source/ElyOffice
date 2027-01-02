@@ -17,6 +17,7 @@ mod branching;
 mod cleaning;
 mod detail_resize;
 mod diffs;
+mod ending;
 mod flows;
 mod head;
 mod history;
@@ -27,6 +28,7 @@ mod place_flows;
 mod places;
 mod recovery;
 mod selection;
+mod stopping;
 mod window;
 
 pub(crate) fn git() -> Git {
@@ -311,13 +313,13 @@ fn a_stopped_clone_ends_and_leaves_nothing() {
         .recv_timeout(std::time::Duration::from_secs(60))
         .expect("a line while waiting");
     assert!(first.starts_with("Cloning into"), "{first}");
-    stop.now().expect("stops");
+    assert_eq!(stop.ask(), crate::running::Asked::Told);
     assert!(
         followed.join().expect("joins").is_err(),
         "a stopped clone fails"
     );
     assert!(!into.exists(), "Git removed what it began");
-    stop.now().expect("stopping an ended clone is a no-op");
+    assert_eq!(stop.settled(), crate::running::Asked::Told);
 }
 
 #[test]

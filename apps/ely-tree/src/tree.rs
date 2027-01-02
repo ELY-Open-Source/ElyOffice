@@ -82,7 +82,13 @@ pub struct Tree {
     recent_file: PathBuf,
     pub tools: crate::tools::Tools,
     pub cloning: Option<crate::cloning::Cloning>,
+    /// The window goes, or the app, once Git stopped.
+    pub leaving: Option<crate::leaving::Leave>,
+    /// It was let go; nothing starts any more.
+    pub released: bool,
     pub ask: Option<crate::asks::Ask>,
+    /// Failures whose dialog waits, each with its repository.
+    pub later: VecDeque<(u64, crate::asks::Ask)>,
     pub focus: FocusHandle,
     pub root: WeakEntity<Root>,
     pub changes: Entity<Changes>,
@@ -145,12 +151,7 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         opening.update(cx, |tree, cx| tree.open_path(path, cx));
         Ok(())
     });
-    // A clone is not left running behind a closed window.
-    let closing = tree.clone();
-    ely_gpui_component::shell::guard_close(window, cx, move |_, cx| {
-        closing.update(cx, |tree, cx| tree.stop_all(cx));
-        true
-    });
+    crate::leaving::guard(&tree, window, cx);
     root
 }
 
@@ -204,7 +205,10 @@ impl Tree {
             tools: crate::tools::Tools::load(recent_file.with_file_name("tools.json")),
             recent_file,
             cloning: None,
+            leaving: None,
+            released: false,
             ask: None,
+            later: VecDeque::new(),
             focus: cx.focus_handle(),
             root: WeakEntity::new_invalid(),
             changes,

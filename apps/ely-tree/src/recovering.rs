@@ -253,9 +253,14 @@ impl Tree {
                 repo,
                 write,
                 detail,
+                index,
             } => {
                 let (repo, write) = (*repo, write.clone());
-                let message = format!("{}\n\n{detail}", label("tree.locked.message"));
+                let mut message = format!("{}\n\n{detail}", label("tree.locked.message"));
+                // Only the index's own: another lock may guard more.
+                if let Some(lock) = index {
+                    message = format!("{message}\n\n{}", crate::network::lock_words(lock, cx));
+                }
                 ConfirmDialog::new("tree-locked", label("tree.locked.title"), message, dismiss)
                     .confirm(label("tree.locked.retry"))
                     .on_confirm(move |_, cx| {

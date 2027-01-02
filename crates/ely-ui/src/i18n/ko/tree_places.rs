@@ -21,6 +21,19 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("tree.net.stop", "멈추기"),
     ("tree.net.stopped", "멈춤"),
     (
+        "tree.net.stopped_push",
+        "푸시를 멈췄습니다. 원격 저장소가 이미 업데이트되었을 수 있습니다",
+    ),
+    (
+        "tree.lock.index",
+        "잠금 파일 {path}이(가) 있습니다. Git 프로세스가 사용 중일 수 있습니다. 사용 중인 프로세스가 없음을 확인한 뒤에만 직접 지우십시오.",
+    ),
+    (
+        "tree.stop.unsure",
+        "일부 Git 프로세스가 아직 실행 중일 수 있습니다",
+    ),
+    ("tree.stop.again", "다시 멈추기"),
+    (
         "tree.push.detached",
         "HEAD가 브랜치에 있지 않아 푸시할 것이 없습니다",
     ),

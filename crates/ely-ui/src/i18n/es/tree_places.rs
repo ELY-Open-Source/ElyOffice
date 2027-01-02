@@ -21,6 +21,19 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("tree.net.stop", "Detener"),
     ("tree.net.stopped", "Detenido"),
     (
+        "tree.net.stopped_push",
+        "Envío detenido; el remoto puede haberse actualizado",
+    ),
+    (
+        "tree.lock.index",
+        "Se detectó el archivo de bloqueo {path}; es posible que un proceso de Git lo esté usando. Elimínelo manualmente solo tras confirmar que ningún proceso lo usa.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Puede que algunos procesos de Git sigan ejecutándose",
+    ),
+    ("tree.stop.again", "Detener de nuevo"),
+    (
         "tree.push.detached",
         "HEAD no está en ninguna rama; no hay nada que empujar",
     ),

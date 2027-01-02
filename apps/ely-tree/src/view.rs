@@ -160,10 +160,14 @@ impl Tree {
         if let Some(cloning) = &self.cloning {
             let this = cx.weak_entity();
             let title = text(cx, "tree.cloning", &[("name", &name(&cloning.into))]);
-            let state = EmptyState::new("tree-cloning", IconName::Download, title)
-                .body(cloning.said.clone());
-            let stop = Button::new("tree-clone-stop", text(cx, "tree.clone.stop", &[]))
-                .disabled(cloning.stopping)
+            let run = &cloning.run;
+            let (key, said) = match run.unsure() {
+                true => ("tree.stop.again", text(cx, "tree.stop.unsure", &[])),
+                false => ("tree.clone.stop", run.said.clone()),
+            };
+            let state = EmptyState::new("tree-cloning", IconName::Download, title).body(said);
+            let stop = Button::new("tree-clone-stop", text(cx, key, &[]))
+                .disabled(run.asked() && !run.unsure())
                 .on_click(move |_, _, cx| {
                     this.update(cx, |tree, cx| tree.stop_clone(cx)).ok();
                 });
@@ -208,6 +212,7 @@ impl Tree {
 
 impl Render for Tree {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.next_failure(cx);
         let title: SharedString = self.active().map_or_else(
             || AppId::Tree.name().into(),
             |opened| name(&opened.repo.root).into(),

@@ -84,16 +84,16 @@ impl Tree {
     }
 
     /// A failure: a conflict stop says so, else Git's words.
-    pub fn git_failed(&mut self, stopped: bool, error: String, cx: &mut Context<Self>) {
+    pub fn git_failed(&mut self, id: u64, stopped: bool, error: String, cx: &mut Context<Self>) {
         if stopped {
             let words = text(cx, "tree.op.stopped", &[]);
             return self.toast(words, Severity::Warning, cx);
         }
-        self.ask = Some(Ask::Failed {
+        let ask = Ask::Failed {
             title: text(cx, "tree.op.failed", &[]),
             detail: error.into(),
-        });
-        cx.notify();
+        };
+        self.fails(id, ask, cx);
     }
 
     pub(crate) fn run_git(&mut self, words: Vec<String>, cx: &mut Context<Self>) {

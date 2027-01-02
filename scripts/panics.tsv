@@ -132,8 +132,7 @@ apps/ely-table/src/sheets/dialogs.rs	expect_used	messages .iter() .find(|(known,
 apps/ely-table/src/text/dialogs.rs	expect_used	COLUMNS .iter() .position(|each| *each == kind) .expect("listed")	linux,macos,windows	listed
 apps/ely-table/src/text/dialogs.rs	expect_used	ENCODINGS .iter() .position(|e| *e == how.encoding) .expect("listed")	linux,macos,windows	listed
 apps/ely-table/src/text/dialogs.rs	unreachable	unreachable!("an import dialog")	linux,macos,windows	an import dialog
-apps/ely-tree/src/running.rs	expect_used	self.0.lock().expect("the run lock")	linux,macos,windows	the run lock
-apps/ely-tree/src/running.rs	expect_used	self.child.lock().expect("the run lock")	linux,macos,windows	the run lock
+apps/ely-tree/src/running.rs	expect_used	lock.lock().expect("the run lock")	linux,macos,windows	the run lock
 apps/ely-tree/src/view.rs	expect_used	id.parse().expect("tab ids are numbers")	linux,macos,windows	tab ids are numbers
 apps/ely-tree/src/view.rs	expect_used	id.parse().expect("tab ids are numbers")	linux,macos,windows	tab ids are numbers
 crates/ely-files/src/key.rs	expect_used	getrandom::fill(&mut key).expect("system randomness")	linux,macos,windows	system randomness

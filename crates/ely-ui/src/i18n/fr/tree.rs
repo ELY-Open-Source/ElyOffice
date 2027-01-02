@@ -59,14 +59,6 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("tree.error.write", "Git a échoué : {error}"),
     ("tree.error.clone", "Le clonage a échoué : {error}"),
     (
-        "tree.error.stop",
-        "Le clonage ne s’est pas arrêté : {error}",
-    ),
-    (
-        "tree.error.stop_remote",
-        "Git ne s’est pas arrêté : {error}",
-    ),
-    (
         "tree.error.panel",
         "Le sélecteur de dossier a échoué : {error}",
     ),
