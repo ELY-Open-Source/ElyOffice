@@ -75,6 +75,9 @@ impl Tree {
     }
 
     pub(crate) fn start_clone(&mut self, url: String, into: PathBuf, cx: &mut Context<Self>) {
+        if self.leaving.is_some() {
+            return log::info!("tree: leaving; no clone starts");
+        }
         // Another may have begun while the folder was picked.
         if self.clones(cx) {
             return;

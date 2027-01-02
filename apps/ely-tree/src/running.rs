@@ -4,7 +4,7 @@ use std::{
     io::{self, Read as _},
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
-    process::{Child, ChildStderr, ChildStdout, Command, ExitStatus, Stdio},
+    process::{Child, ChildStdout, Command, ExitStatus, Stdio},
     sync::{
         Arc, Condvar, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -32,7 +32,7 @@ mod win;
 pub struct Running {
     verb: String,
     stdout: Option<ChildStdout>,
-    stderr: Option<ChildStderr>,
+    stderr: Option<Box<dyn io::Read + Send>>,
     run: Arc<Run>,
 }
 
@@ -172,7 +172,7 @@ impl Running {
         Ok(Running {
             verb,
             stdout: child.stdout.take(),
-            stderr: child.stderr.take(),
+            stderr: child.stderr.take().map(|pipe| Box::new(pipe) as _),
             run: Arc::new(Run {
                 child: Mutex::new(child),
                 read: AtomicBool::new(false),
@@ -251,8 +251,36 @@ impl Running {
         Stop(Arc::clone(&self.run))
     }
 
-    /// Reads to the end; failure quotes Git, both streams.
-    pub fn follow(mut self, mut seen: impl FnMut(&str)) -> io::Result<String> {
+    /// Reads to Git's end; failure quotes Git, both streams.
+    pub fn follow(mut self, seen: impl FnMut(&str)) -> io::Result<String> {
+        let read = self.read(seen);
+        if let Err(error) = &read {
+            // Unheard, it is stopped; its end is still waited for.
+            log::error!("tree: git's output unread: {error}");
+            held(&self.run.halt).doubt();
+            self.stop().ask();
+        }
+        let status = self.run.reap()?;
+        let (out, said) = read?;
+        let verb = &self.verb;
+        if !status.success() {
+            log::warn!("tree: git {verb} failed, {status}");
+            let all: Vec<String> = [out]
+                .into_iter()
+                .chain(said)
+                .filter(|part| !part.is_empty())
+                .collect();
+            return Err(io::Error::other(format!(
+                "git {verb} ({status}):\n{}",
+                all.join("\n")
+            )));
+        }
+        log::info!("tree: git {verb} done");
+        Ok(out)
+    }
+
+    /// Git's output, and its progress as last shown.
+    fn read(&mut self, mut seen: impl FnMut(&str)) -> io::Result<(String, Vec<String>)> {
         let mut stdout = self
             .stdout
             .take()
@@ -292,22 +320,7 @@ impl Running {
             .join()
             .map_err(|_| io::Error::other("the output reader panicked"))??;
         let out = String::from_utf8_lossy(&out).trim().to_string();
-        let status = self.run.reap()?;
-        let verb = &self.verb;
-        if !status.success() {
-            log::warn!("tree: git {verb} failed, {status}");
-            let all: Vec<String> = [out]
-                .into_iter()
-                .chain(said.lines)
-                .filter(|part| !part.is_empty())
-                .collect();
-            return Err(io::Error::other(format!(
-                "git {verb} ({status}):\n{}",
-                all.join("\n")
-            )));
-        }
-        log::info!("tree: git {verb} done");
-        Ok(out)
+        Ok((out, said.lines))
     }
 }
 
@@ -584,6 +597,35 @@ mod tests {
         let running = Running::launch("cat-file".into(), &mut command).expect("starts");
         let input = super::held(&running.run.child).stdin.take();
         (running, input.expect("its input"))
+    }
+
+    /// A pipe that breaks at the first read.
+    struct Broken;
+
+    impl std::io::Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("broken"))
+        }
+    }
+
+    #[test]
+    fn a_run_that_cannot_be_read_is_stopped_before_it_ends() {
+        let (mut running, input) = waiting();
+        running.stderr = Some(Box::new(Broken));
+        let stop = running.stop();
+        let (here, gone) = oneshot::channel();
+        let heard = running.report(|_| super::Left::default(), here);
+        let mut news = futures::executor::block_on_stream(heard);
+        assert!(matches!(news.next(), Some(News::Doubt)), "a doubt first");
+        let Some(News::End(ended)) = news.next() else {
+            panic!("then its one end");
+        };
+        assert!(stop.0.read.load(Ordering::SeqCst), "it was reaped");
+        assert!(!stop.0.left().expect("reads"), "none runs on");
+        assert!(ended.done.is_err());
+        assert_eq!(ended.stop, Asked::Unsure);
+        assert!(futures::executor::block_on(gone).is_err(), "and is gone");
+        drop(input);
     }
 
     #[test]

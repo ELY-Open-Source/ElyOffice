@@ -155,10 +155,21 @@ impl Tree {
     /// Stops all; true once the window may go.
     pub fn leave(&mut self, how: Leave, cx: &mut Context<Self>) -> bool {
         // Asked again meanwhile: no more waiting here.
-        if self.leaving.take().is_some() {
+        let again = self.leaving.take().is_some();
+        self.stop_all(cx);
+        // What waited behind a stopped run goes with it.
+        for opened in self.repos.iter_mut().filter(|one| one.net.is_some()) {
+            opened.writes.clear();
+        }
+        if !self.later.is_empty() {
+            // Each close shows one more; none goes unseen.
+            self.ask = None;
+            cx.notify();
+            return false;
+        }
+        if again {
             return true;
         }
-        self.stop_all(cx);
         if self.warn(cx) {
             return false;
         }

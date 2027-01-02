@@ -361,6 +361,10 @@ impl Tree {
 
     /// Queues `write` behind the repository's other writes.
     pub fn write(&mut self, id: u64, write: Write, cx: &mut Context<Self>) {
+        let remote = matches!(write, Write::Remote(_));
+        if remote && self.leaving.is_some() {
+            return log::info!("tree: leaving; no remote command starts");
+        }
         let Some(opened) = self.opened_mut(id) else {
             return;
         };
@@ -428,22 +432,22 @@ impl Tree {
             (_, Err(error)) if locked(&error.to_string()) => {
                 let detail = error.to_string();
                 let index = index.filter(|index| explained(&detail, index));
-                self.ask = Some(Ask::Locked {
+                let ask = Ask::Locked {
                     repo: id,
                     write: write.clone(),
                     detail: detail.into(),
                     index,
-                });
-                cx.notify();
+                };
+                self.fails(id, ask, cx);
             }
             (Write::Commit { message, .. }, Ok(())) => self.committed(id, message, cx),
             // Hooks and signing speak at length; show all of it.
             (Write::Commit { .. }, Err(error)) => {
-                self.ask = Some(Ask::Failed {
+                let ask = Ask::Failed {
                     title: text(cx, "tree.commit.failed", &[]),
                     detail: error.to_string().into(),
-                });
-                cx.notify();
+                };
+                self.fails(id, ask, cx);
             }
             (Write::Config { .. }, Ok(())) => self.read_me(id, cx),
             (Write::Save { path, text }, Ok(())) => self.merge_saved(id, path, text, cx),
@@ -457,7 +461,7 @@ impl Tree {
                 | Write::Move { .. }
                 | Write::Clean { .. },
                 Err(error),
-            ) => self.git_failed(stopped, ely_ui::i18n::error(cx, &error).to_string(), cx),
+            ) => self.git_failed(id, stopped, ely_ui::i18n::error(cx, &error).to_string(), cx),
             (_, Ok(())) => {}
             (_, Err(error)) => self.failed("tree.error.write", &error, cx),
         }

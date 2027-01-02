@@ -212,6 +212,7 @@ impl Tree {
 
 impl Render for Tree {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.next_failure(cx);
         let title: SharedString = self.active().map_or_else(
             || AppId::Tree.name().into(),
             |opened| name(&opened.repo.root).into(),

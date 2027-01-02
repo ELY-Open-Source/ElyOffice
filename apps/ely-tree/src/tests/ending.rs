@@ -7,7 +7,7 @@ use super::{
     place_flows::GRACE,
     sh,
     stopping::{Stuck, stuck},
-    window::{settle_within, window},
+    window::{branch, settle_within, window},
 };
 use crate::{
     asks::Ask,
@@ -253,4 +253,127 @@ fn a_second_clone_waits_for_the_first() {
     at.update(|tree, cx| tree.stop_clone(cx));
     settle_within(at.cx, GRACE, |app| at.tree.read(app).cloning.is_none());
     assert!(!second.exists());
+}
+
+/// Another repository whose fetch waits too, now shown.
+fn another(at: &mut Stuck<'_>, dir: &std::path::Path) -> std::net::TcpStream {
+    let (first, root) = (at.id, committed(dir));
+    let url = sh(&at.root, &["remote", "get-url", "origin"]);
+    sh(&root, &["remote", "add", "origin", url.trim()]);
+    at.update(|tree, cx| tree.open_path(root, cx));
+    let tree = at.tree.clone();
+    settle_within(at.cx, GRACE, |app| {
+        let tree = tree.read(app);
+        tree.active.is_some_and(|id| id != first) && branch(tree).is_some()
+    });
+    at.id = at.update(|tree, _| tree.active.expect("open"));
+    at.run(|tree, cx| tree.fetch_one("origin", cx))
+}
+
+/// Ends both at once, one of them over a lock.
+fn both_end(locked_first: bool) {
+    let mut cx = TestAppContext::single();
+    let mut at = stuck(&mut cx);
+    let first = at.id;
+    let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let _held = another(&mut at, dir.path());
+    let second = at.id;
+    let mut stops = Vec::new();
+    for (id, locks) in [(first, locked_first), (second, !locked_first)] {
+        at.id = id;
+        stops.push(at.stop());
+        let error = match locks {
+            true => format!(
+                "fatal: Unable to create '{}': File exists.",
+                at.locks().display()
+            ),
+            false => "git fetch: gone".into(),
+        };
+        at.end(Err(&error), false, Asked::Unsure);
+    }
+    for (id, locks) in [(first, locked_first), (second, !locked_first)] {
+        at.cx.update(|window, _| window.refresh());
+        at.cx.run_until_parked();
+        at.update(|tree, cx| {
+            assert_eq!(tree.active, Some(id), "on its tab");
+            match (&tree.ask, locks) {
+                (Some(Ask::Locked { repo, index, .. }), true) => {
+                    assert_eq!(*repo, id);
+                    assert!(index.is_some());
+                }
+                (Some(Ask::Failed { detail, .. }), false) => {
+                    assert!(detail.contains("gone"), "{detail}")
+                }
+                _ => panic!("each end has its dialog, in turn"),
+            }
+            tree.ask = None;
+            cx.notify();
+        });
+    }
+    for stop in stops {
+        stop.ask();
+    }
+}
+
+#[test]
+fn two_ends_at_once_each_keep_their_dialog() {
+    both_end(true);
+    both_end(false);
+}
+
+#[test]
+fn a_close_drops_no_failure_unseen() {
+    let mut cx = TestAppContext::single();
+    let mut at = stuck(&mut cx);
+    let id = at.id;
+    let failed = |detail: &str| Ask::Failed {
+        title: "".into(),
+        detail: detail.to_string().into(),
+    };
+    at.update(|tree, cx| {
+        tree.fails(id, failed("one"), cx);
+        tree.fails(id, failed("two"), cx);
+    });
+    assert!(!at.close(), "another waits");
+    at.cx.run_until_parked();
+    assert_eq!(at.failed(), "two");
+    assert!(at.close(), "all were shown");
+}
+
+/// Leaves while a fetch hangs; then nothing new may start.
+fn nothing_starts(how: impl FnOnce(&mut Stuck<'_>)) {
+    let mut cx = TestAppContext::single();
+    let mut at = stuck(&mut cx);
+    let id = at.id;
+    let _held = at.run(|tree, cx| tree.fetch_one("origin", cx));
+    at.act(Act::Swallow);
+    let stop = at.stop();
+    at.update(|tree, cx| tree.fetch_all(cx));
+    how(&mut at);
+    let url = sh(&at.root, &["remote", "get-url", "origin"]);
+    let into = at.root.with_file_name("late");
+    at.update(|tree, cx| {
+        assert!(tree.leaving.is_some(), "it waits for git");
+        tree.start_clone(url.trim().into(), into, cx);
+        assert!(tree.cloning.is_none(), "no clone starts");
+        tree.fetch_all(cx);
+        assert!(tree.opened(id).expect("open").writes.is_empty());
+        // Git went well before the stop reached it.
+        let ended = Ended {
+            done: Ok(()),
+            stop: Asked::No,
+            left: Left::default(),
+        };
+        tree.ended(Some(id), ended, cx);
+        let opened = tree.opened(id).expect("open");
+        assert!(opened.net.is_none(), "what waited does not start");
+    });
+    stop.ask();
+}
+
+#[test]
+fn nothing_new_starts_once_the_window_is_leaving() {
+    nothing_starts(|at| assert!(!at.close()));
+    nothing_starts(|at| at.cx.update(|_, app| ely_ui::commands::quit(app)));
 }
