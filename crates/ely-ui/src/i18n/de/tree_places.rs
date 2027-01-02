@@ -24,8 +24,14 @@ pub(super) const DE: &[(&str, &str)] = &[
         "tree.net.stopped_push",
         "Versand angehalten; das Remote wurde möglicherweise aktualisiert",
     ),
-    ("tree.lock.index", "Die Sperrdatei {path} ist vorhanden; möglicherweise nutzt ein Git-Prozess sie. Löschen Sie sie erst manuell, wenn sicher kein Prozess sie verwendet."),
-    ("tree.stop.unsure", "Einige Git-Prozesse laufen möglicherweise noch"),
+    (
+        "tree.lock.index",
+        "Die Sperrdatei {path} ist vorhanden; möglicherweise nutzt ein Git-Prozess sie. Löschen Sie sie erst manuell, wenn sicher kein Prozess sie verwendet.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Einige Git-Prozesse laufen möglicherweise noch",
+    ),
     ("tree.stop.again", "Erneut anhalten"),
     (
         "tree.push.detached",

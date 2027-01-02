@@ -27,8 +27,14 @@ pub(super) const JA: &[(&str, &str)] = &[
         "tree.net.stopped_push",
         "プッシュを停止しました。リモートはすでに更新されている場合があります",
     ),
-    ("tree.lock.index", "ロックファイル {path} があります。Git プロセスが使用中かもしれません。使用中のプロセスがないことを確認したうえでのみ、手動で削除してください。"),
-    ("tree.stop.unsure", "一部の Git プロセスがまだ実行中かもしれません"),
+    (
+        "tree.lock.index",
+        "ロックファイル {path} があります。Git プロセスが使用中かもしれません。使用中のプロセスがないことを確認したうえでのみ、手動で削除してください。",
+    ),
+    (
+        "tree.stop.unsure",
+        "一部の Git プロセスがまだ実行中かもしれません",
+    ),
     ("tree.stop.again", "再度停止"),
     (
         "tree.push.detached",

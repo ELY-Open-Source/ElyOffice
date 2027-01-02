@@ -24,8 +24,14 @@ pub(super) const EN: &[(&str, &str)] = &[
         "tree.net.stopped_push",
         "Push stopped; the remote may already be updated",
     ),
-    ("tree.lock.index", "Lock file {path} is present; a Git process may be using it. Delete it manually only after confirming no process is using it."),
-    ("tree.stop.unsure", "Some Git processes may still be running"),
+    (
+        "tree.lock.index",
+        "Lock file {path} is present; a Git process may be using it. Delete it manually only after confirming no process is using it.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Some Git processes may still be running",
+    ),
     ("tree.stop.again", "Stop Again"),
     (
         "tree.push.detached",
@@ -189,7 +195,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("tree.net.stop", "停止"),
     ("tree.net.stopped", "已停止"),
     ("tree.net.stopped_push", "推送已停止，远端可能已经更新"),
-    ("tree.lock.index", "检测到锁文件 {path}，可能有 Git 正在使用它。仅在确认没有进程使用该锁后，才可手动删除。"),
+    (
+        "tree.lock.index",
+        "检测到锁文件 {path}，可能有 Git 正在使用它。仅在确认没有进程使用该锁后，才可手动删除。",
+    ),
     ("tree.stop.unsure", "无法确认 Git 是否已全部停止"),
     ("tree.stop.again", "再次停止"),
     ("tree.push.detached", "HEAD 不在分支上，没有可推送的"),

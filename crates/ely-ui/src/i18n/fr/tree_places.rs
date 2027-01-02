@@ -24,8 +24,14 @@ pub(super) const FR: &[(&str, &str)] = &[
         "tree.net.stopped_push",
         "Poussée arrêtée ; le dépôt distant a peut-être été mis à jour",
     ),
-    ("tree.lock.index", "Le fichier verrou {path} est présent ; un processus Git l’utilise peut-être. Ne le supprimez manuellement qu’après avoir vérifié qu’aucun processus ne l’utilise."),
-    ("tree.stop.unsure", "Certains processus Git tournent peut-être encore"),
+    (
+        "tree.lock.index",
+        "Le fichier verrou {path} est présent ; un processus Git l’utilise peut-être. Ne le supprimez manuellement qu’après avoir vérifié qu’aucun processus ne l’utilise.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Certains processus Git tournent peut-être encore",
+    ),
     ("tree.stop.again", "Arrêter à nouveau"),
     (
         "tree.push.detached",

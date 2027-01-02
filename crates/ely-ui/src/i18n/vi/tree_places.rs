@@ -24,8 +24,14 @@ pub(super) const VI: &[(&str, &str)] = &[
         "tree.net.stopped_push",
         "Đã dừng đẩy lên; kho từ xa có thể đã được cập nhật",
     ),
-    ("tree.lock.index", "Phát hiện tệp khóa {path}; có thể một tiến trình Git đang dùng tệp này. Chỉ xóa thủ công sau khi chắc chắn không còn tiến trình nào đang dùng."),
-    ("tree.stop.unsure", "Một số tiến trình Git có thể vẫn đang chạy"),
+    (
+        "tree.lock.index",
+        "Phát hiện tệp khóa {path}; có thể một tiến trình Git đang dùng tệp này. Chỉ xóa thủ công sau khi chắc chắn không còn tiến trình nào đang dùng.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Một số tiến trình Git có thể vẫn đang chạy",
+    ),
     ("tree.stop.again", "Thử dừng lại"),
     (
         "tree.push.detached",

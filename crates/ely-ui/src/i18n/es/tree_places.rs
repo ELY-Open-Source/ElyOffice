@@ -24,8 +24,14 @@ pub(super) const ES: &[(&str, &str)] = &[
         "tree.net.stopped_push",
         "Envío detenido; el remoto puede haberse actualizado",
     ),
-    ("tree.lock.index", "Se detectó el archivo de bloqueo {path}; es posible que un proceso de Git lo esté usando. Elimínelo manualmente solo tras confirmar que ningún proceso lo usa."),
-    ("tree.stop.unsure", "Puede que algunos procesos de Git sigan ejecutándose"),
+    (
+        "tree.lock.index",
+        "Se detectó el archivo de bloqueo {path}; es posible que un proceso de Git lo esté usando. Elimínelo manualmente solo tras confirmar que ningún proceso lo usa.",
+    ),
+    (
+        "tree.stop.unsure",
+        "Puede que algunos procesos de Git sigan ejecutándose",
+    ),
     ("tree.stop.again", "Detener de nuevo"),
     (
         "tree.push.detached",
