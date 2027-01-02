@@ -9,14 +9,10 @@ work=$(mktemp -d)
 log="$work/home/Library/Application Support/ElyOffice/ely-doc/ely.log"
 . "$root/tests/scripts/lok-workers.sh"
 cleanup() {
-  if [ -n "${pid:-}" ]; then
-    # Its worker writes into the folder too.
-    pkill -9 -P "$pid" 2>/dev/null || true
-    kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-  fi
-  # Its idle engine writes into the folder as well.
-  [ ! -f "$log" ] || HOME="$work/home" idle_engine_gone "$log" "$root/target/debug/ely-doc" || exit 1
+  [ -z "${pid:-}" ] || kill "$pid" 2>/dev/null || true
+  [ -z "${pid:-}" ] || wait "$pid" 2>/dev/null || true
+  # Its engines write into the folder until they end.
+  HOME="$work/home" lok_engines_gone "$log" "$root/target/debug/ely-doc" || exit 1
   rm -rf "$work"
 }
 trap cleanup EXIT

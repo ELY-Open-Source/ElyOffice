@@ -7,6 +7,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 cleanup() {
   pkill -f "$work/Applications/ElyMark.app" 2>/dev/null || true
+  [ -z "${pid:-}" ] || wait "$pid" 2>/dev/null || true
   if [ -n "${server:-}" ]; then
     kill "$server" 2>/dev/null || true
     wait "$server" 2>/dev/null || true
@@ -128,6 +129,8 @@ offer
 note="$work/home/Library/Application Support/ElyOffice/ely-mark/updates/failed.txt"
 for _ in $(seq 60); do [ -e "$note" ] && break; sleep 0.5; done
 grep -q "no Installer here" "$note" || fail "no failure note: $(cat "$note" 2>/dev/null)"
+for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+! kill -0 "$pid" 2>/dev/null || fail "the app did not quit after the refusal"
 start
 for _ in $(seq 60); do [ ! -e "$note" ] && break; sleep 0.5; done
 [ ! -e "$note" ] || fail "the next launch did not take the note"

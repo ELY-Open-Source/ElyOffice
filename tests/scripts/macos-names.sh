@@ -10,8 +10,18 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$root/target/a11y-names-macos
 bin=${CARGO_TARGET_DIR:-$root/target}/debug
 pid=
-stop() { [ -n "$pid" ] && { pkill -9 -P "$pid" 2>/dev/null || true; kill -9 "$pid" 2>/dev/null || true; }; pid=; }
-trap stop EXIT
+. "$root/tests/scripts/lok-workers.sh"
+stop() {
+  [ -n "$pid" ] || return 0
+  local own=$work/data-$app/$app/ely.log
+  # LOK engines end by the log, below.
+  grep -qs 'lok: worker process' "$own" || pkill -9 -P "$pid" 2>/dev/null || true
+  kill -9 "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  pid=
+  ELY_DATA_ROOT=$work/data-$app lok_engines_gone "$own" "$bin/$app"
+}
+trap 'stop || exit 1' EXIT
 rm -rf "$work"
 mkdir -p "$work"
 (cd "$root" && cargo build -q -p ely-doc -p ely-table -p ely-show -p ely-pdf -p "path+file://$root/apps/ely-mail" \
@@ -30,11 +40,13 @@ while IFS='|' read -r app sample page; do
   ELY_DATA_ROOT=$work/data-$app ELY_NO_DIALOG=1 ELY_LOCALE=en-US "$@" >"$work/$app.out" 2>&1 </dev/null &
   pid=$!
   log=
+  shown=
   for _ in $(seq 120); do
     kill -0 "$pid" 2>/dev/null || { log="error $app exited: $(tail -n 3 "$work/$app.out")"; break; }
-    grep -qs ' window open$' "$work/data-$app/$app/ely.log" && break
+    grep -qs ' window open$' "$work/data-$app/$app/ely.log" && { shown=1; break; }
     sleep 0.5
   done
+  [ -n "$log$shown" ] || log="error $app showed no window in 60 s"
   if [ -z "$log" ]; then
     # A reader that joins an idle app, as VoiceOver may.
     sleep 10

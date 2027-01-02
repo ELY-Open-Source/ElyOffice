@@ -10,13 +10,10 @@ log="$work/home/Library/Application Support/ElyOffice/ely-show/ely.log"
 . "$root/tests/scripts/lok-workers.sh"
 cleanup() {
   local status=$?
-  if [ -n "${pid:-}" ]; then
-    pkill -9 -P "$pid" 2>/dev/null || true
-    kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-  fi
-  # Its idle engine writes into the folder as well.
-  [ ! -f "$log" ] || HOME="$work/home" idle_engine_gone "$log" "$root/target/debug/ely-show" || exit 1
+  [ -z "${pid:-}" ] || kill "$pid" 2>/dev/null || true
+  [ -z "${pid:-}" ] || wait "$pid" 2>/dev/null || true
+  # Its engines write into the folder until they end.
+  HOME="$work/home" lok_engines_gone "$log" "$root/target/debug/ely-show" || exit 1
   [ "$status" = 0 ] && rm -rf "$work" || echo "kept $work" >&2
   exit "$status"
 }
@@ -54,10 +51,13 @@ for w in l { if let n = w["kCGWindowName"] as? String, ["Menubar", "Dock"].conta
 # Unseen bars would pass; this proves we see them.
 before=$(bars)
 grep -qx Menubar <<<"$before" || { echo "SKIP: needs Screen Recording permission (no menu bar window seen)"; exit 0; }
+# No key is sent to a window that never drew.
+ready=
 for _ in $(seq 60); do
-  grep -qs "lok: tile" "$log" && [ -n "$(windows)" ] && break
+  grep -qs "lok: first tile drawn" "$log" && [ -n "$(windows)" ] && { ready=1; break; }
   sleep 1
 done
+[ -n "$ready" ] || fail "no window drew its deck in 60 s: $(tail -5 "$log")"
 osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" -e 'delay 1' \
   -e 'tell application "System Events" to key code 96' >/dev/null
 for _ in $(seq 20); do
